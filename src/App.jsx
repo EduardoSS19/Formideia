@@ -602,17 +602,18 @@ export default function App() {
       // deve ocorrer dentro do updater, pois o React pode repeti-lo em StrictMode.
       const originalContent = previewRoute && !isPresetDemo ? layoutPreviewOriginalContentRef.current : null
       if (originalContent) layoutPreviewOriginalContentRef.current = null
-      const currentLayout = conteudoAtualRef.current.layout || DEFAULT_LAYOUT_SETTINGS
-      const nextLayout = { ...currentLayout, ...safeSettings, ...(previewRoute && previewGalleryMode ? { preview_gallery_mode: previewGalleryMode } : {}) }
-      const demo = isPresetDemo ? getLayoutPreviewDemo(nextLayout, event.data.previewPresetId) : null
-      setConteudo(current => ({
-        ...current,
-        ...(originalContent || (demo ? {
-          categorias: demo.categorias, referencias: demo.referencias, frames: demo.frames,
-          redes: demo.redes, sobre: demo.sobre, previewSectionExamples: demo.sectionExamples, marca: demo.marca,
-        } : {})),
-        layout: nextLayout,
-      }))
+      setConteudo(current => {
+        const nextLayout = { ...current.layout, ...safeSettings, ...(previewRoute && previewGalleryMode ? { preview_gallery_mode: previewGalleryMode } : {}) }
+        const demo = isPresetDemo ? getLayoutPreviewDemo(nextLayout, event.data.previewPresetId) : null
+        return {
+          ...current,
+          ...(originalContent || (demo ? {
+            categorias: demo.categorias, referencias: demo.referencias, frames: demo.frames,
+            redes: demo.redes, sobre: demo.sobre, previewSectionExamples: demo.sectionExamples, marca: demo.marca,
+          } : {})),
+          layout: nextLayout,
+        }
+      })
       const previewMode = event.data.previewMode
       if (LAYOUT_PREVIEW_CHOICES.presentation_mode.includes(previewMode)) setModoGaleria(previewMode)
       if (safeSettings.default_theme) setTema(safeSettings.default_theme)
