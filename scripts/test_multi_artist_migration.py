@@ -39,15 +39,15 @@ def main():
     CategoryBefore = old_apps.get_model("portfolio", "Category")
     WorkBefore = old_apps.get_model("portfolio", "Work")
 
-    profile = ProfileBefore.objects.create(
-        id=1,
-        name="Luli Becker",
-        tagline="Arte e tecnologia",
-        bio="Biografia original da artista",
-        layout_settings={"model": "luli", "theme": "dark"},
-        instagram_url="https://instagram.com/luli",
-        contact_email="luli@example.com",
-    )
+    # A migração 0005 já cria o perfil legado singleton (pk=1).
+    profile = ProfileBefore.objects.get(pk=1)
+    profile.name = "Luli Becker"
+    profile.tagline = "Arte e tecnologia"
+    profile.bio = "Biografia original da artista"
+    profile.layout_settings = {"model": "luli", "theme": "dark"}
+    profile.instagram_url = "https://instagram.com/luli"
+    profile.contact_email = "luli@example.com"
+    profile.save()
     category = CategoryBefore.objects.create(
         title="Pintura",
         key="pintura",
