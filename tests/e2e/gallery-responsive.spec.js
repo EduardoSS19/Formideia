@@ -82,7 +82,7 @@ async function abrirPortfolio(page, semIntersectionObserver = false) {
       referencias: [],
       frames: [],
       redes: [],
-      sobre: { nome: 'Luli', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
+      sobre: { nome: 'Luli Becker', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
     }),
   }))
   if (semIntersectionObserver) {
@@ -91,7 +91,7 @@ async function abrirPortfolio(page, semIntersectionObserver = false) {
     })
   }
   await page.goto('/', { waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli Becker')
   await page.locator('.editorial-menu-trigger').click()
   await alternarModoGaleria(page, 'Alternar para visualização em grade')
   const primeiroCard = page.locator('.galeria-grade-global .obra').first()
@@ -173,11 +173,11 @@ test('o modo leve não remove animações artísticas e movimento reduzido conti
       referencias: [],
       frames: [],
       redes: [],
-      sobre: { nome: 'Luli', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
+      sobre: { nome: 'Luli Becker', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
     }),
   }))
   await page.goto('/?leve', { waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli Becker')
   await page.locator('.editorial-menu-trigger').click()
   await alternarModoGaleria(page, 'Alternar para visualização em grade')
   const glitch = page.locator('.galeria-grade-global .obra.arte-glitch').first()
@@ -212,11 +212,11 @@ test('fotos reais ocupam o card inteiro no grid mobile sem quebrar vídeo ou gli
       referencias: [],
       frames: [],
       redes: [],
-      sobre: { nome: 'Luli', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
+      sobre: { nome: 'Luli Becker', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
     }),
   }))
   await page.goto('/', { waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli Becker')
   await page.locator('.editorial-menu-trigger').click()
   await alternarModoGaleria(page, 'Alternar para visualização em grade')
 
@@ -590,11 +590,11 @@ test('as entradas do modo lista acontecem uma vez e respeitam a técnica da obra
       referencias: [],
       frames: [],
       redes: [],
-      sobre: { nome: 'Luli', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
+      sobre: { nome: 'Luli Becker', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
     }),
   }))
   await page.goto('/', { waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli Becker')
   const card = page.locator('.secao:not(.sobre-secao) .obra').first()
   await card.scrollIntoViewIfNeeded()
   await expect.poll(() => card.evaluate(el => Number.parseFloat(getComputedStyle(el).opacity))).toBeGreaterThanOrEqual(.95)
@@ -755,11 +755,11 @@ test('links de referências têm contraste legível no tema claro sem hover', as
       referencias: [{ titulo: 'Exposição', periodo: '2025', links: [{ texto: 'Catálogo', url: 'https://example.com' }] }],
       frames: [],
       redes: [],
-      sobre: { nome: 'Luli', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
+      sobre: { nome: 'Luli Becker', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
     }),
   }))
   await page.goto('/', { waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli Becker')
   await page.locator('.editorial-menu-trigger').click()
   await page.getByRole('button', { name: 'Ativar tema claro' }).click()
   const link = page.getByRole('link', { name: 'Catálogo' })
@@ -872,12 +872,12 @@ test('fotografia permanece totalmente renderizada após ciclos repetidos de abri
       referencias: [],
       frames: [],
       redes: [],
-      sobre: { nome: 'Luli', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
+      sobre: { nome: 'Luli Becker', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
     }),
   }))
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/', { waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli Becker')
   await page.locator('.editorial-menu-trigger').click()
   await alternarModoGaleria(page, 'Alternar para visualização em grade')
 
