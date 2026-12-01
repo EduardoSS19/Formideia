@@ -374,6 +374,9 @@ test('modelos prontos alteram somente a direção visual e não criam conteúdo 
   await page.route('**/api/portfolio/', route => route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:null,marca:'',layout:{}})}))
   await page.goto('/painel',{waitUntil:'domcontentloaded'})
   await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+  await page.getByRole('button',{name:/Abrir janela flutuante/}).click()
+  const floatingPreview = page.frameLocator('iframe[title^="Prévia flutuante em"]')
+  await expect(floatingPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'editorial')
   await expect(page.locator('.cms-layout-preset-card')).toHaveCount(11)
   const tattooPreset = page.locator('.cms-layout-preset-card').filter({ hasText: 'Caderno de flashes' })
   await tattooPreset.getByRole('button', { name: /Visualizar modelo/ }).click()
@@ -383,6 +386,7 @@ test('modelos prontos alteram somente a direção visual e não criam conteúdo 
   // not merely update the heading outside the iframe.
   const fullPreview = page.frameLocator('iframe[title^="Prévia completa do portfólio"]')
   await expect(fullPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'tattoo-book')
+  await expect(floatingPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'tattoo-book')
   await expect(fullPreview.locator('.hero h1')).toContainText('Maya Reis')
   await expect(inlinePreview.getByRole('button', { name: 'Confirmar este layout' })).toBeVisible()
   await expect(page.locator('.cms-save-state')).toContainText('Tudo salvo')
@@ -477,4 +481,29 @@ test('selecionar um modelo substitui as opções antigas pelas configurações c
   await expect(typography.getByRole('radio', { name: /Space Grotesk Geométrica e moderna/ })).toBeChecked()
   await expect(typography.getByRole('radio', { name: /IBM Plex Sans Técnica, precisa e editorial/ })).toBeChecked()
   await expect(typography.getByRole('radio', { name: /IBM Plex Mono Monoespaçada, técnica e numerada/ })).toBeChecked()
+})
+
+
+test('opções de visualização oferecem modos artísticos além de lista e grade', async ({ page }) => {
+  await mockDashboard(page)
+  await page.route('**/api/cms/layout/', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({
+      settings: { presentation_mode: 'swiss', gallery_view_count: '2', gallery_secondary_mode: 'carousel' },
+      permissions: { canChange: true },
+    }),
+  }))
+  await page.route('**/api/portfolio/', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ categorias: [], referencias: [], frames: [], redes: [], sobre: null, marca: '', layout: {} }),
+  }))
+  await page.goto('/painel', { waitUntil: 'domcontentloaded' })
+  await page.locator('.cms-nav').getByRole('button', { name: /Design do site/ }).click()
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Experiência/ }).click()
+  const experience = page.locator('.cms-layout-field-group').filter({ has: page.getByRole('heading', { name: 'Experiência do visitante' }) })
+  await expect(experience.getByRole('radio', { name: /Grid suíço/ })).toBeChecked()
+  const secondary = experience.locator('.cms-layout-field').filter({ hasText: 'Segunda forma de explorar' })
+  await expect(secondary.getByRole('radio', { name: /Carrossel horizontal/ })).toBeChecked()
+  await expect(secondary.getByRole('radio', { name: /Mosaico irregular/ })).toBeVisible()
+  await expect(secondary.getByRole('radio', { name: /Grade visual/ })).toBeVisible()
 })
