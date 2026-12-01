@@ -846,3 +846,8 @@
 
 /* O único controle interativo do snapshot é o botão explícito de fechar. */
 .cms-layout-hover-preview-floating .cms-layout-hover-preview-heading button{pointer-events:auto!important}
+
+
+/* The hover snapshot must never receive pointer input, even when legacy rules
+   later in this stylesheet set the floating panel or iframe back to auto. */
+.cms-layout-hover-preview-floating iframe{pointer-events:none!important}

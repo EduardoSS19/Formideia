@@ -73,6 +73,10 @@ function parseLayoutPreview(raw) {
     Object.entries(LAYOUT_PREVIEW_CHOICES).forEach(([key, choices]) => {
       if (choices.includes(candidate[key])) safe[key] = candidate[key]
     })
+    // Keep explicit false values for visibility toggles in hover-preview messages.
+    ;['show_bio_image','show_bio','show_references','show_contact'].forEach(key => {
+      if (typeof candidate[key] === 'boolean') safe[key] = candidate[key]
+    })
     LAYOUT_PREVIEW_COLORS.forEach(key => {
       if (typeof candidate[key] === 'string' && /^#[0-9a-fA-F]{6}$/.test(candidate[key])) safe[key] = candidate[key].toLowerCase()
     })
