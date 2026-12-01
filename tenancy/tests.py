@@ -174,6 +174,7 @@ class ArtistProfileDataMigrationTests(TransactionTestCase):
 
     def setUp(self):
         super().setUp()
+        self.addCleanup(self.restore_latest_migrations)
         executor = MigrationExecutor(connection)
         executor.migrate(self.migrate_from)
         old_apps = executor.loader.project_state(self.migrate_from).apps
@@ -212,10 +213,10 @@ class ArtistProfileDataMigrationTests(TransactionTestCase):
         executor.migrate(self.migrate_to)
         self.apps_after_migration = executor.loader.project_state(self.migrate_to).apps
 
-    def tearDown(self):
+    @staticmethod
+    def restore_latest_migrations():
         executor = MigrationExecutor(connection)
         executor.migrate(executor.loader.graph.leaf_nodes())
-        super().tearDown()
 
     def test_legacy_profile_and_editorial_content_are_preserved(self):
         ArtistProfileAfter = self.apps_after_migration.get_model("portfolio", "ArtistProfile")
