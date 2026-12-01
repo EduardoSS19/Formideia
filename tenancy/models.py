@@ -120,7 +120,7 @@ class ArtistDomain(models.Model):
             except UnicodeError as exc:
                 raise ValidationError({"custom_domain": "Domínio inválido."}) from exc
             if not re.fullmatch(
-                r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z0-9-]{2,63}",
+                r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}",
                 hostname,
             ):
                 raise ValidationError({"custom_domain": "Informe apenas o domínio, sem protocolo, caminho ou porta."})
