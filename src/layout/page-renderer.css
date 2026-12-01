@@ -32,7 +32,11 @@
 .composer-navigation.nav-style-sidebar>div{flex-direction:column;align-items:flex-start;gap:1.2rem}
 .nav-sidebar .composer-section,.nav-sidebar .composer-footer{margin-left:clamp(300px,25vw,360px)}
 .mode-masonry .composer-gallery .galeria-grade-global .obras-lista{display:grid!important;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:8px;grid-auto-flow:dense;align-items:start;gap:1rem}
-.mode-masonry .composer-gallery .obras-lista>*:nth-child(5n+2){margin-top:3.5rem}.mode-masonry .composer-gallery .obras-lista>*:nth-child(7n+4){margin-top:6rem}
+.mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra{min-width:0!important;margin:0!important;align-self:stretch}
+.mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(4n+1){grid-column:span 7!important;grid-row:span 34!important}
+.mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(4n+2){grid-column:span 5!important;grid-row:span 24!important}
+.mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(4n+3){grid-column:span 4!important;grid-row:span 28!important}
+.mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(4n+4){grid-column:span 8!important;grid-row:span 20!important}
 .mode-immersive .composer-gallery .galeria-grade-global .obras-lista{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.1rem}.mode-immersive .composer-gallery .obras-lista>*{min-height:min(72vh,760px)}
 .mode-filmstrip .composer-gallery .galeria-grade-global{overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x mandatory}.mode-filmstrip .composer-gallery .obras-lista{display:flex!important;width:max-content;gap:1.2rem}.mode-filmstrip .composer-gallery .obras-lista>*{width:min(72vw,720px);flex:0 0 auto;scroll-snap-align:center}
 .mode-timeline .composer-gallery .galeria-grade-global{overflow-x:auto;padding:3rem 0}.mode-timeline .composer-gallery .obras-lista{display:flex!important;align-items:center;width:max-content;gap:2rem;padding:2rem 1rem;border-top:1px solid var(--linha)}.mode-timeline .composer-gallery .obras-lista>*{width:min(36vw,420px);flex:0 0 auto;position:relative}.mode-timeline .composer-gallery .obras-lista>*:before{content:'';position:absolute;top:-2.45rem;left:1rem;width:.7rem;height:.7rem;border-radius:50%;background:var(--texto);box-shadow:0 0 0 6px var(--azul-escuro),0 0 0 7px var(--linha)}
