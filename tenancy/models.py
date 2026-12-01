@@ -1,4 +1,7 @@
+import re
+
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
@@ -83,6 +86,11 @@ class ArtistDomain(models.Model):
     class Meta:
         ordering = ("-is_primary", "subdomain", "custom_domain")
         constraints = [
+            models.UniqueConstraint(
+                fields=("portfolio",),
+                condition=models.Q(is_primary=True),
+                name="uniq_primary_domain_per_portfolio",
+            ),
             models.CheckConstraint(
                 condition=(
                     models.Q(subdomain__isnull=False, custom_domain__isnull=True)
@@ -102,6 +110,25 @@ class ArtistDomain(models.Model):
             root_domain = getattr(settings, "PLATFORM_ROOT_DOMAIN", "")
             return f"{self.subdomain}.{root_domain}" if root_domain else self.subdomain
         return None
+
+    def clean(self):
+        if bool(self.subdomain) == bool(self.custom_domain):
+            raise ValidationError("Informe exatamente um subdomínio ou domínio próprio.")
+        if self.custom_domain:
+            try:
+                hostname = self.custom_domain.strip().rstrip(".").encode("idna").decode("ascii").lower()
+            except UnicodeError as exc:
+                raise ValidationError({"custom_domain": "Domínio inválido."}) from exc
+            if not re.fullmatch(
+                r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z0-9-]{2,63}",
+                hostname,
+            ):
+                raise ValidationError({"custom_domain": "Informe apenas o domínio, sem protocolo, caminho ou porta."})
+            self.custom_domain = hostname
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        return super().save(*args, **kwargs)
 
     def __str__(self):
         return self.hostname or f"Domínio #{self.pk}"
