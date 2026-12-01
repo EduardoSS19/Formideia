@@ -2036,6 +2036,7 @@ class CmsArtistProfileApiTests(TestCase):
         self.assertEqual(response.json()["profile"]["name"], "Artista")
         self.assertEqual(response.json()["profile"]["bio"], "Primeiro parágrafo.\n\nSegundo parágrafo.")
         self.assertTrue(response.json()["permissions"]["canChange"])
+        self.assertTrue(response.json()["profile"]["show_in_partners"])
 
     def test_editor_can_update_profile_fields_without_losing_line_breaks(self):
         self.client.force_login(self.editor)
@@ -2050,6 +2051,7 @@ class CmsArtistProfileApiTests(TestCase):
                 "contact_email": "novo@example.com",
                 "contact_form_url": "",
                 "brand_background_color": "#aabbcc",
+                "show_in_partners": False,
             }),
             content_type="application/json",
         )
@@ -2059,6 +2061,7 @@ class CmsArtistProfileApiTests(TestCase):
         self.assertEqual(self.profile.bio, "Linha um\nLinha dois\n\nNovo parágrafo")
         self.assertEqual(self.profile.contact_email, "novo@example.com")
         self.assertEqual(self.profile.brand_background_color, "#aabbcc")
+        self.assertFalse(self.profile.show_in_partners)
 
     def test_invalid_profile_fields_are_rejected(self):
         self.client.force_login(self.editor)
