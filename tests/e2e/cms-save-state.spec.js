@@ -371,7 +371,7 @@ test('modelos prontos alteram somente a direção visual e não criam conteúdo 
       }),
     })
   })
-  await page.route('**/api/portfolio/', route => route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:null,marca:'',layout:{}})}))
+  await page.route('**/api/portfolio/', route => route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Luli Becker',frase:'Artista visual',bio:'Portfólio publicado'},marca:'',layout:{}})}))
   await page.goto('/painel',{waitUntil:'domcontentloaded'})
   await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
   await page.getByRole('button',{name:/Abrir janela flutuante/}).click()
@@ -394,6 +394,7 @@ test('modelos prontos alteram somente a direção visual e não criam conteúdo 
   await expect(page.locator('.cms-layout-section-library')).toHaveCount(0)
   await expect(page.locator('.cms-layout-custom-section')).toHaveCount(0)
   await inlinePreview.getByRole('button', { name: 'Confirmar este layout' }).click()
+  await expect(fullPreview.locator('.composer-hero h1')).toContainText('Luli Becker')
   await expect(page.locator('.cms-save-state')).toContainText('Alterações ainda não salvas')
   await page.getByRole('button',{name:'Salvar personalização'}).click()
   await expect.poll(()=>savedSettings?.presentation_mode).toBe('tattoo-book')
