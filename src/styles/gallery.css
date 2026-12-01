@@ -1446,12 +1446,12 @@
 .site-shell[data-layout-presentation="immersive"] .secao:not(.sobre-secao) .obra:not(.modo-grade) .obra-texto .categoria-legenda {
   color:#fff!important;
 }
-.site-shell[data-layout-presentation="masonry"] .galeria-grade-global .obras-lista.modo-grade {
+.site-shell:not(.composer-shell)[data-layout-presentation="masonry"] .galeria-grade-global .obras-lista.modo-grade {
   display:block;
   columns:3 260px;
   column-gap:clamp(.75rem,1.5vw,1.4rem);
 }
-.site-shell[data-layout-presentation="masonry"] .galeria-grade-global .obra.modo-grade {
+.site-shell:not(.composer-shell)[data-layout-presentation="masonry"] .galeria-grade-global .obra.modo-grade {
   display:inline-block;
   width:100%;
   min-height:0;
@@ -1459,10 +1459,10 @@
   break-inside:avoid;
   aspect-ratio:auto;
 }
-.site-shell[data-layout-presentation="masonry"] .galeria-grade-global .obra.modo-grade:nth-child(4n+1) { aspect-ratio:4/5; }
-.site-shell[data-layout-presentation="masonry"] .galeria-grade-global .obra.modo-grade:nth-child(4n+2) { aspect-ratio:1/1; }
-.site-shell[data-layout-presentation="masonry"] .galeria-grade-global .obra.modo-grade:nth-child(4n+3) { aspect-ratio:3/4; }
-.site-shell[data-layout-presentation="masonry"] .galeria-grade-global .obra.modo-grade:nth-child(4n) { aspect-ratio:5/4; }
+.site-shell:not(.composer-shell)[data-layout-presentation="masonry"] .galeria-grade-global .obra.modo-grade:nth-child(4n+1) { aspect-ratio:4/5; }
+.site-shell:not(.composer-shell)[data-layout-presentation="masonry"] .galeria-grade-global .obra.modo-grade:nth-child(4n+2) { aspect-ratio:1/1; }
+.site-shell:not(.composer-shell)[data-layout-presentation="masonry"] .galeria-grade-global .obra.modo-grade:nth-child(4n+3) { aspect-ratio:3/4; }
+.site-shell:not(.composer-shell)[data-layout-presentation="masonry"] .galeria-grade-global .obra.modo-grade:nth-child(4n) { aspect-ratio:5/4; }
 @media(max-width:760px) {
   .site-shell[data-layout-presentation="carousel"] .galeria-grade-global .obras-lista,
   .site-shell[data-layout-presentation="carousel"] .secao:not(.sobre-secao) .obras-lista,
@@ -1476,11 +1476,11 @@
   .site-shell[data-layout-presentation="carousel"] .secao:not(.sobre-secao) .obra:not(.modo-grade) { flex-basis:86vw; min-height:430px; }
   .site-shell[data-layout-presentation="immersive"] .galeria-grade-global .obra.modo-grade { flex-basis:88vw; aspect-ratio:4/5; }
   .site-shell[data-layout-presentation="immersive"] .secao:not(.sobre-secao) .obra:not(.modo-grade) { flex-basis:90vw; min-height:68vh; }
-  .site-shell[data-layout-presentation="masonry"] .galeria-grade-global .obras-lista.modo-grade { columns:2 145px; column-gap:.55rem; }
-  .site-shell[data-layout-presentation="masonry"] .galeria-grade-global .obra.modo-grade { margin-bottom:.55rem; }
+  .site-shell:not(.composer-shell)[data-layout-presentation="masonry"] .galeria-grade-global .obras-lista.modo-grade { columns:2 145px; column-gap:.55rem; }
+  .site-shell:not(.composer-shell)[data-layout-presentation="masonry"] .galeria-grade-global .obra.modo-grade { margin-bottom:.55rem; }
 }
 @media(max-width:380px) {
-  .site-shell[data-layout-presentation="masonry"] .galeria-grade-global .obras-lista.modo-grade { columns:1; }
+  .site-shell:not(.composer-shell)[data-layout-presentation="masonry"] .galeria-grade-global .obras-lista.modo-grade { columns:1; }
 }
 @media(prefers-reduced-motion:reduce) {
   .site-shell[data-layout-presentation="carousel"] .obras-lista,
@@ -1491,23 +1491,23 @@
 /* Distinct art directions for the legacy renderer as well as the page composer.
    Presets must not collapse into the same default list when a portfolio has no
    composed page schema yet. */
-.site-shell[data-layout-presentation="masonry"] .secao:not(.sobre-secao) .obras-lista{
+.site-shell:not(.composer-shell)[data-layout-presentation="masonry"] .secao:not(.sobre-secao) .obras-lista{
   display:block;
   columns:3 260px;
   column-gap:clamp(.8rem,1.8vw,1.6rem);
 }
-.site-shell[data-layout-presentation="masonry"] .secao:not(.sobre-secao) .obra{
+.site-shell:not(.composer-shell)[data-layout-presentation="masonry"] .secao:not(.sobre-secao) .obra{
   display:inline-block;
   width:100%;
   margin:0 0 clamp(.8rem,1.8vw,1.6rem);
   break-inside:avoid;
   vertical-align:top;
 }
-.site-shell[data-layout-presentation="masonry"] .secao:not(.sobre-secao) .obra-galeria{height:auto;min-height:0}
-.site-shell[data-layout-presentation="masonry"] .secao:not(.sobre-secao) .obra:nth-child(4n+1) .obra-galeria{aspect-ratio:4/5}
-.site-shell[data-layout-presentation="masonry"] .secao:not(.sobre-secao) .obra:nth-child(4n+2) .obra-galeria{aspect-ratio:1/1}
-.site-shell[data-layout-presentation="masonry"] .secao:not(.sobre-secao) .obra:nth-child(4n+3) .obra-galeria{aspect-ratio:3/4}
-.site-shell[data-layout-presentation="masonry"] .secao:not(.sobre-secao) .obra:nth-child(4n) .obra-galeria{aspect-ratio:5/4}
+.site-shell:not(.composer-shell)[data-layout-presentation="masonry"] .secao:not(.sobre-secao) .obra-galeria{height:auto;min-height:0}
+.site-shell:not(.composer-shell)[data-layout-presentation="masonry"] .secao:not(.sobre-secao) .obra:nth-child(4n+1) .obra-galeria{aspect-ratio:4/5}
+.site-shell:not(.composer-shell)[data-layout-presentation="masonry"] .secao:not(.sobre-secao) .obra:nth-child(4n+2) .obra-galeria{aspect-ratio:1/1}
+.site-shell:not(.composer-shell)[data-layout-presentation="masonry"] .secao:not(.sobre-secao) .obra:nth-child(4n+3) .obra-galeria{aspect-ratio:3/4}
+.site-shell:not(.composer-shell)[data-layout-presentation="masonry"] .secao:not(.sobre-secao) .obra:nth-child(4n) .obra-galeria{aspect-ratio:5/4}
 
 .site-shell[data-layout-presentation="swiss"] .hero{min-height:72svh;align-items:flex-start;justify-content:flex-end;text-align:left;border-bottom:2px solid currentColor}
 .site-shell[data-layout-presentation="swiss"] .hero h1{max-width:10ch;font:700 clamp(4rem,12vw,10rem)/.82 var(--portfolio-heading-font,Arial,sans-serif);letter-spacing:-.09em}
@@ -1552,8 +1552,8 @@
 .site-shell[data-layout-presentation="tattoo-book"] .obra-texto{padding:.8rem .2rem .25rem}
 
 @media(max-width:760px){
-  .site-shell[data-layout-presentation="masonry"] .secao:not(.sobre-secao) .obras-lista{columns:2 145px;column-gap:.55rem}
-  .site-shell[data-layout-presentation="masonry"] .secao:not(.sobre-secao) .obra{margin-bottom:.55rem}
+  .site-shell:not(.composer-shell)[data-layout-presentation="masonry"] .secao:not(.sobre-secao) .obras-lista{columns:2 145px;column-gap:.55rem}
+  .site-shell:not(.composer-shell)[data-layout-presentation="masonry"] .secao:not(.sobre-secao) .obra{margin-bottom:.55rem}
   .site-shell[data-layout-presentation="swiss"] .obras-lista{grid-template-columns:repeat(2,minmax(0,1fr))}
   .site-shell[data-layout-presentation="swiss"] .obra,.site-shell[data-layout-presentation="swiss"] .obra:nth-child(3n+1){grid-column:span 1}
   .site-shell[data-layout-presentation="swiss"] .obra-galeria{height:clamp(190px,58vw,360px)}
@@ -1570,6 +1570,6 @@
   .site-shell[data-layout-presentation="tattoo-book"] .obras-lista{grid-template-columns:1fr}
 }
 
-.site-shell[data-layout-presentation="masonry"][data-layout-gallery-columns="2"] .secao:not(.sobre-secao) .obras-lista{columns:2 260px}
-.site-shell[data-layout-presentation="masonry"][data-layout-gallery-columns="3"] .secao:not(.sobre-secao) .obras-lista{columns:3 260px}
-.site-shell[data-layout-presentation="masonry"][data-layout-gallery-columns="4"] .secao:not(.sobre-secao) .obras-lista{columns:4 220px}
+.site-shell:not(.composer-shell)[data-layout-presentation="masonry"][data-layout-gallery-columns="2"] .secao:not(.sobre-secao) .obras-lista{columns:2 260px}
+.site-shell:not(.composer-shell)[data-layout-presentation="masonry"][data-layout-gallery-columns="3"] .secao:not(.sobre-secao) .obras-lista{columns:3 260px}
+.site-shell:not(.composer-shell)[data-layout-presentation="masonry"][data-layout-gallery-columns="4"] .secao:not(.sobre-secao) .obras-lista{columns:4 220px}
