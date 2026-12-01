@@ -246,7 +246,7 @@ class LayoutSettingsTests(SimpleTestCase):
         self.assertEqual(settings["gallery_secondary_mode"], "grade")
 
     def test_empty_existing_profile_defaults_to_legacy_list_and_grid_experiences(self):
-        settings = normalize_layout_settings({})
+        settings = normalize_layout_settings({}, legacy_profile=True)
 
         self.assertEqual(settings["presentation_mode"], "lista")
         self.assertEqual(settings["gallery_view_count"], "2")
