@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.utils import timezone
 
@@ -52,6 +53,31 @@ class ArtistAccountModelTests(TestCase):
                 ArtistDomain.objects.create(
                     portfolio=portfolio, custom_domain="www.lulibecker.com.br"
                 )
+
+    def test_only_one_primary_domain_is_allowed_per_portfolio(self):
+        account = ArtistAccount.objects.create(name="Conta", slug="conta")
+        portfolio = ArtistProfile.objects.create(name="Artista", bio="Bio", account=account)
+        ArtistDomain.objects.create(portfolio=portfolio, subdomain="artista-principal")
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                ArtistDomain.objects.create(
+                    portfolio=portfolio,
+                    custom_domain="www.artista.com.br",
+                    is_primary=True,
+                )
+
+    def test_custom_domain_is_normalized_and_rejects_url_components(self):
+        account = ArtistAccount.objects.create(name="Conta", slug="conta")
+        portfolio = ArtistProfile.objects.create(name="Artista", bio="Bio", account=account)
+        domain = ArtistDomain.objects.create(
+            portfolio=portfolio, custom_domain=" WWW.Artista.COM.BR. "
+        )
+        self.assertEqual(domain.custom_domain, "www.artista.com.br")
+
+        with self.assertRaises(ValidationError):
+            ArtistDomain.objects.create(
+                portfolio=portfolio, custom_domain="https://artista.com.br/pagina"
+            )
 
     def test_domain_requires_exactly_one_hostname_type(self):
         account = ArtistAccount.objects.create(name="Conta", slug="conta")
