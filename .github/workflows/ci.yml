@@ -221,7 +221,7 @@ jobs:
           node "$PLAYWRIGHT_CLI" test tests/e2e/editorial-navigation.spec.js --project=chromium-desktop --project=webkit-iphone --workers=2 --retries=0 --timeout=45000 --reporter=list,junit
 
       - name: Run gallery desktop and mobile regression tests
-        if: needs.changes.outputs.gallery == 'true' || github.event_name == 'workflow_dispatch'
+        if: ${{ !cancelled() && (needs.changes.outputs.gallery == 'true' || github.event_name == 'workflow_dispatch') }}
         timeout-minutes: 15
         shell: bash
         env:
