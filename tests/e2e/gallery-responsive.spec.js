@@ -32,13 +32,25 @@ async function alternarModoGaleria(page, nomeBotao) {
 }
 
 
-async function aguardarQuadroEstavel(locator) {
-  // Fechar <dialog> pode disparar restauração de foco e scroll em uma tarefa
-  // posterior. Aguarda quatro frames consecutivos com a geometria do card
-  // estável antes de comparar a posição final (sem ampliar a tolerância).
-  await locator.evaluate(element => new Promise(resolve => {
+async function aguardarQuadroEstavel(locator, limiteMs = 4000) {
+  // A restauração de foco/scroll pode levar alguns frames, mas nunca deve
+  // prender o worker indefinidamente se uma animação mantiver a geometria ativa.
+  await locator.evaluate((element, timeoutMs) => new Promise((resolve, reject) => {
     let anterior = null
     let quadrosEstaveis = 0
+    let frameId = null
+    const limiteId = window.setTimeout(() => {
+      if (frameId !== null) cancelAnimationFrame(frameId)
+      const rect = element.getBoundingClientRect()
+      reject(new Error(
+        `Geometria do card não estabilizou em ${timeoutMs}ms: ${JSON.stringify({
+          x: rect.x + window.scrollX,
+          y: rect.y + window.scrollY,
+          width: rect.width,
+          height: rect.height,
+        })}`
+      ))
+    }, timeoutMs)
 
     function verificar() {
       const rect = element.getBoundingClientRect()
@@ -50,14 +62,15 @@ async function aguardarQuadroEstavel(locator) {
       }
       anterior = atual
       if (quadrosEstaveis >= 4) {
+        window.clearTimeout(limiteId)
         resolve()
       } else {
-        requestAnimationFrame(verificar)
+        frameId = requestAnimationFrame(verificar)
       }
     }
 
-    requestAnimationFrame(verificar)
-  }))
+    frameId = requestAnimationFrame(verificar)
+  }), limiteMs)
 }
 
 async function abrirPortfolio(page, semIntersectionObserver = false) {

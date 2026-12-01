@@ -206,7 +206,7 @@ jobs:
           mkdir -p test-results
           PLAYWRIGHT_CLI="$(find "$HOME/.npm/_npx" -path '*/node_modules/playwright/cli.js' -print -quit)"
           test -n "$PLAYWRIGHT_CLI"
-          node "$PLAYWRIGHT_CLI" test tests/e2e/cms-content.spec.js tests/e2e/cms-save-state.spec.js tests/e2e/layout-live-preview.spec.js tests/e2e/composable-page-renderer.spec.js --project=chromium-desktop --workers=1 --retries=0 --reporter=list,junit
+          node "$PLAYWRIGHT_CLI" test tests/e2e/cms-content.spec.js tests/e2e/cms-save-state.spec.js tests/e2e/layout-live-preview.spec.js tests/e2e/composable-page-renderer.spec.js --project=chromium-desktop --workers=2 --retries=0 --timeout=45000 --reporter=list,junit
 
       - name: Run navigation desktop and mobile tests
         if: needs.changes.outputs.navigation == 'true' || github.event_name == 'workflow_dispatch'
@@ -218,7 +218,7 @@ jobs:
           mkdir -p test-results
           PLAYWRIGHT_CLI="$(find "$HOME/.npm/_npx" -path '*/node_modules/playwright/cli.js' -print -quit)"
           test -n "$PLAYWRIGHT_CLI"
-          node "$PLAYWRIGHT_CLI" test tests/e2e/editorial-navigation.spec.js --project=chromium-desktop --project=webkit-iphone --workers=1 --retries=0 --reporter=list,junit
+          node "$PLAYWRIGHT_CLI" test tests/e2e/editorial-navigation.spec.js --project=chromium-desktop --project=webkit-iphone --workers=2 --retries=0 --timeout=45000 --reporter=list,junit
 
       - name: Run gallery desktop and mobile regression tests
         if: needs.changes.outputs.gallery == 'true' || github.event_name == 'workflow_dispatch'
@@ -230,7 +230,7 @@ jobs:
           mkdir -p test-results
           PLAYWRIGHT_CLI="$(find "$HOME/.npm/_npx" -path '*/node_modules/playwright/cli.js' -print -quit)"
           test -n "$PLAYWRIGHT_CLI"
-          node "$PLAYWRIGHT_CLI" test tests/e2e/gallery-focus-desktop.spec.js tests/e2e/gallery-responsive.spec.js --project=chromium-desktop --project=webkit-iphone --workers=1 --retries=0 --reporter=list,junit
+          node "$PLAYWRIGHT_CLI" test tests/e2e/gallery-focus-desktop.spec.js tests/e2e/gallery-responsive.spec.js --project=chromium-desktop --project=webkit-iphone --workers=2 --retries=0 --timeout=45000 --reporter=list,junit
 
       - name: Upload browser diagnostics
         if: always()
