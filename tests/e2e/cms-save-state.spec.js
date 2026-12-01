@@ -396,3 +396,85 @@ test('modelos prontos alteram somente a direção visual e não criam conteúdo 
   expect(savedSettings.gallery_secondary_mode).not.toBe('tattoo-book')
   expect(savedSettings.custom_sections).toEqual([])
 })
+
+
+test('Design carrega as duas experiências já existentes no portfólio da artista', async ({ page }) => {
+  await mockDashboard(page)
+  await page.route('**/api/cms/layout/', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({
+      settings: {
+        default_gallery_view: 'lista',
+        presentation_mode: 'lista',
+        gallery_view_count: '2',
+        gallery_secondary_mode: 'grade',
+      },
+      permissions: { canChange: true },
+    }),
+  }))
+  await page.route('**/api/portfolio/', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ categorias: [], referencias: [], frames: [], redes: [], sobre: { nome: 'Luli Becker' }, marca: '', layout: { presentation_mode: 'lista', gallery_view_count: '2', gallery_secondary_mode: 'grade' } }),
+  }))
+  await page.goto('/painel', { waitUntil: 'domcontentloaded' })
+  await page.locator('.cms-nav').getByRole('button', { name: /Design do site/ }).click()
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Experiência/ }).click()
+  const experience = page.locator('.cms-layout-field-group').filter({ has: page.getByRole('heading', { name: 'Experiência do visitante' }) })
+  await expect(experience.locator('.cms-layout-field').filter({ hasText: 'Forma principal de explorar as obras' }).getByLabel('Lista editorial')).toBeChecked()
+  await expect(experience.locator('.cms-layout-field').filter({ hasText: 'Quantidade de experiências de galeria' }).getByLabel('Duas experiências')).toBeChecked()
+  await expect(experience.locator('.cms-layout-field').filter({ hasText: 'Segunda forma de explorar' }).getByLabel('Grade visual')).toBeChecked()
+})
+
+test('selecionar um modelo substitui as opções antigas pelas configurações completas do modelo', async ({ page }) => {
+  await mockDashboard(page)
+  await page.route('**/api/cms/layout/', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({
+      settings: {
+        content_width: 'compact', hero_alignment: 'center', hero_size: 'large',
+        section_spacing: 'compact', gallery_columns: '4', presentation_mode: 'carousel',
+        gallery_view_count: '2', gallery_secondary_mode: 'filmstrip', navigation_mode: 'curtain',
+        default_theme: 'escuro', heading_font: 'playfair', body_font: 'lora',
+        navigation_font: 'manrope', show_bio: false, show_bio_image: true,
+        show_references: true, show_contact: false, custom_sections: [],
+      },
+      permissions: { canChange: true },
+    }),
+  }))
+  await page.route('**/api/portfolio/', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ categorias: [], referencias: [], frames: [], redes: [], sobre: null, marca: '', layout: {} }),
+  }))
+  await page.goto('/painel', { waitUntil: 'domcontentloaded' })
+  await page.locator('.cms-nav').getByRole('button', { name: /Design do site/ }).click()
+  const model = page.locator('.cms-layout-preset-card').filter({ hasText: 'Estudo de caso / design' })
+  await model.getByRole('button', { name: /Visualizar modelo/ }).click()
+  await page.locator('.cms-layout-inline-preview').getByRole('button', { name: 'Confirmar este layout' }).click()
+
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Composição/ }).click()
+  const composition = page.locator('.cms-layout-field-group').filter({ has: page.getByRole('heading', { name: 'Composição' }) })
+  await expect(composition.getByLabel('Amplo')).toBeChecked()
+  await expect(composition.getByLabel('À esquerda')).toBeChecked()
+  await expect(composition.getByLabel('Compacta')).toBeChecked()
+  await expect(composition.getByLabel('3 colunas')).toBeChecked()
+
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Experiência/ }).click()
+  const experience = page.locator('.cms-layout-field-group').filter({ has: page.getByRole('heading', { name: 'Experiência do visitante' }) })
+  await expect(experience.getByLabel('Grid suíço')).toBeChecked()
+  await expect(experience.getByLabel('Uma experiência')).toBeChecked()
+  await expect(experience.getByLabel('Índice editorial')).toBeChecked()
+  await expect(experience.getByLabel('Claro')).toBeChecked()
+
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /^Conteúdo/ }).click()
+  const content = page.locator('.cms-layout-field-group').filter({ has: page.getByRole('heading', { name: 'Conteúdo e seções' }) })
+  await expect(content.getByLabel('Mostrar biografia')).toBeChecked()
+  await expect(content.getByLabel('Ocultar imagem')).toBeChecked()
+  await expect(content.getByLabel('Mostrar referências')).toBeChecked()
+  await expect(content.getByLabel('Mostrar contato')).toBeChecked()
+
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Identidade/ }).click()
+  const typography = page.locator('.cms-layout-field-group').filter({ has: page.getByRole('heading', { name: 'Tipografia' }) })
+  await expect(typography.getByLabel('Space Grotesk')).toBeChecked()
+  await expect(typography.getByLabel('IBM Plex Sans')).toBeChecked()
+  await expect(typography.getByLabel('IBM Plex Mono')).toBeChecked()
+})
