@@ -157,7 +157,7 @@ def normalize_layout_settings(value, legacy_profile=False):
     # selecting the initial presentation. Preserve that behavior when loading
     # a legacy profile instead of silently reducing it to one experience.
     if "gallery_view_count" not in source and (
-        source.get("default_gallery_view") in {"lista", "grade"}
+        ("presentation_mode" not in source and source.get("default_gallery_view") in {"lista", "grade"})
         or (legacy_profile and not source)
     ):
         primary = source.get("default_gallery_view", "lista")
