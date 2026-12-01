@@ -31,7 +31,7 @@
 .composer-navigation.nav-style-sidebar{position:fixed;inset:0 auto 0 0;width:min(300px,82vw);padding:2rem;align-items:flex-start;justify-content:center;flex-direction:column;border:0;border-right:1px solid var(--linha)}
 .composer-navigation.nav-style-sidebar>div{flex-direction:column;align-items:flex-start;gap:1.2rem}
 .nav-sidebar .composer-section,.nav-sidebar .composer-footer{margin-left:clamp(300px,25vw,360px)}
-.mode-masonry .composer-gallery .galeria-grade-global .obras-lista{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:dense;align-items:start;gap:clamp(.7rem,1.8vw,1.6rem)}
+.mode-masonry .composer-gallery .galeria-grade-global .obras-lista{display:grid!important;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:8px;grid-auto-flow:dense;align-items:start;gap:1rem}
 .mode-masonry .composer-gallery .obras-lista>*:nth-child(5n+2){margin-top:3.5rem}.mode-masonry .composer-gallery .obras-lista>*:nth-child(7n+4){margin-top:6rem}
 .mode-immersive .composer-gallery .galeria-grade-global .obras-lista{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.1rem}.mode-immersive .composer-gallery .obras-lista>*{min-height:min(72vh,760px)}
 .mode-filmstrip .composer-gallery .galeria-grade-global{overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x mandatory}.mode-filmstrip .composer-gallery .obras-lista{display:flex!important;width:max-content;gap:1.2rem}.mode-filmstrip .composer-gallery .obras-lista>*{width:min(72vw,720px);flex:0 0 auto;scroll-snap-align:center}
@@ -39,7 +39,7 @@
 .mode-stack .composer-gallery .galeria-grade-global .obras-lista{display:grid!important;grid-template-columns:minmax(0,1fr);gap:0}.mode-stack .composer-gallery .obras-lista>*{position:sticky;top:12vh;min-height:68vh;margin-bottom:8vh;box-shadow:0 24px 80px rgba(0,0,0,.2)}
 .mode-spotlight .composer-gallery .galeria-grade-global .obras-lista{display:grid!important;grid-template-columns:minmax(0,1fr);gap:12vh}.mode-spotlight .composer-gallery .obras-lista>*{min-height:82vh}.mode-spotlight .composer-gallery header{max-width:58rem;margin:0 auto 4rem}
 .mode-brutalist .composer-section h1,.mode-brutalist .composer-section h2{font-family:var(--portfolio-heading-font,Arial,sans-serif);font-weight:900;letter-spacing:-.08em;text-transform:uppercase}.mode-brutalist .composer-hero h1{font-size:clamp(4rem,16vw,14rem);line-height:.78}
-@media(max-width:760px){.mode-masonry .composer-gallery .galeria-grade-global .obras-lista{grid-template-columns:repeat(2,minmax(0,1fr))}.mode-masonry .composer-gallery .obras-lista>*{margin-top:0}.mode-immersive .composer-gallery .galeria-grade-global .obras-lista{grid-template-columns:1fr}.mode-filmstrip .composer-gallery .obras-lista>*{width:84vw}.mode-timeline .composer-gallery .obras-lista>*{width:76vw}.mode-stack .composer-gallery .obras-lista>*{top:8vh;min-height:58vh}.composer-navigation.nav-style-rail{position:relative;inset:auto;width:100%;padding:1rem;flex-direction:row;border:0;border-bottom:1px solid var(--linha)}.composer-navigation.nav-style-rail>div{flex-direction:row;flex-wrap:wrap;align-items:center}.composer-navigation.nav-style-rail>div a{writing-mode:initial;transform:none}.nav-rail .composer-section,.nav-rail .composer-footer,.nav-sidebar .composer-section,.nav-sidebar .composer-footer{margin-left:auto}.composer-navigation.nav-style-sidebar{position:relative;inset:auto;width:100%;padding:1.2rem;flex-direction:column;border:0;border-bottom:1px solid var(--linha)}.composer-navigation.nav-style-sidebar>div{flex-direction:row;flex-wrap:wrap}.composer-navigation.nav-style-dock{bottom:.55rem}}
+@media(max-width:760px){.mode-masonry .composer-gallery .galeria-grade-global .obras-lista{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:7px}.mode-masonry .composer-gallery .obras-lista>*{margin-top:0}.mode-immersive .composer-gallery .galeria-grade-global .obras-lista{grid-template-columns:1fr}.mode-filmstrip .composer-gallery .obras-lista>*{width:84vw}.mode-timeline .composer-gallery .obras-lista>*{width:76vw}.mode-stack .composer-gallery .obras-lista>*{top:8vh;min-height:58vh}.composer-navigation.nav-style-rail{position:relative;inset:auto;width:100%;padding:1rem;flex-direction:row;border:0;border-bottom:1px solid var(--linha)}.composer-navigation.nav-style-rail>div{flex-direction:row;flex-wrap:wrap;align-items:center}.composer-navigation.nav-style-rail>div a{writing-mode:initial;transform:none}.nav-rail .composer-section,.nav-rail .composer-footer,.nav-sidebar .composer-section,.nav-sidebar .composer-footer{margin-left:auto}.composer-navigation.nav-style-sidebar{position:relative;inset:auto;width:100%;padding:1.2rem;flex-direction:column;border:0;border-bottom:1px solid var(--linha)}.composer-navigation.nav-style-sidebar>div{flex-direction:row;flex-wrap:wrap}.composer-navigation.nav-style-dock{bottom:.55rem}}
 
 /* Navigation systems: real expandable controls, not static menu decoration. */
 .composer-navigation{isolation:isolate}
@@ -465,17 +465,17 @@
 }
 
 /* Garante que os spans assimétricos do mosaico vençam as regras-base da galeria. */
-.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+1){grid-column:span 8!important;grid-row:span 76!important}
-.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+2){grid-column:span 4!important;grid-row:span 48!important}
-.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+3){grid-column:span 5!important;grid-row:span 54!important}
-.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+4){grid-column:span 7!important;grid-row:span 68!important}
-.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+5){grid-column:span 4!important;grid-row:span 46!important}
-.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n){grid-column:span 8!important;grid-row:span 64!important}
+.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+1){grid-column:span 8!important;grid-row:span 18!important}
+.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+2){grid-column:span 4!important;grid-row:span 12!important}
+.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+3){grid-column:span 5!important;grid-row:span 15!important}
+.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+4){grid-column:span 7!important;grid-row:span 16!important}
+.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+5){grid-column:span 4!important;grid-row:span 11!important}
+.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n){grid-column:span 8!important;grid-row:span 17!important}
 @media(max-width:760px){
-  .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+1){grid-column:span 4!important;grid-row:span 58!important}
-  .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+2){grid-column:span 2!important;grid-row:span 38!important}
-  .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+3){grid-column:span 3!important;grid-row:span 42!important}
-  .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+4){grid-column:span 3!important;grid-row:span 52!important}
-  .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+5){grid-column:span 2!important;grid-row:span 36!important}
-  .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n){grid-column:span 4!important;grid-row:span 48!important}
+  .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+1){grid-column:span 4!important;grid-row:span 16!important}
+  .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+2){grid-column:span 2!important;grid-row:span 10!important}
+  .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+3){grid-column:span 3!important;grid-row:span 12!important}
+  .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+4){grid-column:span 3!important;grid-row:span 14!important}
+  .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+5){grid-column:span 2!important;grid-row:span 9!important}
+  .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n){grid-column:span 4!important;grid-row:span 12!important}
 }
