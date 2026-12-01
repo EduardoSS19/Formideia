@@ -1293,7 +1293,7 @@ nav.site-nav.editorial-nav{
   right: max(1.1rem, env(safe-area-inset-right));
   bottom: max(.2rem, env(safe-area-inset-bottom));
   display: flex;
-  flex-direction: column;
+  flex-direction: column-reverse;
   align-items: flex-end;
   gap: .65rem;
 }

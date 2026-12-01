@@ -82,8 +82,10 @@ export function ObraCard({
   tipoDeArte = 'obra',
   invertido,
   modoGrade = false,
+  modoMosaico = false,
   indiceGrade = 0,
   estiloGrade,
+  estiloMosaico,
 }) {
   const [expandido, setExpandido] = useState(false)
   const [fichaFocoExpandida, setFichaFocoExpandida] = useState(false)
@@ -227,14 +229,12 @@ export function ObraCard({
     })
 
     const imagemFoco = imagemFocoRef.current
-    if (imagemFoco) {
-      await Promise.race([typeof imagemFoco.decode === 'function' ? imagemFoco.decode().catch(() => {}) : Promise.resolve(), esperar(1500)])
-    }
     if (dialogAberto(dialog) || focoFechandoRef.current) return
 
     overflowAnteriorRef.current = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    // Esconde a miniatura e abre o dialog no mesmo quadro: sem piscar e sem teletransporte.
+    // Safari pode adiar o decode de uma imagem dentro de um <dialog> fechado.
+    // Abrimos primeiro, aguardamos a mídia ficar pronta e só então iniciamos o zoom.
     flushSync(() => setFocoAberto(true))
     abrirDialog(dialog)
     trackAnalyticsEvent('view_artwork', {
@@ -243,8 +243,30 @@ export function ObraCard({
       artwork_type: midiaAtiva?.tipo || 'imagem',
     })
 
+    if (imagemFoco) {
+      try {
+        await Promise.race([
+          typeof imagemFoco.decode === 'function' ? imagemFoco.decode().catch(() => {}) : Promise.resolve(),
+          esperar(1800),
+        ])
+      } catch {
+        // O evento load abaixo ainda pode concluir a decodificação no WebKit.
+      }
+      if (!imagemFoco.complete || !imagemFoco.naturalWidth) {
+        await Promise.race([
+          new Promise(resolve => {
+            const concluir = () => resolve()
+            imagemFoco.addEventListener('load', concluir, { once: true })
+            imagemFoco.addEventListener('error', concluir, { once: true })
+          }),
+          esperar(1200),
+        ])
+      }
+    }
+    if (!dialogAberto(dialog) || focoFechandoRef.current) return
+
     const miniatura = imagemRef.current
-    if (!imagemFoco || typeof imagemFoco.animate !== 'function' || reduzirMovimento()) return
+    if (!imagemFoco || !imagemFoco.complete || !imagemFoco.naturalWidth || typeof imagemFoco.animate !== 'function' || reduzirMovimento()) return
 
     // A geometria da miniatura pode ficar indisponível em alguns ciclos de layout
     // (especialmente após centralização/scroll no WebKit). Isso não deve cancelar
@@ -482,7 +504,7 @@ export function ObraCard({
       <article
         ref={ref}
         className={`obra arte-${tipoDeArte} categoria-${categoria} ${midias.some(midia => midia.tipo === 'youtube') ? 'tem-video' : ''} ${midiaAtiva?.tipo === 'youtube' ? 'midia-video' : ''} ${modoGrade ? 'modo-grade' : ''} ${midias.length > 1 ? 'tem-carrossel' : ''} ${visivel ? 'visivel' : ''} ${emFoco ? 'em-foco' : ''} ${invertido ? 'invertido' : ''} ${focoAberto ? 'foco-ativo' : ''}`}
-        style={modoGrade ? estiloGrade : undefined}
+        style={modoGrade ? estiloGrade : modoMosaico ? estiloMosaico : undefined}
         data-grade-indice={modoGrade ? indiceGrade : undefined}
         data-obra-chave={`${categoria || 'obra'}::${titulo || indiceGrade}`}
         onClick={centralizarAoClicarCard}
@@ -714,6 +736,8 @@ export function ObraCard({
                 className="obra-focus-imagem"
                 src={focoPreparado ? (midiaFocoAtiva?.src || midiaFocoAtiva?.miniatura) : undefined}
                 alt={`${titulo} — visualização ampliada`}
+                loading="eager"
+                decoding="async"
                 draggable="false"
                 onPointerDown={iniciarArrasteFoco}
                 onPointerUp={finalizarArrasteFoco}

@@ -32,13 +32,25 @@ async function alternarModoGaleria(page, nomeBotao) {
 }
 
 
-async function aguardarQuadroEstavel(locator) {
-  // Fechar <dialog> pode disparar restauração de foco e scroll em uma tarefa
-  // posterior. Aguarda quatro frames consecutivos com a geometria do card
-  // estável antes de comparar a posição final (sem ampliar a tolerância).
-  await locator.evaluate(element => new Promise(resolve => {
+async function aguardarQuadroEstavel(locator, limiteMs = 4000) {
+  // A restauração de foco/scroll pode levar alguns frames, mas nunca deve
+  // prender o worker indefinidamente se uma animação mantiver a geometria ativa.
+  await locator.evaluate((element, timeoutMs) => new Promise((resolve, reject) => {
     let anterior = null
     let quadrosEstaveis = 0
+    let frameId = null
+    const limiteId = window.setTimeout(() => {
+      if (frameId !== null) cancelAnimationFrame(frameId)
+      const rect = element.getBoundingClientRect()
+      reject(new Error(
+        `Geometria do card não estabilizou em ${timeoutMs}ms: ${JSON.stringify({
+          x: rect.x + window.scrollX,
+          y: rect.y + window.scrollY,
+          width: rect.width,
+          height: rect.height,
+        })}`
+      ))
+    }, timeoutMs)
 
     function verificar() {
       const rect = element.getBoundingClientRect()
@@ -50,14 +62,15 @@ async function aguardarQuadroEstavel(locator) {
       }
       anterior = atual
       if (quadrosEstaveis >= 4) {
+        window.clearTimeout(limiteId)
         resolve()
       } else {
-        requestAnimationFrame(verificar)
+        frameId = requestAnimationFrame(verificar)
       }
     }
 
-    requestAnimationFrame(verificar)
-  }))
+    frameId = requestAnimationFrame(verificar)
+  }), limiteMs)
 }
 
 async function abrirPortfolio(page, semIntersectionObserver = false) {
@@ -69,7 +82,7 @@ async function abrirPortfolio(page, semIntersectionObserver = false) {
       referencias: [],
       frames: [],
       redes: [],
-      sobre: { nome: 'Luli', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
+      sobre: { nome: 'Luli Becker', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
     }),
   }))
   if (semIntersectionObserver) {
@@ -78,7 +91,7 @@ async function abrirPortfolio(page, semIntersectionObserver = false) {
     })
   }
   await page.goto('/', { waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli Becker')
   await page.locator('.editorial-menu-trigger').click()
   await alternarModoGaleria(page, 'Alternar para visualização em grade')
   const primeiroCard = page.locator('.galeria-grade-global .obra').first()
@@ -160,11 +173,11 @@ test('o modo leve não remove animações artísticas e movimento reduzido conti
       referencias: [],
       frames: [],
       redes: [],
-      sobre: { nome: 'Luli', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
+      sobre: { nome: 'Luli Becker', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
     }),
   }))
   await page.goto('/?leve', { waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli Becker')
   await page.locator('.editorial-menu-trigger').click()
   await alternarModoGaleria(page, 'Alternar para visualização em grade')
   const glitch = page.locator('.galeria-grade-global .obra.arte-glitch').first()
@@ -199,11 +212,11 @@ test('fotos reais ocupam o card inteiro no grid mobile sem quebrar vídeo ou gli
       referencias: [],
       frames: [],
       redes: [],
-      sobre: { nome: 'Luli', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
+      sobre: { nome: 'Luli Becker', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
     }),
   }))
   await page.goto('/', { waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli Becker')
   await page.locator('.editorial-menu-trigger').click()
   await alternarModoGaleria(page, 'Alternar para visualização em grade')
 
@@ -327,17 +340,19 @@ test('na lista desktop, o texto do carrossel fica centralizado verticalmente', a
 })
 
 test('fechar o foco durante o zoom de abertura reverte a partir do quadro atual e limpa a animação', async ({ page }) => {
-  // O zoom real dura 640 ms: observar a transformação renderizada evita
-  // depender de monkeypatch de WAAPI, que varia entre engines e dispositivos.
-  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  // A navegação inicial pode redefinir a emulação de mídia em WebKit.
+  // Defina-a depois do carregamento para garantir que a animação esteja habilitada.
   await abrirPortfolio(page)
   await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expect.poll(() => page.evaluate(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false)
 
   const card = page.locator('.galeria-grade-global .obra').first()
   await card.locator('.obra-zoom-trigger').click()
   const dialog = page.getByLabel('Visualização ampliada de Ruído cromático')
   await expect(dialog).toHaveAttribute('open', '')
   const imagem = dialog.locator('.obra-focus-imagem')
+  await expect.poll(() => imagem.evaluate(element => element.complete && element.naturalWidth > 0), { timeout: 5000 }).toBe(true)
 
   const transformacaoInicial = await imagem.evaluate(element => getComputedStyle(element).transform)
   await expect.poll(() => imagem.evaluate(element => getComputedStyle(element).transform))
@@ -577,11 +592,11 @@ test('as entradas do modo lista acontecem uma vez e respeitam a técnica da obra
       referencias: [],
       frames: [],
       redes: [],
-      sobre: { nome: 'Luli', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
+      sobre: { nome: 'Luli Becker', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
     }),
   }))
   await page.goto('/', { waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli Becker')
   const card = page.locator('.secao:not(.sobre-secao) .obra').first()
   await card.scrollIntoViewIfNeeded()
   await expect.poll(() => card.evaluate(el => Number.parseFloat(getComputedStyle(el).opacity))).toBeGreaterThanOrEqual(.95)
@@ -742,11 +757,11 @@ test('links de referências têm contraste legível no tema claro sem hover', as
       referencias: [{ titulo: 'Exposição', periodo: '2025', links: [{ texto: 'Catálogo', url: 'https://example.com' }] }],
       frames: [],
       redes: [],
-      sobre: { nome: 'Luli', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
+      sobre: { nome: 'Luli Becker', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
     }),
   }))
   await page.goto('/', { waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli Becker')
   await page.locator('.editorial-menu-trigger').click()
   await page.getByRole('button', { name: 'Ativar tema claro' }).click()
   const link = page.getByRole('link', { name: 'Catálogo' })
@@ -859,12 +874,12 @@ test('fotografia permanece totalmente renderizada após ciclos repetidos de abri
       referencias: [],
       frames: [],
       redes: [],
-      sobre: { nome: 'Luli', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
+      sobre: { nome: 'Luli Becker', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
     }),
   }))
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/', { waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli Becker')
   await page.locator('.editorial-menu-trigger').click()
   await alternarModoGaleria(page, 'Alternar para visualização em grade')
 

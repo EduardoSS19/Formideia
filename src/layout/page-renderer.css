@@ -31,15 +31,19 @@
 .composer-navigation.nav-style-sidebar{position:fixed;inset:0 auto 0 0;width:min(300px,82vw);padding:2rem;align-items:flex-start;justify-content:center;flex-direction:column;border:0;border-right:1px solid var(--linha)}
 .composer-navigation.nav-style-sidebar>div{flex-direction:column;align-items:flex-start;gap:1.2rem}
 .nav-sidebar .composer-section,.nav-sidebar .composer-footer{margin-left:clamp(300px,25vw,360px)}
-.mode-masonry .composer-gallery .galeria-grade-global .obras-lista{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:dense;align-items:start;gap:clamp(.7rem,1.8vw,1.6rem)}
-.mode-masonry .composer-gallery .obras-lista>*:nth-child(5n+2){margin-top:3.5rem}.mode-masonry .composer-gallery .obras-lista>*:nth-child(7n+4){margin-top:6rem}
+.mode-masonry .composer-gallery .galeria-grade-global .obras-lista{display:grid!important;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:8px;grid-auto-flow:dense;align-items:start;gap:1rem}
+.mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra{min-width:0!important;margin:0!important;align-self:stretch}
+.mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(4n+1){grid-column:span 7!important;grid-row:span 34!important}
+.mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(4n+2){grid-column:span 5!important;grid-row:span 24!important}
+.mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(4n+3){grid-column:span 4!important;grid-row:span 28!important}
+.mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(4n+4){grid-column:span 8!important;grid-row:span 20!important}
 .mode-immersive .composer-gallery .galeria-grade-global .obras-lista{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.1rem}.mode-immersive .composer-gallery .obras-lista>*{min-height:min(72vh,760px)}
 .mode-filmstrip .composer-gallery .galeria-grade-global{overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x mandatory}.mode-filmstrip .composer-gallery .obras-lista{display:flex!important;width:max-content;gap:1.2rem}.mode-filmstrip .composer-gallery .obras-lista>*{width:min(72vw,720px);flex:0 0 auto;scroll-snap-align:center}
 .mode-timeline .composer-gallery .galeria-grade-global{overflow-x:auto;padding:3rem 0}.mode-timeline .composer-gallery .obras-lista{display:flex!important;align-items:center;width:max-content;gap:2rem;padding:2rem 1rem;border-top:1px solid var(--linha)}.mode-timeline .composer-gallery .obras-lista>*{width:min(36vw,420px);flex:0 0 auto;position:relative}.mode-timeline .composer-gallery .obras-lista>*:before{content:'';position:absolute;top:-2.45rem;left:1rem;width:.7rem;height:.7rem;border-radius:50%;background:var(--texto);box-shadow:0 0 0 6px var(--azul-escuro),0 0 0 7px var(--linha)}
 .mode-stack .composer-gallery .galeria-grade-global .obras-lista{display:grid!important;grid-template-columns:minmax(0,1fr);gap:0}.mode-stack .composer-gallery .obras-lista>*{position:sticky;top:12vh;min-height:68vh;margin-bottom:8vh;box-shadow:0 24px 80px rgba(0,0,0,.2)}
 .mode-spotlight .composer-gallery .galeria-grade-global .obras-lista{display:grid!important;grid-template-columns:minmax(0,1fr);gap:12vh}.mode-spotlight .composer-gallery .obras-lista>*{min-height:82vh}.mode-spotlight .composer-gallery header{max-width:58rem;margin:0 auto 4rem}
 .mode-brutalist .composer-section h1,.mode-brutalist .composer-section h2{font-family:var(--portfolio-heading-font,Arial,sans-serif);font-weight:900;letter-spacing:-.08em;text-transform:uppercase}.mode-brutalist .composer-hero h1{font-size:clamp(4rem,16vw,14rem);line-height:.78}
-@media(max-width:760px){.mode-masonry .composer-gallery .galeria-grade-global .obras-lista{grid-template-columns:repeat(2,minmax(0,1fr))}.mode-masonry .composer-gallery .obras-lista>*{margin-top:0}.mode-immersive .composer-gallery .galeria-grade-global .obras-lista{grid-template-columns:1fr}.mode-filmstrip .composer-gallery .obras-lista>*{width:84vw}.mode-timeline .composer-gallery .obras-lista>*{width:76vw}.mode-stack .composer-gallery .obras-lista>*{top:8vh;min-height:58vh}.composer-navigation.nav-style-rail{position:relative;inset:auto;width:100%;padding:1rem;flex-direction:row;border:0;border-bottom:1px solid var(--linha)}.composer-navigation.nav-style-rail>div{flex-direction:row;flex-wrap:wrap;align-items:center}.composer-navigation.nav-style-rail>div a{writing-mode:initial;transform:none}.nav-rail .composer-section,.nav-rail .composer-footer,.nav-sidebar .composer-section,.nav-sidebar .composer-footer{margin-left:auto}.composer-navigation.nav-style-sidebar{position:relative;inset:auto;width:100%;padding:1.2rem;flex-direction:column;border:0;border-bottom:1px solid var(--linha)}.composer-navigation.nav-style-sidebar>div{flex-direction:row;flex-wrap:wrap}.composer-navigation.nav-style-dock{bottom:.55rem}}
+@media(max-width:760px){.mode-masonry .composer-gallery .galeria-grade-global .obras-lista{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:7px}.mode-masonry .composer-gallery .obras-lista>*{margin-top:0}.mode-immersive .composer-gallery .galeria-grade-global .obras-lista{grid-template-columns:1fr}.mode-filmstrip .composer-gallery .obras-lista>*{width:84vw}.mode-timeline .composer-gallery .obras-lista>*{width:76vw}.mode-stack .composer-gallery .obras-lista>*{top:8vh;min-height:58vh}.composer-navigation.nav-style-rail{position:relative;inset:auto;width:100%;padding:1rem;flex-direction:row;border:0;border-bottom:1px solid var(--linha)}.composer-navigation.nav-style-rail>div{flex-direction:row;flex-wrap:wrap;align-items:center}.composer-navigation.nav-style-rail>div a{writing-mode:initial;transform:none}.nav-rail .composer-section,.nav-rail .composer-footer,.nav-sidebar .composer-section,.nav-sidebar .composer-footer{margin-left:auto}.composer-navigation.nav-style-sidebar{position:relative;inset:auto;width:100%;padding:1.2rem;flex-direction:column;border:0;border-bottom:1px solid var(--linha)}.composer-navigation.nav-style-sidebar>div{flex-direction:row;flex-wrap:wrap}.composer-navigation.nav-style-dock{bottom:.55rem}}
 
 /* Navigation systems: real expandable controls, not static menu decoration. */
 .composer-navigation{isolation:isolate}
@@ -177,3 +181,442 @@
  .mode-swiss .composer-gallery .obras-lista>.obra .obra-galeria{height:42vh}
  .mode-tattoo-book .composer-gallery .obras-lista,.mode-tattoo-book .composer-custom-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* User-selected gallery exploration modes: grid/list are peers, never an implicit switch. */
+.mode-grade .composer-gallery .obras-lista{display:grid!important;grid-template-columns:repeat(var(--composer-gallery-columns,3),minmax(0,1fr));gap:clamp(.8rem,2vw,1.8rem);align-items:start}
+.mode-grade .composer-gallery .obras-lista>.obra{min-width:0}
+.mode-grade .composer-gallery .obras-lista>.obra .obra-galeria{aspect-ratio:4/5;min-height:0}
+.mode-lista .composer-gallery .obras-lista{display:grid!important;grid-template-columns:minmax(0,1fr);gap:clamp(2rem,5vw,5rem)}
+.mode-lista .composer-gallery .obras-lista>.obra{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(15rem,.85fr);align-items:center;gap:clamp(1rem,3vw,3rem)}
+.mode-lista .composer-gallery .obras-lista>.obra .obra-galeria{min-height:320px}
+.composer-gallery-view-switcher{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1.5rem}
+.composer-gallery-view-switcher button{appearance:none;border:1px solid var(--linha);border-radius:999px;padding:.65rem 1rem;background:transparent;color:inherit;font:inherit;font-size:.78rem;cursor:pointer;transition:background .2s,border-color .2s,color .2s}
+.composer-gallery-view-switcher button[aria-pressed=true]{background:var(--texto);border-color:var(--texto);color:var(--azul-escuro)}
+.composer-gallery-view-switcher button:focus-visible{outline:2px solid var(--layout-accent,var(--azul-claro));outline-offset:3px}
+@media(max-width:760px){
+ .mode-grade .composer-gallery .obras-lista{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .mode-lista .composer-gallery .obras-lista>.obra{grid-template-columns:minmax(0,1fr);gap:.8rem}
+ .mode-lista .composer-gallery .obras-lista>.obra .obra-galeria{min-height:0}
+ .composer-gallery-view-switcher{gap:.4rem}
+ .composer-gallery-view-switcher button{padding:.6rem .8rem;font-size:.72rem}
+}
+
+
+/* Gallery quality pass: protect artwork scale and remove cramped columns. */
+.mode-masonry .composer-gallery .obras-lista{
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,max(280px,calc(100% / var(--composer-gallery-columns,2)))),1fr));
+  column-gap:clamp(1rem,2.4vw,2rem);
+  row-gap:clamp(1.4rem,3vw,2.8rem);
+}
+.mode-masonry .composer-gallery .obras-lista>.obra{min-width:0;width:100%}
+.mode-masonry .composer-gallery .obras-lista>.obra .obra-galeria{width:100%;aspect-ratio:4/5;min-height:300px}
+.mode-swiss .composer-gallery .obras-lista{grid-template-columns:repeat(12,minmax(0,1fr));gap:clamp(.5rem,1.2vw,1rem)}
+.mode-swiss .composer-gallery .obras-lista>.obra{grid-column:span 6;padding:clamp(.65rem,1.2vw,1rem)}
+.mode-swiss .composer-gallery .obras-lista>.obra:nth-child(3n+1){grid-column:span 6}
+.mode-swiss .composer-gallery .obras-lista>.obra .obra-galeria{height:clamp(300px,42vw,620px);min-height:300px}
+.mode-museum .composer-gallery .obras-lista{gap:clamp(1rem,2.2vw,2rem)}
+.mode-museum .composer-gallery .obras-lista>.obra,
+.mode-museum .composer-gallery .obras-lista>.obra:nth-child(4n+1){grid-column:span 6}
+.mode-museum .composer-gallery .obras-lista>.obra .obra-galeria{height:clamp(320px,48vw,680px);min-height:320px}
+.mode-tattoo-book .composer-gallery .obras-lista,
+.mode-tattoo-book .composer-custom-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:clamp(1rem,2.2vw,1.8rem)}
+.mode-tattoo-book .composer-gallery .obras-lista>.obra{padding:clamp(.7rem,1.4vw,1.1rem)}
+.mode-tattoo-book .composer-gallery .obras-lista>.obra .obra-galeria{width:100%;aspect-ratio:1;min-height:0}
+.mode-stack .composer-gallery .obras-lista>.obra{width:100%;min-width:0;min-height:0;margin-bottom:clamp(3rem,8vh,7rem)}
+.mode-stack .composer-gallery .obras-lista>.obra .obra-galeria{height:clamp(420px,72vh,820px);min-height:360px}
+.mode-spotlight .composer-gallery .obras-lista>.obra{width:100%;min-width:0;min-height:0}
+.mode-spotlight .composer-gallery .obras-lista>.obra .obra-galeria{height:clamp(480px,78vh,920px);min-height:380px}
+.mode-filmstrip .composer-gallery .obras-lista>.obra{flex-basis:min(78vw,860px);min-width:0}
+.mode-filmstrip .composer-gallery .obras-lista>.obra .obra-galeria{height:clamp(380px,66vh,760px);min-height:320px}
+@media(max-width:760px){
+  .mode-swiss .composer-gallery .obras-lista{grid-template-columns:1fr}
+  .mode-swiss .composer-gallery .obras-lista>.obra,
+  .mode-swiss .composer-gallery .obras-lista>.obra:nth-child(3n+1){grid-column:1}
+  .mode-museum .composer-gallery .obras-lista{grid-template-columns:1fr}
+  .mode-museum .composer-gallery .obras-lista>.obra,
+  .mode-museum .composer-gallery .obras-lista>.obra:nth-child(4n+1){grid-column:1}
+  .mode-museum .composer-gallery .obras-lista>.obra .obra-galeria{height:clamp(320px,62vh,620px)}
+  .mode-tattoo-book .composer-gallery .obras-lista,
+  .mode-tattoo-book .composer-custom-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mode-tattoo-book .composer-gallery .obras-lista>.obra .obra-galeria{min-height:0}
+  .mode-stack .composer-gallery .obras-lista>.obra .obra-galeria{height:58vh;min-height:340px}
+  .mode-spotlight .composer-gallery .obras-lista>.obra .obra-galeria{height:66vh;min-height:340px}
+  .mode-filmstrip .composer-gallery .obras-lista>.obra{flex-basis:88vw}
+}
+@media(max-width:480px){
+  .mode-masonry .composer-gallery .obras-lista,
+  .mode-grade .composer-gallery .obras-lista{grid-template-columns:1fr}
+  .mode-tattoo-book .composer-gallery .obras-lista,
+  .mode-tattoo-book .composer-custom-grid{grid-template-columns:1fr}
+  .mode-tattoo-book .composer-gallery .obras-lista>.obra .obra-galeria{aspect-ratio:1;max-height:520px}
+}
+
+
+/* Irregular masonry: real mixed spans and image proportions, not a uniform grid. */
+.mode-masonry .composer-gallery .obras-lista{
+  display:grid!important;
+  grid-template-columns:repeat(12,minmax(0,1fr));
+  grid-auto-flow:dense;
+  grid-auto-rows:7px;
+  align-items:stretch;
+  column-gap:clamp(.7rem,1.5vw,1.35rem);
+  row-gap:clamp(.7rem,1.5vw,1.35rem);
+}
+.mode-masonry .composer-gallery .obras-lista>.obra{
+  grid-column:span 6;
+  grid-row:span 58;
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  min-height:0;
+  width:auto;
+  margin:0;
+}
+.mode-masonry .composer-gallery .obras-lista>.obra:nth-child(6n+1){grid-column:span 8;grid-row:span 76}
+.mode-masonry .composer-gallery .obras-lista>.obra:nth-child(6n+2){grid-column:span 4;grid-row:span 48}
+.mode-masonry .composer-gallery .obras-lista>.obra:nth-child(6n+3){grid-column:span 5;grid-row:span 54}
+.mode-masonry .composer-gallery .obras-lista>.obra:nth-child(6n+4){grid-column:span 7;grid-row:span 68}
+.mode-masonry .composer-gallery .obras-lista>.obra:nth-child(6n+5){grid-column:span 4;grid-row:span 46}
+.mode-masonry .composer-gallery .obras-lista>.obra:nth-child(6n){grid-column:span 8;grid-row:span 64}
+.mode-masonry .composer-gallery .obras-lista>.obra .obra-galeria{
+  flex:1 1 auto;
+  width:100%;
+  height:auto;
+  min-height:0;
+  aspect-ratio:auto;
+  overflow:hidden;
+}
+.mode-masonry .composer-gallery .obras-lista>.obra .obra-imagem,
+.mode-masonry .composer-gallery .obras-lista>.obra .obra-zoom-trigger,
+.mode-masonry .composer-gallery .obras-lista>.obra .obra-imagem img{
+  width:100%;
+  height:100%;
+  min-height:0;
+  object-fit:cover;
+}
+.mode-masonry .composer-gallery .obras-lista>.obra .obra-texto{flex:0 0 auto;min-width:0;padding:clamp(.65rem,1.2vw,1rem)}
+.mode-masonry .composer-gallery .obras-lista>.obra .obra-texto h3{font-size:clamp(1rem,1.45vw,1.35rem)}
+.mode-masonry .composer-gallery .obras-lista>.obra .obra-texto>p{font-size:clamp(.78rem,.95vw,.92rem);line-height:1.55}
+
+.mode-tattoo-book .composer-hero{
+  min-height:68svh;
+  justify-content:flex-end;
+  padding-block:clamp(4rem,10vh,8rem);
+  border-bottom:1px solid rgba(216,196,164,.3);
+}
+.mode-tattoo-book .composer-hero>span{
+  margin-bottom:1rem;
+  color:var(--layout-muted);
+  font:600 .68rem var(--portfolio-navigation-font,monospace);
+  letter-spacing:.2em;
+  text-transform:uppercase;
+}
+.mode-tattoo-book .composer-hero h1{
+  max-width:11ch;
+  margin:.2rem 0 .8rem;
+  font:500 clamp(3.2rem,8vw,7.6rem)/.9 var(--portfolio-heading-font,Georgia,serif);
+  letter-spacing:-.045em;
+  text-transform:none;
+  text-wrap:balance;
+}
+.mode-tattoo-book .composer-hero p{max-width:42ch;font-size:clamp(.95rem,1.25vw,1.1rem);line-height:1.7}
+.mode-tattoo-book .composer-gallery header{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:end;
+  gap:.6rem 2rem;
+  margin-bottom:clamp(1.5rem,3vw,3rem);
+  padding-bottom:1rem;
+  border-bottom:1px solid rgba(216,196,164,.35);
+}
+.mode-tattoo-book .composer-gallery header>span{
+  grid-column:1/-1;
+  color:var(--layout-muted);
+  font:600 .65rem var(--portfolio-navigation-font,monospace);
+  letter-spacing:.18em;
+}
+.mode-tattoo-book .composer-gallery header h2{
+  margin:0;
+  font:500 clamp(2rem,4vw,3.8rem)/1 var(--portfolio-heading-font,Georgia,serif);
+  letter-spacing:-.035em;
+}
+.mode-tattoo-book .composer-gallery .obras-lista,
+.mode-tattoo-book .composer-custom-grid{
+  display:grid!important;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  align-items:start;
+  gap:clamp(1rem,2.1vw,2rem);
+}
+.mode-tattoo-book .composer-gallery .obras-lista>.obra,
+.mode-tattoo-book .composer-custom-grid article{
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  padding:clamp(.55rem,.9vw,.9rem);
+  border:1px solid rgba(216,196,164,.3);
+  background:rgba(216,196,164,.045);
+}
+.mode-tattoo-book .composer-gallery .obras-lista>.obra .obra-galeria{
+  flex:none;
+  width:100%;
+  height:auto;
+  aspect-ratio:1;
+  min-height:0;
+  background:#f0ece3;
+}
+.mode-tattoo-book .composer-gallery .obras-lista>.obra .obra-imagem,
+.mode-tattoo-book .composer-gallery .obras-lista>.obra .obra-zoom-trigger,
+.mode-tattoo-book .composer-gallery .obras-lista>.obra .obra-imagem img{
+  width:100%;
+  height:100%;
+  object-fit:contain;
+}
+.mode-tattoo-book .composer-gallery .obras-lista>.obra .obra-texto{
+  display:grid;
+  gap:.4rem;
+  padding:1rem .25rem .35rem;
+}
+.mode-tattoo-book .composer-gallery .obras-lista>.obra .obra-texto h3{
+  margin:0;
+  font:600 clamp(.95rem,1.2vw,1.15rem)/1.2 var(--portfolio-body-font,sans-serif);
+  letter-spacing:-.025em;
+}
+.mode-tattoo-book .composer-gallery .obras-lista>.obra .obra-texto>p{
+  margin:.1rem 0 0;
+  color:var(--layout-muted);
+  font-size:.82rem;
+  line-height:1.55;
+}
+.mode-tattoo-book .composer-gallery .obras-lista>.obra .obra-detalhe-botao{
+  align-self:flex-start;
+  margin-top:.3rem;
+}
+.mode-tattoo-book .composer-custom-grid img{width:100%;aspect-ratio:1;object-fit:contain;background:#f0ece3}
+.mode-tattoo-book .composer-custom-grid h3{font:600 1rem var(--portfolio-body-font,sans-serif)}
+.mode-tattoo-book .composer-custom-grid small{
+  display:inline-flex;
+  width:max-content;
+  max-width:100%;
+  margin-top:.4rem;
+  padding:.25rem .45rem;
+  border:1px solid rgba(216,196,164,.35);
+  color:var(--layout-muted);
+  font:.62rem var(--portfolio-navigation-font,monospace);
+  letter-spacing:.06em;
+  text-transform:uppercase;
+}
+@media(max-width:760px){
+  .mode-masonry .composer-gallery .obras-lista{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:6px;gap:.65rem}
+  .mode-masonry .composer-gallery .obras-lista>.obra:nth-child(6n+1){grid-column:span 4;grid-row:span 58}
+  .mode-masonry .composer-gallery .obras-lista>.obra:nth-child(6n+2){grid-column:span 2;grid-row:span 38}
+  .mode-masonry .composer-gallery .obras-lista>.obra:nth-child(6n+3){grid-column:span 3;grid-row:span 42}
+  .mode-masonry .composer-gallery .obras-lista>.obra:nth-child(6n+4){grid-column:span 3;grid-row:span 52}
+  .mode-masonry .composer-gallery .obras-lista>.obra:nth-child(6n+5){grid-column:span 2;grid-row:span 36}
+  .mode-masonry .composer-gallery .obras-lista>.obra:nth-child(6n){grid-column:span 4;grid-row:span 48}
+  .mode-tattoo-book .composer-gallery .obras-lista,
+  .mode-tattoo-book .composer-custom-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+}
+@media(max-width:420px){
+  .mode-tattoo-book .composer-gallery .obras-lista,
+  .mode-tattoo-book .composer-custom-grid{grid-template-columns:1fr}
+  .mode-tattoo-book .composer-hero h1{font-size:clamp(2.8rem,14vw,4.5rem)}
+}
+
+
+/* Títulos longos: preservar a composição sem deixar o texto escapar do hero. */
+.composer-hero h1{
+  box-sizing:border-box;
+  width:100%;
+  max-width:min(100%,13ch);
+  min-width:0;
+  overflow-wrap:break-word;
+  word-break:normal;
+  hyphens:auto;
+  text-wrap:balance;
+}
+.mode-swiss .composer-hero h1{
+  max-width:min(100%,12ch);
+  font-size:clamp(2.8rem,8.2vw,7.6rem);
+  line-height:.9;
+  letter-spacing:-.075em;
+}
+.mode-tattoo-book .composer-hero h1{
+  max-width:min(100%,10ch);
+  font-size:clamp(2.8rem,8.5vw,7.2rem);
+  line-height:.94;
+  letter-spacing:-.045em;
+}
+.mode-spotlight .composer-hero h1{
+  max-width:min(100%,11ch);
+  font-size:clamp(3rem,9vw,8rem);
+  line-height:.9;
+  letter-spacing:-.065em;
+}
+.mode-brutalist .composer-hero h1{
+  max-width:min(100%,9ch);
+  width:100%;
+  font-size:clamp(2.8rem,10vw,9rem);
+  line-height:.84;
+  letter-spacing:-.075em;
+  overflow-wrap:anywhere;
+}
+@media(max-width:760px){
+  .composer-hero h1{max-width:min(100%,11ch);font-size:clamp(2.7rem,13vw,5.8rem)}
+  .mode-swiss .composer-hero h1,
+  .mode-tattoo-book .composer-hero h1,
+  .mode-spotlight .composer-hero h1{font-size:clamp(2.65rem,12vw,5.5rem)}
+  .mode-brutalist .composer-hero h1{font-size:clamp(2.7rem,13vw,6rem)}
+}
+
+/* Garante que os spans assimétricos do mosaico vençam as regras-base da galeria. */
+.mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n+1){grid-column:span 8!important;grid-row:span 18!important}
+.mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n+2){grid-column:span 4!important;grid-row:span 12!important}
+.mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n+3){grid-column:span 5!important;grid-row:span 15!important}
+.mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n+4){grid-column:span 7!important;grid-row:span 16!important}
+.mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n+5){grid-column:span 4!important;grid-row:span 11!important}
+.mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n){grid-column:span 8!important;grid-row:span 17!important}
+@media(max-width:760px){
+  .mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n+1){grid-column:span 4!important;grid-row:span 16!important}
+  .mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n+2){grid-column:span 2!important;grid-row:span 10!important}
+  .mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n+3){grid-column:span 3!important;grid-row:span 12!important}
+  .mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n+4){grid-column:span 3!important;grid-row:span 14!important}
+  .mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n+5){grid-column:span 2!important;grid-row:span 9!important}
+  .mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n){grid-column:span 4!important;grid-row:span 12!important}
+}
+
+
+/* Masonry belongs to the composable renderer's category list (.secao), not
+   the legacy global-grid wrapper. Explicit spans make the irregular rhythm
+   deterministic while preserving the actual gallery DOM. */
+.mode-masonry .composer-gallery .secao .obras-lista{
+  display:grid!important;
+  grid-template-columns:repeat(12,minmax(0,1fr))!important;
+  grid-auto-rows:8px!important;
+  grid-auto-flow:dense!important;
+  align-items:stretch!important;
+  gap:1rem!important;
+}
+.mode-masonry .composer-gallery .secao .obras-lista>.obra{
+  min-width:0!important;
+  min-height:0!important;
+  height:auto!important;
+  margin:0!important;
+  transform:none!important;
+  align-self:stretch!important;
+}
+.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+1){grid-column:span 8!important;grid-row:span 28!important}
+.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+2){grid-column:span 4!important;grid-row:span 18!important}
+.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+3){grid-column:span 5!important;grid-row:span 22!important}
+.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+4){grid-column:span 7!important;grid-row:span 26!important}
+.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+5){grid-column:span 4!important;grid-row:span 17!important}
+.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n){grid-column:span 8!important;grid-row:span 24!important}
+.mode-masonry .composer-gallery .secao .obras-lista>.obra .obra-galeria{height:100%!important;min-height:0!important}
+@media(max-width:760px){
+ .mode-masonry .composer-gallery .secao .obras-lista{grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-auto-rows:7px!important;gap:.7rem!important}
+ .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+1){grid-column:span 4!important;grid-row:span 24!important}
+ .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+2){grid-column:span 2!important;grid-row:span 16!important}
+ .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+3){grid-column:span 3!important;grid-row:span 19!important}
+ .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+4){grid-column:span 3!important;grid-row:span 22!important}
+ .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+5){grid-column:span 2!important;grid-row:span 15!important}
+ .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n){grid-column:span 4!important;grid-row:span 21!important}
+}
+
+
+/* Composer masonry: apply to the real category list rendered inside each page
+   section. High-specificity spans intentionally outrank generic gallery defaults. */
+.composer-site.mode-masonry .composer-gallery .secao .obras-lista{
+  display:grid!important;
+  grid-template-columns:repeat(12,minmax(0,1fr))!important;
+  grid-auto-rows:8px!important;
+  grid-auto-flow:dense!important;
+  align-items:stretch!important;
+  gap:1rem!important;
+}
+.composer-site.mode-masonry .composer-gallery .secao .obras-lista>.obra{
+  display:flex!important;
+  flex-direction:column!important;
+  align-self:stretch!important;
+  min-width:0!important;
+  min-height:0!important;
+  height:auto!important;
+  margin:0!important;
+  overflow:hidden;
+}
+.composer-site.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(3n+1){grid-column:span 8!important;grid-row:span 34!important}
+.composer-site.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(3n+2){grid-column:span 4!important;grid-row:span 22!important}
+.composer-site.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(3n){grid-column:span 6!important;grid-row:span 28!important}
+.composer-site.mode-masonry .composer-gallery .secao .obras-lista>.obra .obra-galeria{
+  flex:1 1 auto!important;
+  min-width:0!important;
+  min-height:0!important;
+  height:100%!important;
+  overflow:hidden;
+}
+.composer-site.mode-masonry .composer-gallery .secao .obras-lista>.obra .obra-galeria img,
+.composer-site.mode-masonry .composer-gallery .secao .obras-lista>.obra .obra-galeria video{
+  width:100%!important;
+  height:100%!important;
+  object-fit:cover!important;
+}
+@media(max-width:760px){
+  .composer-site.mode-masonry .composer-gallery .secao .obras-lista{grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-auto-rows:7px!important;gap:.7rem!important}
+  .composer-site.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(3n+1){grid-column:span 4!important;grid-row:span 26!important}
+  .composer-site.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(3n+2){grid-column:span 2!important;grid-row:span 18!important}
+  .composer-site.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(3n){grid-column:span 3!important;grid-row:span 22!important}
+}
+@media(max-width:480px){
+  .composer-site.mode-masonry .composer-gallery .secao .obras-lista{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:8px!important}
+  .composer-site.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(n){grid-column:span 1!important}
+}
+
+
+/* As listas de categoria do construtor podem não ter .secao como wrapper
+   direto; estas regras atingem o DOM real e prevalecem sobre os presets-base. */
+.composer-site.mode-masonry .composer-gallery .obras-lista{
+  display:grid!important;
+  grid-template-columns:repeat(12,minmax(0,1fr))!important;
+  grid-auto-rows:8px!important;
+  grid-auto-flow:dense!important;
+  align-items:stretch!important;
+  gap:1rem!important;
+}
+.composer-site.mode-masonry .composer-gallery .obras-lista>.obra{
+  min-width:0!important;
+  min-height:0!important;
+  height:auto!important;
+  margin:0!important;
+  align-self:stretch!important;
+  transform:none!important;
+}
+.composer-site.mode-masonry .composer-gallery .obras-lista>.obra:nth-child(3n+1){grid-column:span 8!important;grid-row:span 34!important}
+.composer-site.mode-masonry .composer-gallery .obras-lista>.obra:nth-child(3n+2){grid-column:span 4!important;grid-row:span 22!important}
+.composer-site.mode-masonry .composer-gallery .obras-lista>.obra:nth-child(3n){grid-column:span 6!important;grid-row:span 28!important}
+@media(max-width:760px){
+  .composer-site.mode-masonry .composer-gallery .obras-lista{grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-auto-rows:7px!important}
+  .composer-site.mode-masonry .composer-gallery .obras-lista>.obra:nth-child(3n+1){grid-column:span 4!important;grid-row:span 26!important}
+  .composer-site.mode-masonry .composer-gallery .obras-lista>.obra:nth-child(3n+2){grid-column:span 2!important;grid-row:span 18!important}
+  .composer-site.mode-masonry .composer-gallery .obras-lista>.obra:nth-child(3n){grid-column:span 3!important;grid-row:span 22!important}
+}
+@media(max-width:480px){
+  .composer-site.mode-masonry .composer-gallery .obras-lista{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:8px!important}
+  .composer-site.mode-masonry .composer-gallery .obras-lista>.obra:nth-child(n){grid-column:span 1!important}
+}
+
+
+@media(max-width:760px){
+  .composer-site.mode-masonry .composer-gallery .obras-lista.modo-mosaico{grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-auto-rows:7px!important;gap:.7rem!important}
+  .composer-site.mode-masonry .composer-gallery .obras-lista.modo-mosaico>.obra:nth-child(3n+1){grid-column-end:span 4!important;grid-row-end:span 26!important}
+  .composer-site.mode-masonry .composer-gallery .obras-lista.modo-mosaico>.obra:nth-child(3n+2){grid-column-end:span 2!important;grid-row-end:span 18!important}
+  .composer-site.mode-masonry .composer-gallery .obras-lista.modo-mosaico>.obra:nth-child(3n){grid-column-end:span 3!important;grid-row-end:span 22!important}
+}
+@media(max-width:480px){
+  .composer-site.mode-masonry .composer-gallery .obras-lista.modo-mosaico{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:8px!important}
+  .composer-site.mode-masonry .composer-gallery .obras-lista.modo-mosaico>.obra:nth-child(n){grid-column-end:span 1!important}
+}
+
+
+/* Desktop masonry spans must be explicit on each artwork card. The mobile
+   overrides below reduce these spans without collapsing the irregular layout. */
+.composer-site.mode-masonry .composer-gallery .obras-lista.modo-mosaico>.obra:nth-child(3n+1){grid-column-end:span 8!important;grid-row-end:span 34!important}
+.composer-site.mode-masonry .composer-gallery .obras-lista.modo-mosaico>.obra:nth-child(3n+2){grid-column-end:span 4!important;grid-row-end:span 22!important}
+.composer-site.mode-masonry .composer-gallery .obras-lista.modo-mosaico>.obra:nth-child(3n){grid-column-end:span 6!important;grid-row-end:span 28!important}

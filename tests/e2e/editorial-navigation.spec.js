@@ -17,11 +17,11 @@ async function abrirPortfolio(page) {
       referencias: [],
       frames: [],
       redes: [],
-      sobre: { nome: 'Luli', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
+      sobre: { nome: 'Luli Becker', frase: 'Arte e experimentação', bio: 'Artista', email: '', instagram: '', formulario: '' },
     }),
   }))
   await page.goto('/', { waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Luli Becker')
 }
 
 test('menu editorial abre em tela cheia, navega e fecha após selecionar uma seção', async ({ page }) => {
