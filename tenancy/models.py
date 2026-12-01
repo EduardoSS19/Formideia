@@ -99,7 +99,8 @@ class ArtistDomain(models.Model):
         if self.custom_domain:
             return self.custom_domain
         if self.subdomain:
-            return f"{self.subdomain}.{settings.PLATFORM_ROOT_DOMAIN}"
+            root_domain = getattr(settings, "PLATFORM_ROOT_DOMAIN", "")
+            return f"{self.subdomain}.{root_domain}" if root_domain else self.subdomain
         return None
 
     def __str__(self):
