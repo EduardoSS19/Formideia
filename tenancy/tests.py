@@ -95,6 +95,7 @@ class ArtistAccountModelTests(TestCase):
                 subdomain="artista",
                 custom_domain="www.artista.com.br",
             )
+
     def test_owner_bootstrap_assigns_existing_user_idempotently(self):
         account = ArtistAccount.objects.create(name="Luli", slug="luli")
         user = get_user_model().objects.create_user(
