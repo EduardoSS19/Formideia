@@ -45,6 +45,7 @@ jobs:
           filters: |
             backend:
               - 'portfolio/**/*.py'
+              - 'tenancy/**/*.py'
               - 'studio_catalog/**/*.py'
               - 'config/**/*.py'
               - 'manage.py'
