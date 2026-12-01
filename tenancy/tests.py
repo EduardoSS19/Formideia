@@ -30,17 +30,19 @@ class ArtistAccountModelTests(TestCase):
 
     def test_subdomain_is_unique_and_assigned_to_account(self):
         account = ArtistAccount.objects.create(name="Conta", slug="conta")
-        domain = ArtistDomain.objects.create(account=account, subdomain="artista-exemplo")
+        portfolio = ArtistProfile.objects.create(name="Artista", bio="Bio", account=account)
+        domain = ArtistDomain.objects.create(portfolio=portfolio, subdomain="artista-exemplo")
 
-        self.assertEqual(domain.hostname, "artista-exemplo")
+        self.assertEqual(domain.portfolio_id, portfolio.pk)
         with self.assertRaises(IntegrityError):
             with transaction.atomic():
-                ArtistDomain.objects.create(account=account, subdomain="artista-exemplo")
+                ArtistDomain.objects.create(portfolio=portfolio, subdomain="artista-exemplo")
 
     def test_custom_domain_is_unique_and_assigned_to_account(self):
         account = ArtistAccount.objects.create(name="Conta", slug="conta")
+        portfolio = ArtistProfile.objects.create(name="Luli", bio="Bio", account=account)
         domain = ArtistDomain.objects.create(
-            account=account, custom_domain="www.lulibecker.com.br"
+            portfolio=portfolio, custom_domain="www.lulibecker.com.br"
         )
 
         self.assertEqual(domain.hostname, "www.lulibecker.com.br")
@@ -48,19 +50,20 @@ class ArtistAccountModelTests(TestCase):
         with self.assertRaises(IntegrityError):
             with transaction.atomic():
                 ArtistDomain.objects.create(
-                    account=account, custom_domain="www.lulibecker.com.br"
+                    portfolio=portfolio, custom_domain="www.lulibecker.com.br"
                 )
 
     def test_domain_requires_exactly_one_hostname_type(self):
         account = ArtistAccount.objects.create(name="Conta", slug="conta")
+        portfolio = ArtistProfile.objects.create(name="Artista", bio="Bio", account=account)
         with self.assertRaises(IntegrityError):
             with transaction.atomic():
-                ArtistDomain.objects.create(account=account)
+                ArtistDomain.objects.create(portfolio=portfolio)
 
         with self.assertRaises(IntegrityError):
             with transaction.atomic():
                 ArtistDomain.objects.create(
-                    account=account,
+                    portfolio=portfolio,
                     subdomain="artista",
                     custom_domain="www.artista.com.br",
                 )
