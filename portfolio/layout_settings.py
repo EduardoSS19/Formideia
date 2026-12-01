@@ -10,6 +10,8 @@ DEFAULT_LAYOUT_SETTINGS = {
     "gallery_columns": "3",
     "default_gallery_view": "lista",
     "presentation_mode": "editorial",
+    "gallery_view_count": "1",
+    "gallery_secondary_mode": "grade",
     "heading_font": "fraunces",
     "body_font": "dm-sans",
     "navigation_font": "space-grotesk",
@@ -39,7 +41,9 @@ LAYOUT_SETTING_CHOICES = {
     "section_spacing": {"compact", "comfortable", "spacious"},
     "gallery_columns": {"2", "3", "4"},
     "default_gallery_view": {"lista", "grade"},
-    "presentation_mode": {"editorial", "carousel", "immersive", "masonry", "filmstrip", "timeline", "stack", "spotlight", "brutalist", "museum", "cinematic", "swiss", "tattoo-book"},
+    "presentation_mode": {"editorial", "lista", "grade", "carousel", "immersive", "masonry", "filmstrip", "timeline", "stack", "spotlight", "brutalist", "museum", "cinematic", "swiss", "tattoo-book"},
+    "gallery_view_count": {"1", "2"},
+    "gallery_secondary_mode": {"editorial", "lista", "grade", "carousel", "immersive", "masonry", "filmstrip", "timeline", "stack", "spotlight", "brutalist", "museum", "cinematic", "swiss", "tattoo-book"},
     "navigation_mode": {"curtain", "dropdown", "sidebar", "rail", "dock", "index"},
     "heading_font": {"fraunces", "playfair", "space-grotesk", "cormorant", "archivo-black"},
     "body_font": {"dm-sans", "manrope", "ibm-plex", "lora", "source-sans"},
@@ -148,6 +152,15 @@ def normalize_layout_settings(value):
         key: source.get(key) if isinstance(source.get(key), str) and source.get(key) in choices else DEFAULT_LAYOUT_SETTINGS[key]
         for key, choices in LAYOUT_SETTING_CHOICES.items()
     }
+    # Backward compatibility: before the two-experience controls existed, the
+    # published portfolio exposed both list and grid, with default_gallery_view
+    # selecting the initial presentation. Preserve that behavior when loading
+    # a legacy profile instead of silently reducing it to one experience.
+    if "gallery_view_count" not in source and source.get("default_gallery_view") in {"lista", "grade"}:
+        primary = source["default_gallery_view"]
+        normalized["presentation_mode"] = primary
+        normalized["gallery_view_count"] = "2"
+        normalized["gallery_secondary_mode"] = "grade" if primary == "lista" else "lista"
     for key in BOOLEAN_SETTING_KEYS:
         normalized[key] = source.get(key) if isinstance(source.get(key), bool) else DEFAULT_LAYOUT_SETTINGS[key]
     normalized["custom_sections"] = normalize_custom_sections(source.get("custom_sections", []))
