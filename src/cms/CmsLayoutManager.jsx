@@ -477,8 +477,19 @@ export function CmsLayoutManager(){
     if(hoverCloseTimerRef.current)window.clearTimeout(hoverCloseTimerRef.current)
     hoverCloseTimerRef.current=null
     if(event?.currentTarget){hoverReferenceRef.current=event.currentTarget;hoverFloating.refs.setReference(event.currentTarget)}
-    setHoveredOption({name,value,label,detail,patch})
+    const option={name,value,label,detail,patch}
+    setHoveredOption(option)
     setHoverPreviewMounted(true)
+    // Envia a opção diretamente no próximo frame, sem depender apenas do
+    // efeito de sincronização (que pode observar o estado anterior em trocas rápidas).
+    window.requestAnimationFrame(()=>{
+      const target=hoverPreviewIframeRef.current?.contentWindow
+      if(!target)return
+      const nextSettings=name==='preset'?{...settings,...patch}:{...settings,[name]:value,...patch}
+      const nextMode=name==='preset'?(patch.default_gallery_view||previewMode):name==='default_gallery_view'?value:name==='gallery_columns'?'grade':previewMode
+      const focus=name==='preset'?'page':['gallery_columns','default_gallery_view','presentation_mode'].includes(name)?'gallery':['hero_alignment','hero_size'].includes(name)?'hero':['show_bio','show_bio_image'].includes(name)?'bio':name==='show_references'?'references':name==='show_contact'?'contact':name==='navigation_mode'?'navigation':'page'
+      sendPreviewUpdate(target,{settings:nextSettings,focus,previewMode:nextMode,animatePreview:true})
+    })
   }
   const colorKey=name=>`${editingTheme}_${name}`
   const contrastMetrics=useMemo(()=>{

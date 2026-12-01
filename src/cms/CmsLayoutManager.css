@@ -841,3 +841,5 @@
 .cms-layout-hover-preview-floating,
 .cms-layout-hover-preview-floating *{pointer-events:none!important}
 .cms-layout-hover-preview-floating .cms-layout-hover-preview-heading button{pointer-events:auto!important}
+
+.cms-layout-hover-preview-floating .cms-layout-hover-preview-heading button{pointer-events:none!important}
