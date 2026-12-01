@@ -1,8 +1,10 @@
 from datetime import timedelta
+from io import StringIO
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.core.exceptions import ValidationError
+from django.core.management import call_command, CommandError
 from django.test import TestCase
 from django.utils import timezone
 
@@ -93,6 +95,54 @@ class ArtistAccountModelTests(TestCase):
                     subdomain="artista",
                     custom_domain="www.artista.com.br",
                 )
+
+    def test_owner_bootstrap_assigns_existing_user_idempotently(self):
+        account = ArtistAccount.objects.create(name="Luli", slug="luli")
+        user = get_user_model().objects.create_user(
+            username="luli", email="luli@example.com", password="safe-test-password"
+        )
+        output = StringIO()
+
+        call_command(
+            "assign_artist_owner",
+            account_slug="luli",
+            owner_email="LULI@example.com",
+            stdout=output,
+        )
+        call_command(
+            "assign_artist_owner",
+            account_slug="luli",
+            owner_email="luli@example.com",
+            stdout=output,
+        )
+
+        membership = ArtistMembership.objects.get(account=account, user=user)
+        self.assertEqual(membership.role, ArtistMembership.Role.OWNER)
+        self.assertTrue(membership.is_active)
+        self.assertEqual(ArtistMembership.objects.filter(account=account).count(), 1)
+
+    def test_owner_bootstrap_does_not_replace_an_existing_owner(self):
+        account = ArtistAccount.objects.create(name="Luli", slug="luli")
+        first = get_user_model().objects.create_user(
+            username="first", email="first@example.com", password="safe-test-password"
+        )
+        second = get_user_model().objects.create_user(
+            username="second", email="second@example.com", password="safe-test-password"
+        )
+        ArtistMembership.objects.create(
+            account=account, user=first, role=ArtistMembership.Role.OWNER
+        )
+
+        with self.assertRaises(CommandError):
+            call_command(
+                "assign_artist_owner",
+                account_slug="luli",
+                owner_email="second@example.com",
+            )
+
+        self.assertFalse(
+            ArtistMembership.objects.filter(account=account, user=second).exists()
+        )
 
     def test_invitation_is_pending_until_expiration_or_acceptance(self):
         account = ArtistAccount.objects.create(name="Conta", slug="conta")
