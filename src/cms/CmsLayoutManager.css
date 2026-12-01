@@ -857,3 +857,10 @@
    capture o ponteiro e provoque a saída involuntária da opção em hover. */
 .cms-layout-hover-preview-floating,
 .cms-layout-hover-preview-floating *{pointer-events:none!important}
+
+/* Regra final: a prévia contextual é estritamente visual e nunca captura interação. */
+.cms-layout-hover-preview-floating,
+.cms-layout-hover-preview-floating * {
+  pointer-events: none !important;
+  user-select: none !important;
+}
