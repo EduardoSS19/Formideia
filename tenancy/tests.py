@@ -7,6 +7,9 @@ from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TransactionTestCase
 from django.utils import timezone
 
 from portfolio.models import ArtistProfile
@@ -155,3 +158,96 @@ class ArtistAccountModelTests(TestCase):
         invitation.accepted_at = timezone.now()
         invitation.save(update_fields=["accepted_at"])
         self.assertFalse(invitation.is_pending)
+
+
+
+class ArtistProfileDataMigrationTests(TransactionTestCase):
+    """Garante que a migração multiartista preserva o portfólio legado."""
+
+    migrate_from = [
+        ("portfolio", "0020_expand_category_animation_choices"),
+        ("tenancy", "0001_initial"),
+    ]
+    migrate_to = [
+        ("portfolio", "0021_multi_artist_account"),
+        ("tenancy", "0004_primary_domain_constraint"),
+    ]
+
+    def setUp(self):
+        super().setUp()
+        executor = MigrationExecutor(connection)
+        executor.migrate(self.migrate_from)
+        old_apps = executor.loader.project_state(self.migrate_from).apps
+
+        ArtistProfileBefore = old_apps.get_model("portfolio", "ArtistProfile")
+        CategoryBefore = old_apps.get_model("portfolio", "Category")
+        WorkBefore = old_apps.get_model("portfolio", "Work")
+
+        profile = ArtistProfileBefore.objects.create(
+            id=1,
+            name="Luli Becker",
+            tagline="Arte e tecnologia",
+            bio="Biografia original da artista",
+            layout_settings={"model": "luli", "theme": "dark"},
+            instagram_url="https://instagram.com/luli",
+            contact_email="luli@example.com",
+        )
+        category = CategoryBefore.objects.create(
+            title="Pintura",
+            key="pintura",
+            animation="obra",
+            position=3,
+        )
+        work = WorkBefore.objects.create(
+            category=category,
+            title="Obra preservada",
+            description="Descrição original",
+            image="obras/2025/01/obra.jpg",
+            position=7,
+        )
+        self.profile_pk = profile.pk
+        self.category_pk = category.pk
+        self.work_pk = work.pk
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(self.migrate_to)
+        self.apps_after_migration = executor.loader.project_state(self.migrate_to).apps
+
+    def tearDown(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+        super().tearDown()
+
+    def test_legacy_profile_and_editorial_content_are_preserved(self):
+        ArtistProfileAfter = self.apps_after_migration.get_model("portfolio", "ArtistProfile")
+        CategoryAfter = self.apps_after_migration.get_model("portfolio", "Category")
+        WorkAfter = self.apps_after_migration.get_model("portfolio", "Work")
+        ArtistAccountAfter = self.apps_after_migration.get_model("tenancy", "ArtistAccount")
+
+        profile = ArtistProfileAfter.objects.get(pk=self.profile_pk)
+        category = CategoryAfter.objects.get(pk=self.category_pk)
+        work = WorkAfter.objects.get(pk=self.work_pk)
+
+        self.assertEqual(profile.name, "Luli Becker")
+        self.assertEqual(profile.tagline, "Arte e tecnologia")
+        self.assertEqual(profile.bio, "Biografia original da artista")
+        self.assertEqual(
+            profile.layout_settings,
+            {"model": "luli", "theme": "dark"},
+        )
+        self.assertEqual(profile.instagram_url, "https://instagram.com/luli")
+        self.assertEqual(profile.contact_email, "luli@example.com")
+
+        self.assertIsNotNone(profile.account_id)
+        account = ArtistAccountAfter.objects.get(pk=profile.account_id)
+        self.assertEqual(account.name, "Luli Becker")
+        self.assertEqual(account.slug, "luli-becker")
+
+        self.assertEqual(category.title, "Pintura")
+        self.assertEqual(category.key, "pintura")
+        self.assertEqual(category.position, 3)
+        self.assertEqual(work.title, "Obra preservada")
+        self.assertEqual(work.description, "Descrição original")
+        self.assertEqual(work.image, "obras/2025/01/obra.jpg")
+        self.assertEqual(work.position, 7)
+        self.assertEqual(work.category_id, category.pk)
