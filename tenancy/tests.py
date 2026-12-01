@@ -1,0 +1,48 @@
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.utils import timezone
+
+from portfolio.models import ArtistProfile
+
+from .models import ArtistAccount, ArtistDomain, ArtistInvitation, ArtistMembership
+
+
+class ArtistAccountModelTests(TestCase):
+    def test_one_account_can_manage_multiple_portfolios(self):
+        account = ArtistAccount.objects.create(name="Estúdio Exemplo", slug="estudio-exemplo")
+        first = ArtistProfile.objects.create(name="Artista Um", bio="Bio um", account=account)
+        second = ArtistProfile.objects.create(name="Artista Dois", bio="Bio dois", account=account)
+
+        self.assertEqual(account.portfolios.count(), 2)
+        self.assertEqual({first.account_id, second.account_id}, {account.pk})
+
+    def test_membership_is_unique_per_user_and_account(self):
+        account = ArtistAccount.objects.create(name="Conta", slug="conta")
+        user = get_user_model().objects.create_user(username="artista", password="safe-test-password")
+        ArtistMembership.objects.create(account=account, user=user, role=ArtistMembership.Role.OWNER)
+
+        with self.assertRaises(Exception):
+            ArtistMembership.objects.create(account=account, user=user, role=ArtistMembership.Role.EDITOR)
+
+    def test_subdomain_is_unique_and_assigned_to_account(self):
+        account = ArtistAccount.objects.create(name="Conta", slug="conta")
+        ArtistDomain.objects.create(account=account, subdomain="artista-exemplo")
+
+        with self.assertRaises(Exception):
+            ArtistDomain.objects.create(account=account, subdomain="artista-exemplo")
+
+    def test_invitation_is_pending_until_expiration_or_acceptance(self):
+        account = ArtistAccount.objects.create(name="Conta", slug="conta")
+        invitation = ArtistInvitation.objects.create(
+            account=account,
+            email="editor@example.com",
+            token_hash="a" * 64,
+            expires_at=timezone.now() + timedelta(days=2),
+        )
+
+        self.assertTrue(invitation.is_pending)
+        invitation.accepted_at = timezone.now()
+        invitation.save(update_fields=["accepted_at"])
+        self.assertFalse(invitation.is_pending)
