@@ -458,7 +458,9 @@ export function CmsLayoutManager(){
   hoverPreviewStateRef.current=hoverPreviewState()
   const sendPreviewUpdate=(target,override)=>{
     const payload=override||{settings,focus:previewFocus,previewMode,animatePreview:false}
-    target?.postMessage({type:'cms-layout-preview:update',...payload},window.location.origin)
+    // Só a comparação explícita de um modelo pode ativar conteúdo demonstrativo.
+    // Prévia normal e hover sempre preservam o conteúdo real do artista.
+    target?.postMessage({type:'cms-layout-preview:update',...payload,previewDemo:payload.previewDemo===true},window.location.origin)
   }
   const previewingPreset=LAYOUT_PRESETS.find(preset=>preset.id===previewingPresetId)||null
   const previewingPresetSettings=previewingPreset?buildPresetSettings(settings,previewingPreset):settings
