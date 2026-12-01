@@ -656,21 +656,13 @@ test('prévia de hover foca a seção alterada e permite navegação no viewport
   await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /^Conteúdo/ }).click()
   const contentGroup = page.locator('.cms-layout-field-group').first()
   const contactField = contentGroup.locator('fieldset').filter({ hasText: 'Seção de contato' })
-  // Aguarda o sinal de prontidão da própria aplicação. O readyState "complete"
-  // também espera imagens externas, que não fazem parte da inicialização do preview.
-  await page.evaluate(() => {
-    window.__hoverPreviewReady = false
-    window.addEventListener('message', event => {
-      if (event.origin === window.location.origin && event.data?.type === 'cms-layout-preview:ready') {
-        window.__hoverPreviewReady = true
-      }
-    })
-  })
   await contactField.locator('.cms-layout-option').first().hover()
   const modal = page.locator('.cms-layout-hover-preview-floating')
   await expect(modal).toBeVisible()
   const frame = modal.locator('iframe')
-  await expect.poll(() => page.evaluate(() => window.__hoverPreviewReady)).toBe(true)
+  // Aguarda o documento deste iframe específico, sem confundir o ready de
+  // outra prévia que já esteja montada na página do editor.
+  await expect.poll(() => frame.evaluate(element => Boolean(element.contentDocument?.querySelector('.site-shell')))).toBe(true)
   await expect.poll(() => frame.evaluate(element => {
     const shell = element.contentDocument?.querySelector('.site-shell')
     return shell ? getComputedStyle(shell).overflow : 'missing'
