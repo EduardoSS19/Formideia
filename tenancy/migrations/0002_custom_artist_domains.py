@@ -1,4 +1,5 @@
 import django.db.models
+import django.utils.timezone
 from django.db import migrations, models
 
 
