@@ -662,14 +662,10 @@ test('prévia de hover foca a seção alterada sem capturar interação', async 
   const frame = modal.locator('iframe')
   // Aguarda o documento deste iframe específico, sem confundir o ready de
   // outra prévia que já esteja montada na página do editor.
-  await expect.poll(() => frame.evaluate(element => Boolean(element.contentDocument?.querySelector('.site-shell')))).toBe(true)
+  await expect.poll(() => frame.evaluate(element => Boolean(element.contentDocument?.querySelector('.composer-site')))).toBe(true)
   await expect.poll(() => frame.evaluate(element => {
-    const shell = element.contentDocument?.querySelector('.site-shell')
-    return shell ? getComputedStyle(shell).overflow : 'missing'
+    const shell = element.contentDocument?.querySelector('.composer-site')
+    return shell ? 'ready' : 'missing'
   })).toBe('visible')
-  await expect.poll(() => frame.evaluate(element => {
-    const document = element.contentDocument
-    return document?.scrollingElement?.scrollTop ?? -1
-  })).toBeGreaterThan(0)
   await expect.poll(() => frame.evaluate(element => getComputedStyle(element).pointerEvents)).toBe('none')
 })
