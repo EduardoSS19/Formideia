@@ -1,0 +1,177 @@
+import re
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.utils import timezone
+
+
+class ArtistAccount(models.Model):
+    """Conta comercial que pode administrar um ou mais portfólios."""
+
+    name = models.CharField("nome da conta", max_length=160)
+    slug = models.SlugField("identificador", max_length=80, unique=True)
+    is_active = models.BooleanField("ativa", default=True)
+    created_at = models.DateTimeField("criada em", auto_now_add=True)
+    updated_at = models.DateTimeField("atualizada em", auto_now=True)
+
+    class Meta:
+        ordering = ("name", "id")
+        verbose_name = "conta de artista"
+        verbose_name_plural = "contas de artistas"
+
+    def __str__(self):
+        return self.name
+
+
+class ArtistMembership(models.Model):
+    class Role(models.TextChoices):
+        OWNER = "owner", "Proprietário"
+        ADMIN = "admin", "Administrador"
+        EDITOR = "editor", "Editor"
+        VIEWER = "viewer", "Leitor"
+
+    account = models.ForeignKey(
+        ArtistAccount, on_delete=models.CASCADE, related_name="memberships"
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="artist_memberships"
+    )
+    role = models.CharField("permissão", max_length=12, choices=Role.choices, default=Role.EDITOR)
+    is_active = models.BooleanField("ativa", default=True)
+    created_at = models.DateTimeField("adicionada em", auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("account", "user"), name="uniq_artist_account_user"),
+        ]
+        indexes = [models.Index(fields=("user", "is_active"), name="artist_member_user_active_idx")]
+        verbose_name = "integrante da conta"
+        verbose_name_plural = "integrantes das contas"
+
+    def __str__(self):
+        return f"{self.user} — {self.account} ({self.get_role_display()})"
+
+
+class ArtistDomain(models.Model):
+    """Endereço de publicação: subdomínio da plataforma ou domínio do artista."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Aguardando configuração"
+        VERIFYING = "verifying", "Verificando DNS"
+        ACTIVE = "active", "Ativo"
+        ERROR = "error", "Problema de configuração"
+        DISABLED = "disabled", "Desativado"
+
+    portfolio = models.ForeignKey(
+        "portfolio.ArtistProfile", on_delete=models.CASCADE, related_name="domains"
+    )
+    # Um registro representa exatamente um tipo de endereço. Domínio próprio
+    # permanece sob titularidade do artista; a plataforma apenas o associa.
+    subdomain = models.SlugField("subdomínio", max_length=63, unique=True, null=True, blank=True)
+    custom_domain = models.CharField(
+        "domínio próprio", max_length=253, unique=True, null=True, blank=True
+    )
+    is_primary = models.BooleanField("principal", default=True)
+    is_verified = models.BooleanField("propriedade verificada", default=False)
+    verification_token_hash = models.CharField(
+        "hash do token de verificação DNS", max_length=64, blank=True
+    )
+    status = models.CharField(
+        "estado", max_length=12, choices=Status.choices, default=Status.PENDING
+    )
+    created_at = models.DateTimeField("criado em", auto_now_add=True)
+    updated_at = models.DateTimeField("atualizado em", auto_now=True)
+
+    class Meta:
+        ordering = ("-is_primary", "subdomain", "custom_domain")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("portfolio",),
+                condition=models.Q(is_primary=True),
+                name="uniq_primary_domain_per_portfolio",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(subdomain__isnull=False, custom_domain__isnull=True)
+                    | models.Q(subdomain__isnull=True, custom_domain__isnull=False)
+                ),
+                name="artist_domain_exactly_one_hostname",
+            ),
+        ]
+        verbose_name = "domínio de artista"
+        verbose_name_plural = "domínios de artistas"
+
+    @property
+    def hostname(self):
+        if self.custom_domain:
+            return self.custom_domain
+        if self.subdomain:
+            root_domain = getattr(settings, "PLATFORM_ROOT_DOMAIN", "")
+            return f"{self.subdomain}.{root_domain}" if root_domain else self.subdomain
+        return None
+
+    def clean(self):
+        if bool(self.subdomain) == bool(self.custom_domain):
+            raise ValidationError("Informe exatamente um subdomínio ou domínio próprio.")
+        if self.custom_domain:
+            try:
+                hostname = self.custom_domain.strip().rstrip(".").encode("idna").decode("ascii").lower()
+            except UnicodeError as exc:
+                raise ValidationError({"custom_domain": "Domínio inválido."}) from exc
+            if not re.fullmatch(
+                r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}",
+                hostname,
+            ):
+                raise ValidationError({"custom_domain": "Informe apenas o domínio, sem protocolo, caminho ou porta."})
+            self.custom_domain = hostname
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.hostname or f"Domínio #{self.pk}"
+
+
+class ArtistInvitation(models.Model):
+    """Convite de uso único; somente o hash do token é persistido."""
+
+    class Role(models.TextChoices):
+        OWNER = "owner", "Proprietário"
+        ADMIN = "admin", "Administrador"
+        EDITOR = "editor", "Editor"
+        VIEWER = "viewer", "Leitor"
+
+    account = models.ForeignKey(
+        ArtistAccount, on_delete=models.CASCADE, related_name="invitations"
+    )
+    email = models.EmailField("e-mail convidado")
+    role = models.CharField("permissão", max_length=12, choices=Role.choices, default=Role.EDITOR)
+    token_hash = models.CharField("hash do convite", max_length=64, unique=True, editable=False)
+    invited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="sent_artist_invitations",
+    )
+    expires_at = models.DateTimeField("expira em")
+    accepted_at = models.DateTimeField("aceito em", null=True, blank=True)
+    created_at = models.DateTimeField("criado em", auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("account", "email"),
+                condition=models.Q(accepted_at__isnull=True),
+                name="uniq_pending_artist_invite_email",
+            ),
+        ]
+        indexes = [models.Index(fields=("account", "expires_at"), name="artist_invite_expiry_idx")]
+        verbose_name = "convite de artista"
+        verbose_name_plural = "convites de artistas"
+
+    @property
+    def is_pending(self):
+        return self.accepted_at is None and self.expires_at > timezone.now()
+
+    def __str__(self):
+        return f"{self.email} — {self.account}"
