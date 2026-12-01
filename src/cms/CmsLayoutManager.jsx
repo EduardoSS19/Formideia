@@ -273,6 +273,7 @@ export function CmsLayoutManager(){
   const hoverCloseTimerRef=useRef(null)
   const hoverReferenceRef=useRef(null)
   const hoverPreviewIframeRef=useRef(null)
+  const hoverPreviewStateRef=useRef(null)
   // O hover simula o viewport do dispositivo atual; a escala afeta apenas a moldura,
   // nunca o viewport CSS do site dentro do iframe.
   const hoverDevice=PREVIEW_DEVICES[previewDevice]
@@ -433,6 +434,7 @@ export function CmsLayoutManager(){
     const focus=['gallery_columns','presentation_mode','gallery_view_count','gallery_secondary_mode'].includes(hoveredOption.name)?'gallery':['hero_alignment','hero_size'].includes(hoveredOption.name)?'hero':['show_bio','show_bio_image'].includes(hoveredOption.name)?'bio':hoveredOption.name==='show_references'?'references':hoveredOption.name==='show_contact'?'contact':hoveredOption.name==='navigation_mode'?'navigation':'page'
     return {settings:nextSettings,focus,previewMode:nextMode,animatePreview:true}
   }
+  hoverPreviewStateRef.current=hoverPreviewState()
   const sendPreviewUpdate=(target,override)=>{
     const payload=override||{settings,focus:previewFocus,previewMode,animatePreview:false}
     target?.postMessage({type:'cms-layout-preview:update',...payload},window.location.origin)
@@ -502,8 +504,7 @@ export function CmsLayoutManager(){
     if(!hoverPreviewMounted||!hoveredOption)return
     const hoverWindow=hoverPreviewIframeRef.current?.contentWindow
     if(!hoverWindow)return
-    const hoverState=hoverPreviewState()
-    const deliverPreview=()=>sendPreviewUpdate(hoverWindow,hoverState)
+    const deliverPreview=()=>sendPreviewUpdate(hoverWindow,hoverPreviewStateRef.current||hoverPreviewState())
     const handlePreviewReady=event=>{
       if(event.origin===window.location.origin&&event.data?.type==='cms-layout-preview:ready'&&event.source===hoverWindow)deliverPreview()
     }
@@ -694,7 +695,7 @@ export function CmsLayoutManager(){
           </header>
           <div className="cms-layout-hover-preview-frame" style={{height:Math.min(640,hoverStageHeight),maxHeight:'calc(100vh - 110px)'}}>
             <div className="cms-layout-hover-preview-stage" style={{width:hoverStageWidth,height:hoverStageHeight}}>
-              <iframe ref={hoverPreviewIframeRef} title={`Prévia interativa do portfólio em ${hoverDevice.label}`} src="/?layout_preview=1&layout_preview_compact=1" onLoad={event=>sendPreviewUpdate(event.currentTarget.contentWindow,hoverPreviewState())} loading="eager" scrolling="auto" tabIndex={-1} style={{width:hoverDevice.width,height:hoverDevice.height,display:'block',border:0,transform:`scale(${hoverPreviewScale})`,transformOrigin:'top left',pointerEvents:'none'}}/>
+              <iframe ref={hoverPreviewIframeRef} title={`Prévia interativa do portfólio em ${hoverDevice.label}`} src="/?layout_preview=1&layout_preview_compact=1" onLoad={event=>sendPreviewUpdate(event.currentTarget.contentWindow,hoverPreviewStateRef.current||hoverPreviewState())} loading="eager" scrolling="auto" tabIndex={-1} style={{width:hoverDevice.width,height:hoverDevice.height,display:'block',border:0,transform:`scale(${hoverPreviewScale})`,transformOrigin:'top left',pointerEvents:'none'}}/>
             </div>
           </div>
           <p className="cms-layout-preview-caption">Viewport real de {hoverDevice.width}px · escala visual {Math.round(hoverPreviewScale*100)}%. Esta prévia é apenas visual; use o iframe completo abaixo para interagir.</p>
