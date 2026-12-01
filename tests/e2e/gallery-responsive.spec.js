@@ -340,11 +340,12 @@ test('na lista desktop, o texto do carrossel fica centralizado verticalmente', a
 })
 
 test('fechar o foco durante o zoom de abertura reverte a partir do quadro atual e limpa a animação', async ({ page }) => {
-  // O zoom real dura 640 ms: observar a transformação renderizada evita
-  // depender de monkeypatch de WAAPI, que varia entre engines e dispositivos.
-  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  // A navegação inicial pode redefinir a emulação de mídia em WebKit.
+  // Defina-a depois do carregamento para garantir que a animação esteja habilitada.
   await abrirPortfolio(page)
   await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expect.poll(() => page.evaluate(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false)
 
   const card = page.locator('.galeria-grade-global .obra').first()
   await card.locator('.obra-zoom-trigger').click()

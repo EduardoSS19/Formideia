@@ -236,9 +236,9 @@
  .portfolio-custom-section.section-layout-agenda .portfolio-custom-card{grid-template-columns:minmax(0,1fr)}
 }
 
-/* Prevent excessive dead space after the contact form in spacious layout presets. */
-.site-shell[data-layout-spacing] .secao-contato{padding-block:clamp(1.75rem,3vw,3rem)!important;margin-bottom:0!important}
-.site-shell[data-layout-spacing] .rodape{margin-top:0!important}
+/* Prevent excessive dead space after the contact form only in spacious layouts. */
+.site-shell[data-layout-spacing="spacious"]:has(.secao-contato) .secao-contato{padding-block:clamp(1.75rem,3vw,3rem)!important;margin-bottom:0!important}
+.site-shell[data-layout-spacing="spacious"]:has(.secao-contato) .rodape{margin-top:0!important}
 
 .portfolio-custom-section.section-layout-list .portfolio-custom-grid,
 .portfolio-custom-section.section-layout-editorial .portfolio-custom-grid{grid-template-columns:minmax(0,1fr);max-width:960px;margin-inline:auto}
