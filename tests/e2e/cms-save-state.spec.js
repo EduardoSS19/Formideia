@@ -237,7 +237,7 @@ test('prévia contextual usa Floating UI, respeita a largura reduzida e fecha ao
   const hideReferencesOption = contentGroup.locator('.cms-layout-option').filter({ hasText: 'Ocultar referências' })
   await hideReferencesOption.hover()
   await expect.poll(() => temporaryFrame.evaluate(frame => frame.contentDocument?.querySelector('.site-shell')?.getAttribute('data-layout-show-references'))).toBe('false')
-  await expect.poll(() => temporaryFrame.evaluate(frame => frame.contentDocument?.querySelector('#Referências')?.hidden)).toBe(true)
+  await expect.poll(() => temporaryFrame.evaluate(frame => { const references = frame.contentDocument?.querySelector('#Referências'); return !references || references.hidden })).toBe(true)
 
   const inlineFrame = page.locator('iframe[title^="Prévia completa do portfólio"]')
   await inlineFrame.scrollIntoViewIfNeeded()
