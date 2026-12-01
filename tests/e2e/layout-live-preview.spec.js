@@ -513,7 +513,7 @@ test('Design do site não contém cadastro de conteúdo ou sessões de exemplo',
   await expect(page.locator('.cms-nav').getByRole('button', { name: /Páginas/ })).toBeVisible()
 })
 
-test('modal de hover representa o viewport desktop e mantém interação', async ({ page }) => {
+test('modal de hover representa o viewport desktop sem capturar interação', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 900 })
   await page.route('**/api/cms/**', async route => {
     const url = new URL(route.request().url())
@@ -546,7 +546,7 @@ test('modal de hover representa o viewport desktop e mantém interação', async
     modalWidth: frame.closest('.cms-layout-hover-preview-floating').getBoundingClientRect().width,
     device: frame.closest('.cms-layout-hover-preview-floating').dataset.device,
   }))
-  expect(behavior.pointerEvents).toBe('auto')
+  expect(behavior.pointerEvents).toBe('none')
   expect(behavior.transform).not.toBe('none')
   expect(behavior.logicalWidth).toBe(1440)
   expect(behavior.logicalHeight).toBe(900)
@@ -662,10 +662,10 @@ test('prévia de hover foca a seção alterada sem capturar interação', async 
   const frame = modal.locator('iframe')
   // Aguarda o documento deste iframe específico, sem confundir o ready de
   // outra prévia que já esteja montada na página do editor.
-  await expect.poll(() => frame.evaluate(element => Boolean(element.contentDocument?.querySelector('.composer-site')))).toBe(true)
+  await expect.poll(() => frame.evaluate(element => Boolean(element.contentDocument?.querySelector('.composer-site, .site-shell')))).toBe(true)
   await expect.poll(() => frame.evaluate(element => {
-    const shell = element.contentDocument?.querySelector('.composer-site')
+    const shell = element.contentDocument?.querySelector('.composer-site, .site-shell')
     return shell ? 'ready' : 'missing'
-  })).toBe('visible')
+  })).toBe('ready')
   await expect.poll(() => frame.evaluate(element => getComputedStyle(element).pointerEvents)).toBe('none')
 })
