@@ -2,14 +2,12 @@ from datetime import timedelta
 from io import StringIO
 
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError, transaction
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import TestCase
-from django.db import connection
+from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 
 from portfolio.models import ArtistProfile
