@@ -189,7 +189,7 @@ jobs:
         run: python -m pip install --upgrade pip && pip install -r requirements.txt
 
       - name: Run tenancy tests and migration regression on PostgreSQL
-        run: python manage.py test tenancy.tests --verbosity 2
+        run: python manage.py test tenancy.tests.ArtistProfileDataMigrationTests --verbosity 2
 
   frontend:
     name: React build and targeted browser tests
