@@ -427,13 +427,14 @@ export function CmsLayoutManager(){
   },[])
   const hasChanges=JSON.stringify(settings)!==JSON.stringify(saved)
   const previewUrl='/?layout_preview=1&layout_preview_live=1'
-  const hoverPreviewState=()=>{
-    if(!hoveredOption)return {settings,focus:previewFocus,previewMode,animatePreview:false}
-    const nextSettings={...settings,[hoveredOption.name]:hoveredOption.value,...(hoveredOption.patch||{})}
-    const nextMode=['presentation_mode','gallery_secondary_mode'].includes(hoveredOption.name)?hoveredOption.value:(nextSettings.presentation_mode||previewMode)
-    const focus=['gallery_columns','presentation_mode','gallery_view_count','gallery_secondary_mode'].includes(hoveredOption.name)?'gallery':['hero_alignment','hero_size'].includes(hoveredOption.name)?'hero':['show_bio','show_bio_image'].includes(hoveredOption.name)?'bio':hoveredOption.name==='show_references'?'references':hoveredOption.name==='show_contact'?'contact':hoveredOption.name==='navigation_mode'?'navigation':'page'
+  const buildHoverPreviewState=(option)=>{
+    if(!option)return {settings,focus:previewFocus,previewMode,animatePreview:false}
+    const nextSettings={...settings,[option.name]:option.value,...(option.patch||{})}
+    const nextMode=['presentation_mode','gallery_secondary_mode'].includes(option.name)?option.value:(nextSettings.presentation_mode||previewMode)
+    const focus=['gallery_columns','presentation_mode','gallery_view_count','gallery_secondary_mode'].includes(option.name)?'gallery':['hero_alignment','hero_size'].includes(option.name)?'hero':['show_bio','show_bio_image'].includes(option.name)?'bio':option.name==='show_references'?'references':option.name==='show_contact'?'contact':option.name==='navigation_mode'?'navigation':'page'
     return {settings:nextSettings,focus,previewMode:nextMode,animatePreview:true}
   }
+  const hoverPreviewState=()=>buildHoverPreviewState(hoveredOption)
   hoverPreviewStateRef.current=hoverPreviewState()
   const sendPreviewUpdate=(target,override)=>{
     const payload=override||{settings,focus:previewFocus,previewMode,animatePreview:false}
@@ -512,7 +513,7 @@ export function CmsLayoutManager(){
     const frame=window.requestAnimationFrame(deliverPreview)
     // O documento do preview pode hidratar depois do iframe (fontes, bundle e React).
     // O handshake cobre a inicialização normal; estes reenvios cobrem a corrida em CI.
-    const retries=[120,350,700,1200].map(delay=>window.setTimeout(deliverPreview,delay))
+    const retries=[100,250,500,900,1500,2500,4000].map(delay=>window.setTimeout(deliverPreview,delay))
     return()=>{
       window.cancelAnimationFrame(frame)
       retries.forEach(timer=>window.clearTimeout(timer))
@@ -553,7 +554,11 @@ export function CmsLayoutManager(){
     if(hoverCloseTimerRef.current)window.clearTimeout(hoverCloseTimerRef.current)
     hoverCloseTimerRef.current=null
     if(event?.currentTarget){hoverReferenceRef.current=event.currentTarget;hoverFloating.refs.setReference(event.currentTarget)}
-    setHoveredOption({name,value,label,detail,patch})
+    const nextOption={name,value,label,detail,patch}
+    // Atualiza o payload antes do próximo render para que onLoad/retries nunca
+    // enviem a configuração anterior durante uma troca rápida de opção.
+    hoverPreviewStateRef.current=buildHoverPreviewState(nextOption)
+    setHoveredOption(nextOption)
     setHoverPreviewMounted(true)
   }
   const colorKey=name=>`${editingTheme}_${name}`
