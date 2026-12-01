@@ -1,0 +1,110 @@
+"""Valida a migração multiartista em um banco PostgreSQL vazio.
+
+Executado pelo job postgres-migration. O banco precisa estar vazio: o script
+aplica o schema legado, insere dados representativos e só então avança para
+as migrações multiartista, sem fazer rollback de DDL no PostgreSQL.
+"""
+
+import os
+
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+
+import django
+
+django.setup()
+
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+
+
+MIGRATE_FROM = [
+    ("portfolio", "0020_expand_category_animation_choices"),
+    ("tenancy", "0001_initial"),
+]
+MIGRATE_TO = [
+    ("portfolio", "0021_multi_artist_account"),
+    ("tenancy", "0004_primary_domain_constraint"),
+]
+
+
+def main():
+    executor = MigrationExecutor(connection)
+    executor.migrate(MIGRATE_FROM)
+    old_apps = executor.loader.project_state(MIGRATE_FROM).apps
+
+    ProfileBefore = old_apps.get_model("portfolio", "ArtistProfile")
+    CategoryBefore = old_apps.get_model("portfolio", "Category")
+    WorkBefore = old_apps.get_model("portfolio", "Work")
+
+    profile = ProfileBefore.objects.create(
+        id=1,
+        name="Luli Becker",
+        tagline="Arte e tecnologia",
+        bio="Biografia original da artista",
+        layout_settings={"model": "luli", "theme": "dark"},
+        instagram_url="https://instagram.com/luli",
+        contact_email="luli@example.com",
+    )
+    category = CategoryBefore.objects.create(
+        title="Pintura",
+        key="pintura",
+        animation="obra",
+        position=3,
+    )
+    work = WorkBefore.objects.create(
+        category=category,
+        title="Obra preservada",
+        description="Descrição original",
+        image="obras/2025/01/obra.jpg",
+        position=7,
+    )
+
+    profile_id, category_id, work_id = profile.pk, category.pk, work.pk
+
+    executor = MigrationExecutor(connection)
+    executor.migrate(MIGRATE_TO)
+    new_apps = executor.loader.project_state(MIGRATE_TO).apps
+
+    ProfileAfter = new_apps.get_model("portfolio", "ArtistProfile")
+    CategoryAfter = new_apps.get_model("portfolio", "Category")
+    WorkAfter = new_apps.get_model("portfolio", "Work")
+    AccountAfter = new_apps.get_model("tenancy", "ArtistAccount")
+
+    migrated_profile = ProfileAfter.objects.get(pk=profile_id)
+    migrated_category = CategoryAfter.objects.get(pk=category_id)
+    migrated_work = WorkAfter.objects.get(pk=work_id)
+    account = AccountAfter.objects.get(pk=migrated_profile.account_id)
+
+    assert migrated_profile.name == "Luli Becker"
+    assert migrated_profile.tagline == "Arte e tecnologia"
+    assert migrated_profile.bio == "Biografia original da artista"
+    assert migrated_profile.layout_settings == {"model": "luli", "theme": "dark"}
+    assert migrated_profile.instagram_url == "https://instagram.com/luli"
+    assert migrated_profile.contact_email == "luli@example.com"
+    assert account.name == "Luli Becker"
+    assert account.slug == "luli-becker"
+
+    assert migrated_category.title == "Pintura"
+    assert migrated_category.key == "pintura"
+    assert migrated_category.position == 3
+    assert migrated_work.title == "Obra preservada"
+    assert migrated_work.description == "Descrição original"
+    assert migrated_work.image == "obras/2025/01/obra.jpg"
+    assert migrated_work.position == 7
+    assert migrated_work.category_id == migrated_category.pk
+
+    # Confirma que o BigAutoField gera novos IDs depois de preservar o ID legado.
+    next_profile = ProfileAfter.objects.create(
+        name="Artista futura",
+        bio="Perfil criado após a migração",
+    )
+    assert next_profile.pk > migrated_profile.pk
+
+    print(
+        "Migração PostgreSQL aprovada: perfil, categoria, obra, relações e "
+        "sequência de IDs preservados."
+    )
+
+
+if __name__ == "__main__":
+    main()
