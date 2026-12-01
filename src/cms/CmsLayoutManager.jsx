@@ -509,12 +509,12 @@ export function CmsLayoutManager(){
     }
     window.addEventListener('message',handlePreviewReady)
     const frame=window.requestAnimationFrame(deliverPreview)
-    const retryAfterPaint=window.setTimeout(deliverPreview,80)
-    const retryAfterHydration=window.setTimeout(deliverPreview,240)
+    // O documento do preview pode hidratar depois do iframe (fontes, bundle e React).
+    // O handshake cobre a inicialização normal; estes reenvios cobrem a corrida em CI.
+    const retries=[120,350,700,1200].map(delay=>window.setTimeout(deliverPreview,delay))
     return()=>{
       window.cancelAnimationFrame(frame)
-      window.clearTimeout(retryAfterPaint)
-      window.clearTimeout(retryAfterHydration)
+      retries.forEach(timer=>window.clearTimeout(timer))
       window.removeEventListener('message',handlePreviewReady)
     }
   },[settings,previewFocus,previewMode,hoveredOption,hoverPreviewMounted])
