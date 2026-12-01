@@ -33,6 +33,7 @@ function ModelArtwork({ shape, index }) {
 
 export function StudioHome() {
   const [catalog, setCatalog] = useState(experiences)
+  const [partners, setPartners] = useState([])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -56,6 +57,10 @@ export function StudioHome() {
       .catch(error => {
         if (error.name !== 'AbortError') console.warn('Não foi possível carregar o catálogo do estúdio.', error)
       })
+    fetch('/api/studio/partners/', { signal: controller.signal })
+      .then(response => { if (!response.ok) throw new Error(`Parceiros responderam ${response.status}`); return response.json() })
+      .then(payload => { if (Array.isArray(payload.results)) setPartners(payload.results) })
+      .catch(error => { if (error.name !== 'AbortError') console.warn('Não foi possível carregar os parceiros.', error) })
     return () => controller.abort()
   }, [])
 
@@ -63,7 +68,7 @@ export function StudioHome() {
     <header className="studio-nav">
       <a className="studio-wordmark" href="/studio" aria-label="Estúdio, início"><span className="studio-mark">◎</span> ESTÚDIO<span className="studio-wordmark-dot">.</span></a>
       <nav aria-label="Navegação do estúdio">
-        <a href="#modelos">Modelos</a><a href="#ideia">Nossa ideia</a><a href="#construcao">Como construímos</a><a className="studio-nav-cta" href="mailto:leduardoss19@gmail.com">Vamos conversar ↗</a>
+        <a href="#modelos">Modelos</a><a href="#parceiros">Parceiros</a><a href="#ideia">Nossa ideia</a><a href="#construcao">Como construímos</a><a className="studio-nav-cta" href="mailto:leduardoss19@gmail.com">Vamos conversar ↗</a>
       </nav>
     </header>
 
@@ -90,6 +95,13 @@ export function StudioHome() {
       <p className="studio-model-note">Os modelos exibidos são carregados do catálogo publicado do estúdio. Novas experiências podem ser cadastradas, reorganizadas e publicadas sem alterar esta página.</p>
     </section>
 
+    {partners.length > 0 && <section className="studio-partners" id="parceiros">
+      <div className="studio-section-heading"><div><p className="studio-section-label">03 / QUEM FAZ PARTE</p><h2>Feito com<br/><em>pessoas reais.</em></h2></div><p>Artistas e projetos que escolheram construir sua presença digital com a nossa plataforma.</p></div>
+      <div className="studio-partner-grid">{partners.map(partner => <a className="studio-partner-card" key={partner.id} href={partner.portfolioUrl} target="_blank" rel="noopener noreferrer">
+        <div className="studio-partner-image">{partner.imageUrl ? <img src={partner.imageUrl} alt="" loading="lazy"/> : <span>{partner.name.slice(0,1).toUpperCase()}</span>}</div>
+        <div className="studio-partner-info"><div className="studio-model-overline"><span>{partner.discipline || 'PORTFÓLIO'}</span><span>↗</span></div><h3>{partner.name}</h3>{partner.description && <p>{partner.description}</p>}<span className="studio-partner-link">Ver portfólio ↗</span></div>
+      </a>)}</div>
+    </section>}
     <section className="studio-principles" id="construcao">
       <p className="studio-section-label">03 / COMO PENSAMOS</p>
       <div className="studio-principles-heading"><h2>Liberdade criativa precisa de uma boa <em>estrutura.</em></h2><p>Por trás de uma experiência simples de usar existe um sistema que precisa ser consistente, seguro e preparado para crescer.</p></div>
