@@ -510,6 +510,7 @@ export default function App() {
   })
   const [carregando, setCarregando] = useState(true)
   const [previsualizacao, setPrevisualizacao] = useState(null)
+  const layoutPreviewOriginalContentRef = useRef(null)
   const categorias = conteudo.categorias
   const referencias = conteudo.referencias
   const sobre = conteudo.sobre ?? perfilInicial
@@ -587,7 +588,19 @@ export default function App() {
         : safeSettings.presentation_mode
       setConteudo(current => {
         const nextLayout = { ...current.layout, ...safeSettings, ...(previewRoute && previewGalleryMode ? { preview_gallery_mode: previewGalleryMode } : {}) }
-        const demo = previewRoute ? getLayoutPreviewDemo(nextLayout, event.data.previewPresetId) : null
+        const isPresetDemo = previewRoute && Boolean(event.data.previewPresetId)
+        if (isPresetDemo && !layoutPreviewOriginalContentRef.current) {
+          layoutPreviewOriginalContentRef.current = {
+            categorias: current.categorias, referencias: current.referencias, frames: current.frames,
+            redes: current.redes, sobre: current.sobre, previewSectionExamples: current.previewSectionExamples, marca: current.marca,
+          }
+        }
+        if (previewRoute && !isPresetDemo && layoutPreviewOriginalContentRef.current) {
+          const original = layoutPreviewOriginalContentRef.current
+          layoutPreviewOriginalContentRef.current = null
+          return { ...current, ...original, layout: nextLayout }
+        }
+        const demo = isPresetDemo ? getLayoutPreviewDemo(nextLayout, event.data.previewPresetId) : null
         return { ...current, ...(demo ? { categorias: demo.categorias, referencias: demo.referencias, frames: demo.frames, redes: demo.redes, sobre: demo.sobre, previewSectionExamples: demo.sectionExamples, marca: demo.marca } : {}), layout: nextLayout }
       })
       const previewMode = event.data.previewMode
