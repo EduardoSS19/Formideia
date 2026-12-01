@@ -15,6 +15,22 @@ class StudioTemplateForm(forms.ModelForm):
         model = StudioTemplate
         fields = ("slug", "title", "kind", "description", "presentation_mode", "preview_shape", "tags", "layout_config", "position", "is_published")
 
+    def clean_tags(self):
+        value = self.cleaned_data.get("tags")
+        if value is None:
+            return []
+        if not isinstance(value, list):
+            raise ValidationError("As características precisam ser uma lista.")
+        return value
+
+    def clean_layout_config(self):
+        value = self.cleaned_data.get("layout_config")
+        if value is None:
+            return {}
+        if not isinstance(value, dict):
+            raise ValidationError("A configuração do layout precisa ser um objeto.")
+        return value
+
 
 def _staff_required(request):
     if not request.user.is_authenticated:
