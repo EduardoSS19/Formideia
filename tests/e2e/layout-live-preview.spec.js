@@ -684,7 +684,7 @@ test('layouts espaçosos não deixam um vão exagerado depois do contato', async
   expect(gap).toBeLessThan(80)
 })
 
-test('prévia de hover foca a seção alterada e permite navegação no viewport simulado', async ({ page }) => {
+test('prévia de hover foca a seção alterada sem capturar interação', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 900 })
   await page.route('**/api/cms/**', async route => {
     const url = new URL(route.request().url())
@@ -720,12 +720,8 @@ test('prévia de hover foca a seção alterada e permite navegação no viewport
   const frame = modal.locator('iframe')
   await expect.poll(() => page.evaluate(() => window.__hoverPreviewReady)).toBe(true)
   await expect.poll(() => frame.evaluate(element => {
-    const shell = element.contentDocument?.querySelector('.site-shell')
-    return shell ? getComputedStyle(shell).overflow : 'missing'
+    const shell = element.contentDocument?.querySelector('.composer-site')
+    return shell ? 'ready' : 'missing'
   })).toBe('visible')
-  await expect.poll(() => frame.evaluate(element => {
-    const document = element.contentDocument
-    return document?.scrollingElement?.scrollTop ?? -1
-  })).toBeGreaterThan(0)
-  await expect.poll(() => frame.evaluate(element => getComputedStyle(element).pointerEvents)).toBe('auto')
+  await expect.poll(() => frame.evaluate(element => getComputedStyle(element).pointerEvents)).toBe('none')
 })
