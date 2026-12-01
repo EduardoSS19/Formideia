@@ -27,8 +27,9 @@ def reverse_initial_artist_accounts(apps, schema_editor):
     ArtistProfile = apps.get_model("portfolio", "ArtistProfile")
     ArtistAccount = apps.get_model("tenancy", "ArtistAccount")
     database = schema_editor.connection.alias
+    account_ids = list(ArtistProfile.objects.using(database).exclude(account_id=None).values_list("account_id", flat=True))
     ArtistProfile.objects.using(database).update(account=None)
-    ArtistAccount.objects.using(database).all().delete()
+    ArtistAccount.objects.using(database).filter(pk__in=account_ids).delete()
 
 
 class Migration(migrations.Migration):
