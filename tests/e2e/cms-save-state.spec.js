@@ -474,7 +474,7 @@ test('selecionar um modelo substitui as opções antigas pelas configurações c
 
   await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Identidade/ }).click()
   const typography = page.locator('.cms-layout-field-group').filter({ has: page.getByRole('heading', { name: 'Tipografia' }) })
-  await expect(typography.getByLabel('Space Grotesk')).toBeChecked()
-  await expect(typography.getByLabel('IBM Plex Sans')).toBeChecked()
-  await expect(typography.getByLabel('IBM Plex Mono')).toBeChecked()
+  await expect(typography.getByRole('radio', { name: /Space Grotesk Geométrica e moderna/ })).toBeChecked()
+  await expect(typography.getByRole('radio', { name: /IBM Plex Sans Técnica, precisa e editorial/ })).toBeChecked()
+  await expect(typography.getByRole('radio', { name: /IBM Plex Mono Monoespaçada, técnica e numerada/ })).toBeChecked()
 })
