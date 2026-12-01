@@ -25,6 +25,8 @@ const DEFAULT_LAYOUT_SETTINGS = {
   gallery_columns: '2',
   default_gallery_view: 'lista',
   presentation_mode: 'editorial',
+  gallery_view_count: '1',
+  gallery_secondary_mode: 'grade',
   navigation_mode: 'curtain',
   heading_font: 'fraunces',
   body_font: 'dm-sans',
