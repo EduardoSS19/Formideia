@@ -253,3 +253,13 @@ class LayoutSettingsTests(SimpleTestCase):
         self.assertEqual(settings["gallery_secondary_mode"], "grade")
         self.assertTrue(is_valid_layout_setting("gallery_view_count", "2"))
         self.assertTrue(is_valid_layout_setting("gallery_secondary_mode", "grade"))
+
+
+    def test_explicit_new_presentation_mode_is_not_replaced_by_legacy_default(self):
+        settings = normalize_layout_settings({
+            "default_gallery_view": "lista",
+            "presentation_mode": "carousel",
+        })
+
+        self.assertEqual(settings["presentation_mode"], "carousel")
+        self.assertEqual(settings["gallery_view_count"], "1")
