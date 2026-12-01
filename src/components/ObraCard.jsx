@@ -82,8 +82,10 @@ export function ObraCard({
   tipoDeArte = 'obra',
   invertido,
   modoGrade = false,
+  modoMosaico = false,
   indiceGrade = 0,
   estiloGrade,
+  estiloMosaico,
 }) {
   const [expandido, setExpandido] = useState(false)
   const [fichaFocoExpandida, setFichaFocoExpandida] = useState(false)
@@ -482,7 +484,7 @@ export function ObraCard({
       <article
         ref={ref}
         className={`obra arte-${tipoDeArte} categoria-${categoria} ${midias.some(midia => midia.tipo === 'youtube') ? 'tem-video' : ''} ${midiaAtiva?.tipo === 'youtube' ? 'midia-video' : ''} ${modoGrade ? 'modo-grade' : ''} ${midias.length > 1 ? 'tem-carrossel' : ''} ${visivel ? 'visivel' : ''} ${emFoco ? 'em-foco' : ''} ${invertido ? 'invertido' : ''} ${focoAberto ? 'foco-ativo' : ''}`}
-        style={modoGrade ? estiloGrade : undefined}
+        style={modoGrade ? estiloGrade : modoMosaico ? estiloMosaico : undefined}
         data-grade-indice={modoGrade ? indiceGrade : undefined}
         data-obra-chave={`${categoria || 'obra'}::${titulo || indiceGrade}`}
         onClick={centralizarAoClicarCard}

@@ -482,7 +482,7 @@
    o ponteiro atravessar para os controles do CMS. */
 .cms-layout-hover-preview-floating{pointer-events:none!important}
 .cms-layout-hover-preview-floating iframe,
-/* Nenhum elemento do snapshot recebe ponteiro: o hover continua pertencendo à opção original. */
+.cms-layout-hover-preview-floating .cms-layout-hover-preview-heading button{pointer-events:auto!important}
 
 /* No editor de layout, as ações pertencem ao fluxo do formulário.
    Não devem ficar fixas sobre as opções nem interceptar sua interação. */
@@ -828,6 +828,23 @@
 @media(max-width:760px){.cms-layout-workspace-nav{grid-template-columns:repeat(2,minmax(0,1fr))}.cms-layout-workspace-nav button{padding:10px}}
 @media(max-width:420px){.cms-layout-workspace-nav{grid-template-columns:1fr 1fr}.cms-layout-workspace-nav button small{font-size:9px}}
 
+/* Preset thumbnails: each card previews its composition, not only its palette. */
+.cms-layout-preset-art.preset-editorial-current .cms-layout-preset-mock-content{grid-template-columns:1.1fr .9fr}
+.cms-layout-preset-art.preset-editorial-current .cms-layout-preset-mock-image{min-height:72px;border-radius:0;background:linear-gradient(145deg,#7f8b83,#c6bda8 52%,#394d50)}
+.cms-layout-preset-art.preset-illustrator .cms-layout-preset-mock-content{display:block;position:relative;min-height:82px}
+.cms-layout-preset-art.preset-illustrator .cms-layout-preset-mock-image{position:absolute;left:4%;top:0;width:62%;height:78px;min-height:0;transform:rotate(-4deg);box-shadow:10px 7px 0 rgba(65,54,44,.16)}
+.cms-layout-preset-art.preset-illustrator .cms-layout-preset-mock-copy{position:absolute;right:0;bottom:0;width:36%;display:flex;flex-direction:column}
+.cms-layout-preset-art.preset-photo-filmstrip .cms-layout-preset-mock-content{display:flex;gap:4px;overflow:hidden}
+.cms-layout-preset-art.preset-photo-filmstrip .cms-layout-preset-mock-image{flex:0 0 72%;min-height:72px;border-radius:0}
+.cms-layout-preset-art.preset-tattoo-flashbook .cms-layout-preset-mock-content{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.cms-layout-preset-art.preset-tattoo-flashbook .cms-layout-preset-mock-image{min-height:58px;border-radius:50% 50% 2px 2px}
+.cms-layout-preset-art.preset-tattoo-studio .cms-layout-preset-mock-content{grid-template-columns:.7fr 1.3fr}
+.cms-layout-preset-art.preset-tattoo-studio .cms-layout-preset-mock-copy{display:flex;flex-direction:column}
+.cms-layout-preset-art.preset-museum-gallery .cms-layout-preset-mock-content{display:block}
+.cms-layout-preset-art.preset-museum-gallery .cms-layout-preset-mock-image{min-height:90px;border-radius:0}
+.cms-layout-preset-art.preset-brutalist-type .cms-layout-preset-mock-content{grid-template-columns:1fr 1fr}
+.cms-layout-preset-art.preset-brutalist-type .cms-layout-preset-mock-image{border:2px solid currentColor;border-radius:0}
+
 /* Hover preview is a passive visual snapshot: neither the card nor its iframe captures input. */
 .cms-layout-hover-preview-floating{pointer-events:none!important;user-select:none!important}
 .cms-layout-hover-preview-floating .cms-layout-hover-preview-frame,
@@ -836,18 +853,14 @@
 .cms-layout-hover-preview-floating iframe{pointer-events:none!important}
 
 
-/* The hover card is a passive snapshot: it must never steal the pointer from
-   the option being previewed. Only its explicit close control is interactive. */
+/* A prévia flutuante é somente visual. Não permita que nem o botão de fechar
+   capture o ponteiro e provoque a saída involuntária da opção em hover. */
 .cms-layout-hover-preview-floating,
 .cms-layout-hover-preview-floating *{pointer-events:none!important}
-.cms-layout-hover-preview-floating .cms-layout-hover-preview-heading button{pointer-events:auto!important}
 
-.cms-layout-hover-preview-floating .cms-layout-hover-preview-heading button{pointer-events:none!important}
-
-/* O único controle interativo do snapshot é o botão explícito de fechar. */
-.cms-layout-hover-preview-floating .cms-layout-hover-preview-heading button{pointer-events:auto!important}
-
-
-/* The hover snapshot must never receive pointer input, even when legacy rules
-   later in this stylesheet set the floating panel or iframe back to auto. */
-.cms-layout-hover-preview-floating iframe{pointer-events:none!important}
+/* Regra final: a prévia contextual é estritamente visual e nunca captura interação. */
+.cms-layout-hover-preview-floating,
+.cms-layout-hover-preview-floating * {
+  pointer-events: none !important;
+  user-select: none !important;
+}
