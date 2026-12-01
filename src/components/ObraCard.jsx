@@ -82,8 +82,10 @@ export function ObraCard({
   tipoDeArte = 'obra',
   invertido,
   modoGrade = false,
+  modoMosaico = false,
   indiceGrade = 0,
   estiloGrade,
+  estiloMosaico,
 }) {
   const [expandido, setExpandido] = useState(false)
   const [fichaFocoExpandida, setFichaFocoExpandida] = useState(false)

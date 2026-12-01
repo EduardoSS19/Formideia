@@ -30,7 +30,7 @@ function Section({ section, data, preview, galleryMode, onGalleryModeChange }) {
       editorial:'Editorial',lista:'Lista editorial',grade:'Grade visual',carousel:'Carrossel horizontal',immersive:'Imersivo',masonry:'Mosaico irregular',filmstrip:'Filme contínuo',timeline:'Linha do tempo',stack:'Cartas empilhadas',spotlight:'Obra em destaque',brutalist:'Brutalista',museum:'Museu contemporâneo',cinematic:'Cinematográfico',swiss:'Grid suíço','tattoo-book':'Catálogo de flashes',
     }[mode]||'Visualização')
     const viewMode=galleryMode||data.layout?.presentation_mode||'editorial'
-    const viewProps={modoVisualizacao:viewMode==='grade'?'grade':'lista'}
+    const viewProps={modoVisualizacao:viewMode==='grade'?'grade':'lista',modoMosaico:viewMode==='masonry'}
     return <section id={section.id} className={`composer-section composer-gallery composer-gallery-${settings.layout||'editorial'}`} style={style}>
       <header>
         <span>{text(settings.eyebrow,'PORTFÓLIO')}</span>

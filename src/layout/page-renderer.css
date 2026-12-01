@@ -601,3 +601,15 @@
   .composer-site.mode-masonry .composer-gallery .obras-lista{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:8px!important}
   .composer-site.mode-masonry .composer-gallery .obras-lista>.obra:nth-child(n){grid-column:span 1!important}
 }
+
+
+@media(max-width:760px){
+  .composer-site.mode-masonry .composer-gallery .obras-lista.modo-mosaico{grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-auto-rows:7px!important;gap:.7rem!important}
+  .composer-site.mode-masonry .composer-gallery .obras-lista.modo-mosaico>.obra:nth-child(3n+1){grid-column-end:span 4!important;grid-row-end:span 26!important}
+  .composer-site.mode-masonry .composer-gallery .obras-lista.modo-mosaico>.obra:nth-child(3n+2){grid-column-end:span 2!important;grid-row-end:span 18!important}
+  .composer-site.mode-masonry .composer-gallery .obras-lista.modo-mosaico>.obra:nth-child(3n){grid-column-end:span 3!important;grid-row-end:span 22!important}
+}
+@media(max-width:480px){
+  .composer-site.mode-masonry .composer-gallery .obras-lista.modo-mosaico{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:8px!important}
+  .composer-site.mode-masonry .composer-gallery .obras-lista.modo-mosaico>.obra:nth-child(n){grid-column-end:span 1!important}
+}
