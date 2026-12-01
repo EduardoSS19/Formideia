@@ -588,7 +588,7 @@ export default function App() {
         : safeSettings.presentation_mode
       setConteudo(current => {
         const nextLayout = { ...current.layout, ...safeSettings, ...(previewRoute && previewGalleryMode ? { preview_gallery_mode: previewGalleryMode } : {}) }
-        const isPresetDemo = previewRoute && (Boolean(event.data.previewPresetId) || (Array.isArray(safeSettings.custom_sections) && safeSettings.custom_sections.length > 0))
+        const isPresetDemo = previewRoute && (event.data.previewDemo === true || (event.data.previewDemo !== false && (Boolean(event.data.previewPresetId) || (Array.isArray(safeSettings.custom_sections) && safeSettings.custom_sections.length > 0))))
         if (isPresetDemo && !layoutPreviewOriginalContentRef.current) {
           layoutPreviewOriginalContentRef.current = {
             categorias: current.categorias, referencias: current.referencias, frames: current.frames,
