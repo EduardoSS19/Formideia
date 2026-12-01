@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.utils import timezone
 
@@ -23,15 +24,17 @@ class ArtistAccountModelTests(TestCase):
         user = get_user_model().objects.create_user(username="artista", password="safe-test-password")
         ArtistMembership.objects.create(account=account, user=user, role=ArtistMembership.Role.OWNER)
 
-        with self.assertRaises(Exception):
-            ArtistMembership.objects.create(account=account, user=user, role=ArtistMembership.Role.EDITOR)
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                ArtistMembership.objects.create(account=account, user=user, role=ArtistMembership.Role.EDITOR)
 
     def test_subdomain_is_unique_and_assigned_to_account(self):
         account = ArtistAccount.objects.create(name="Conta", slug="conta")
         ArtistDomain.objects.create(account=account, subdomain="artista-exemplo")
 
-        with self.assertRaises(Exception):
-            ArtistDomain.objects.create(account=account, subdomain="artista-exemplo")
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                ArtistDomain.objects.create(account=account, subdomain="artista-exemplo")
 
     def test_invitation_is_pending_until_expiration_or_acceptance(self):
         account = ArtistAccount.objects.create(name="Conta", slug="conta")
