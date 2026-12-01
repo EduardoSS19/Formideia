@@ -249,6 +249,13 @@ class ArtistProfileDataMigrationTests(TransactionTestCase):
         self.assertEqual(account.name, "Luli Becker")
         self.assertEqual(account.slug, "luli-becker")
 
+        # Confirma que o novo BigAutoField gera IDs sem colidir com o perfil legado.
+        next_profile = ArtistProfileAfter.objects.create(
+            name="Artista futura",
+            bio="Perfil criado após a migração",
+        )
+        self.assertGreater(next_profile.pk, profile.pk)
+
         self.assertEqual(category.title, "Pintura")
         self.assertEqual(category.key, "pintura")
         self.assertEqual(category.position, 3)
