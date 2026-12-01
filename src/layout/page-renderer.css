@@ -465,17 +465,17 @@
 }
 
 /* Garante que os spans assimétricos do mosaico vençam as regras-base da galeria. */
-.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+1){grid-column:span 8!important;grid-row:span 18!important}
-.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+2){grid-column:span 4!important;grid-row:span 12!important}
-.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+3){grid-column:span 5!important;grid-row:span 15!important}
-.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+4){grid-column:span 7!important;grid-row:span 16!important}
-.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+5){grid-column:span 4!important;grid-row:span 11!important}
-.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n){grid-column:span 8!important;grid-row:span 17!important}
+.mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n+1){grid-column:span 8!important;grid-row:span 18!important}
+.mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n+2){grid-column:span 4!important;grid-row:span 12!important}
+.mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n+3){grid-column:span 5!important;grid-row:span 15!important}
+.mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n+4){grid-column:span 7!important;grid-row:span 16!important}
+.mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n+5){grid-column:span 4!important;grid-row:span 11!important}
+.mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n){grid-column:span 8!important;grid-row:span 17!important}
 @media(max-width:760px){
-  .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+1){grid-column:span 4!important;grid-row:span 16!important}
-  .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+2){grid-column:span 2!important;grid-row:span 10!important}
-  .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+3){grid-column:span 3!important;grid-row:span 12!important}
-  .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+4){grid-column:span 3!important;grid-row:span 14!important}
-  .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+5){grid-column:span 2!important;grid-row:span 9!important}
-  .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n){grid-column:span 4!important;grid-row:span 12!important}
+  .mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n+1){grid-column:span 4!important;grid-row:span 16!important}
+  .mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n+2){grid-column:span 2!important;grid-row:span 10!important}
+  .mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n+3){grid-column:span 3!important;grid-row:span 12!important}
+  .mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n+4){grid-column:span 3!important;grid-row:span 14!important}
+  .mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n+5){grid-column:span 2!important;grid-row:span 9!important}
+  .mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n){grid-column:span 4!important;grid-row:span 12!important}
 }
