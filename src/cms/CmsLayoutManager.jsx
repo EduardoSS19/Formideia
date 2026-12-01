@@ -199,6 +199,7 @@ export function CmsLayoutManager(){
   const [hoverPreviewMounted,setHoverPreviewMounted]=useState(false)
   const [hoveredOption,setHoveredOption]=useState(null)
   const hoverCloseTimerRef=useRef(null)
+  const hoverReferenceRef=useRef(null)
   const hoverPreviewIframeRef=useRef(null)
   // O hover simula o viewport do dispositivo atual; a escala afeta apenas a moldura,
   // nunca o viewport CSS do site dentro do iframe.
@@ -445,7 +446,7 @@ export function CmsLayoutManager(){
     }
   },[settings,previewFocus,previewMode,hoveredOption,hoverPreviewMounted])
 
-  const closeOptionPreview=()=>{if(hoverCloseTimerRef.current)window.clearTimeout(hoverCloseTimerRef.current);hoverCloseTimerRef.current=null;setHoverPreviewMounted(false);setHoveredOption(null)}
+  const closeOptionPreview=()=>{if(hoverCloseTimerRef.current)window.clearTimeout(hoverCloseTimerRef.current);hoverCloseTimerRef.current=null;hoverReferenceRef.current=null;setHoverPreviewMounted(false);setHoveredOption(null)}
   const scheduleOptionPreviewClose=(event)=>{
     // Sempre cancela qualquer fechamento pendente antes de decidir se a
     // próxima opção mantém a prévia aberta. Sem isso, um timer antigo pode
@@ -453,21 +454,29 @@ export function CmsLayoutManager(){
     if(hoverCloseTimerRef.current)window.clearTimeout(hoverCloseTimerRef.current)
     hoverCloseTimerRef.current=null
     if(event?.relatedTarget?.closest?.('.cms-layout-option'))return
-    // Ao sair para fora das opções, fecha após o breve intervalo de transição.
-    hoverCloseTimerRef.current=window.setTimeout(()=>{hoverCloseTimerRef.current=null;setHoverPreviewMounted(false);setHoveredOption(null)},80)
+    // Em transições para iframes/portais, relatedTarget pode vir vazio.
+    // Confirma o hover real antes de desmontar a prévia.
+    hoverCloseTimerRef.current=window.setTimeout(()=>{
+      hoverCloseTimerRef.current=null
+      if(hoverReferenceRef.current?.matches?.(':hover'))return
+      hoverReferenceRef.current=null
+      setHoverPreviewMounted(false)
+      setHoveredOption(null)
+    },80)
   }
   const hideOptionPreview=(event)=>{
     if(hoverCloseTimerRef.current)window.clearTimeout(hoverCloseTimerRef.current)
     hoverCloseTimerRef.current=null
     const floating=document.querySelector('.cms-layout-hover-preview')
     if(event?.relatedTarget&&(event.currentTarget?.contains?.(event.relatedTarget)||floating?.contains(event.relatedTarget)))return
+    hoverReferenceRef.current=null
     setHoverPreviewMounted(false)
     setHoveredOption(null)
   }
   const showOptionPreview=(name,value,label,detail,event,patch={})=>{
     if(hoverCloseTimerRef.current)window.clearTimeout(hoverCloseTimerRef.current)
     hoverCloseTimerRef.current=null
-    if(event?.currentTarget)hoverFloating.refs.setReference(event.currentTarget)
+    if(event?.currentTarget){hoverReferenceRef.current=event.currentTarget;hoverFloating.refs.setReference(event.currentTarget)}
     setHoveredOption({name,value,label,detail,patch})
     setHoverPreviewMounted(true)
   }
