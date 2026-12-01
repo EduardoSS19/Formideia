@@ -481,24 +481,27 @@ export function CmsLayoutManager(){
     setNotice('Escolha de modelo cancelada. Suas configurações anteriores foram mantidas.')
     window.requestAnimationFrame(()=>{const target=presetSectionRef.current;if(target){const top=target.getBoundingClientRect().top+window.scrollY;window.scrollTo({top,behavior:'instant'})}})
   }
-  // A prévia completa pode simular modelos sem alterar as configurações do editor.
+  // Os dois previews persistentes recebem exatamente o mesmo estado editado.
+  // O handshake cobre carregamentos normais; reenvios curtos cobrem a corrida
+  // entre a montagem do iframe, a hidratação do React e as mudanças do CMS.
   useEffect(()=>{
     const floatingWindow=previewIframeRef.current?.contentWindow
     const inlineWindow=inlinePreviewIframeRef.current?.contentWindow
+    const deliverFloatingPreview=()=>sendPreviewUpdate(floatingWindow)
+    const deliverInlinePreview=()=>sendPreviewUpdate(inlineWindow,inlinePreviewPayload)
     const handlePreviewReady=event=>{
       if(event.origin!==window.location.origin||event.data?.type!=='cms-layout-preview:ready')return
-      if(event.source===inlineWindow)sendPreviewUpdate(event.source,inlinePreviewPayload)
-      else if(event.source===floatingWindow)sendPreviewUpdate(event.source)
+      if(event.source===inlineWindow)deliverInlinePreview()
+      else if(event.source===floatingWindow)deliverFloatingPreview()
     }
     window.addEventListener('message',handlePreviewReady)
-    sendPreviewUpdate(floatingWindow)
-    // O iframe inferior pode hidratar depois do efeito do CMS (especialmente com
-    // loading="lazy"). Reentrega a mesma versão do payload até o app filho
-    // responder ao handshake, sem depender de um único postMessage no timing exato.
-    const deliverInlinePreview=()=>sendPreviewUpdate(inlineWindow,inlinePreviewPayload)
+    deliverFloatingPreview()
+    deliverInlinePreview()
+    const floatingRetries=[0,100,300,700].map(delay=>window.setTimeout(deliverFloatingPreview,delay))
     const inlineRetries=[0,100,300,700].map(delay=>window.setTimeout(deliverInlinePreview,delay))
     return()=>{
       window.removeEventListener('message',handlePreviewReady)
+      floatingRetries.forEach(timer=>window.clearTimeout(timer))
       inlineRetries.forEach(timer=>window.clearTimeout(timer))
     }
   },[settings,previewFocus,previewMode,previewOpen,previewingPresetId])
