@@ -30,11 +30,40 @@ class ArtistAccountModelTests(TestCase):
 
     def test_subdomain_is_unique_and_assigned_to_account(self):
         account = ArtistAccount.objects.create(name="Conta", slug="conta")
-        ArtistDomain.objects.create(account=account, subdomain="artista-exemplo")
+        domain = ArtistDomain.objects.create(account=account, subdomain="artista-exemplo")
 
+        self.assertEqual(domain.hostname, "artista-exemplo")
         with self.assertRaises(IntegrityError):
             with transaction.atomic():
                 ArtistDomain.objects.create(account=account, subdomain="artista-exemplo")
+
+    def test_custom_domain_is_unique_and_assigned_to_account(self):
+        account = ArtistAccount.objects.create(name="Conta", slug="conta")
+        domain = ArtistDomain.objects.create(
+            account=account, custom_domain="www.lulibecker.com.br"
+        )
+
+        self.assertEqual(domain.hostname, "www.lulibecker.com.br")
+        self.assertEqual(domain.status, ArtistDomain.Status.PENDING)
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                ArtistDomain.objects.create(
+                    account=account, custom_domain="www.lulibecker.com.br"
+                )
+
+    def test_domain_requires_exactly_one_hostname_type(self):
+        account = ArtistAccount.objects.create(name="Conta", slug="conta")
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                ArtistDomain.objects.create(account=account)
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                ArtistDomain.objects.create(
+                    account=account,
+                    subdomain="artista",
+                    custom_domain="www.artista.com.br",
+                )
 
     def test_invitation_is_pending_until_expiration_or_acceptance(self):
         account = ArtistAccount.objects.create(name="Conta", slug="conta")
