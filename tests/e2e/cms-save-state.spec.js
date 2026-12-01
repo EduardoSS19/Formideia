@@ -158,7 +158,7 @@ test('prévia contextual usa Floating UI, respeita a largura reduzida e fecha ao
   expect(viewport.renderedHeight).toBeCloseTo(viewport.height * viewport.scale, 0)
   expect(viewport.transform).not.toBe('none')
   expect(viewport.scrolling).toBe('auto')
-  expect(viewport.pointerEvents).toBe('auto')
+  expect(viewport.pointerEvents).toBe('none')
   expect(viewport.modalWidth).toBeGreaterThan(520)
   expect(viewport.modalWidth).toBeLessThanOrEqual(600)
   expect(viewport.stageWidth).toBeLessThanOrEqual(viewport.modalWidth)
