@@ -483,3 +483,40 @@
   .mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n+5){grid-column:span 2!important;grid-row:span 9!important}
   .mode-masonry .composer-gallery .galeria-grade-global .obras-lista>.obra:nth-child(6n){grid-column:span 4!important;grid-row:span 12!important}
 }
+
+
+/* Masonry belongs to the composable renderer's category list (.secao), not
+   the legacy global-grid wrapper. Explicit spans make the irregular rhythm
+   deterministic while preserving the actual gallery DOM. */
+.mode-masonry .composer-gallery .secao .obras-lista{
+  display:grid!important;
+  grid-template-columns:repeat(12,minmax(0,1fr))!important;
+  grid-auto-rows:8px!important;
+  grid-auto-flow:dense!important;
+  align-items:stretch!important;
+  gap:1rem!important;
+}
+.mode-masonry .composer-gallery .secao .obras-lista>.obra{
+  min-width:0!important;
+  min-height:0!important;
+  height:auto!important;
+  margin:0!important;
+  transform:none!important;
+  align-self:stretch!important;
+}
+.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+1){grid-column:span 8!important;grid-row:span 28!important}
+.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+2){grid-column:span 4!important;grid-row:span 18!important}
+.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+3){grid-column:span 5!important;grid-row:span 22!important}
+.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+4){grid-column:span 7!important;grid-row:span 26!important}
+.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+5){grid-column:span 4!important;grid-row:span 17!important}
+.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n){grid-column:span 8!important;grid-row:span 24!important}
+.mode-masonry .composer-gallery .secao .obras-lista>.obra .obra-galeria{height:100%!important;min-height:0!important}
+@media(max-width:760px){
+ .mode-masonry .composer-gallery .secao .obras-lista{grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-auto-rows:7px!important;gap:.7rem!important}
+ .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+1){grid-column:span 4!important;grid-row:span 24!important}
+ .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+2){grid-column:span 2!important;grid-row:span 16!important}
+ .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+3){grid-column:span 3!important;grid-row:span 19!important}
+ .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+4){grid-column:span 3!important;grid-row:span 22!important}
+ .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n+5){grid-column:span 2!important;grid-row:span 15!important}
+ .mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(6n){grid-column:span 4!important;grid-row:span 21!important}
+}
