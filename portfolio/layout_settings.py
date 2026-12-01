@@ -146,7 +146,7 @@ LEGACY_COLOR_KEYS = {"color_background", "color_surface", "color_text", "color_m
 HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
-def normalize_layout_settings(value):
+def normalize_layout_settings(value, legacy_profile=False):
     source = value if isinstance(value, dict) else {}
     normalized = {
         key: source.get(key) if isinstance(source.get(key), str) and source.get(key) in choices else DEFAULT_LAYOUT_SETTINGS[key]
@@ -158,7 +158,7 @@ def normalize_layout_settings(value):
     # a legacy profile instead of silently reducing it to one experience.
     if "gallery_view_count" not in source and (
         source.get("default_gallery_view") in {"lista", "grade"}
-        or "presentation_mode" not in source
+        or (legacy_profile and not source)
     ):
         primary = source.get("default_gallery_view", "lista")
         normalized["presentation_mode"] = primary
