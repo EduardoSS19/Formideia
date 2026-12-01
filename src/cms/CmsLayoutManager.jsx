@@ -204,6 +204,20 @@ const PALETTES = [
   {name:'Galeria clara',darkColors:['#1e2420','#303b34','#f4f2e9','#b7c0b5','#9db58a'],lightColors:['#f5f2eb','#ffffff','#24231f','#77746c','#657c62']},
 ]
 const PREVIEW_DEVICES = { desktop: { label:'Desktop', width:1440, height:900 }, tablet: { label:'Tablet', width:768, height:1024 }, mobile: { label:'Celular', width:390, height:844 } }
+function buildPresetPageSchema(preset){
+  // A primeira aplicação de um modelo cria uma estrutura de apresentação
+  // editável; páginas já compostas pelo artista sempre têm precedência.
+  const sections=[
+    {id:'apresentacao',type:'hero',settings:{show_description:true}},
+    ...(preset.settings.show_bio!==false||preset.settings.show_bio_image!==false
+      ? [{id:'sobre',type:'about',settings:{show_image:preset.settings.show_bio_image!==false,show_bio:preset.settings.show_bio!==false}}]
+      : []),
+    {id:'obras',type:'gallery',settings:{title:'Trabalhos',eyebrow:'PORTFÓLIO',layout:'editorial'}},
+    ...(preset.settings.show_references!==false?[{id:'referencias',type:'references',settings:{title:'Referências'}}]:[]),
+    ...(preset.settings.show_contact!==false?[{id:'contato',type:'contact',settings:{title:'Contato'}}]:[]),
+  ]
+  return {version:1,pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections}]}
+}
 function buildPresetSettings(base,preset){
   // A escolha de um modelo substitui toda a configuração visual anterior.
   // Conteúdo autoral (páginas e seções já criadas) permanece intacto.
@@ -211,7 +225,7 @@ function buildPresetSettings(base,preset){
     ...DEFAULTS,
     ...preset.settings,
     custom_sections:base.custom_sections||[],
-    page_schema:base.page_schema??null,
+    page_schema:base.page_schema??buildPresetPageSchema(preset),
     gallery_view_count:preset.settings.gallery_view_count==='2'?'2':'1',
   }
   if(!GALLERY_VIEW_OPTIONS.some(([value])=>value===next.gallery_secondary_mode)||next.gallery_secondary_mode===next.presentation_mode){
