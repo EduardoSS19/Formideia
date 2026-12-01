@@ -199,6 +199,7 @@ export function CmsLayoutManager(){
   const [hoverPreviewMounted,setHoverPreviewMounted]=useState(false)
   const [hoveredOption,setHoveredOption]=useState(null)
   const hoverCloseTimerRef=useRef(null)
+  const hoverReferenceRef=useRef(null)
   const hoverPreviewIframeRef=useRef(null)
   // O hover simula o viewport do dispositivo atual; a escala afeta apenas a moldura,
   // nunca o viewport CSS do site dentro do iframe.
@@ -355,6 +356,12 @@ export function CmsLayoutManager(){
   const previewUrl='/?layout_preview=1&layout_preview_live=1'
   const hoverPreviewState=()=>{
     if(!hoveredOption)return {settings,focus:previewFocus,previewMode,animatePreview:false}
+    if(hoveredOption.name==='preset')return {
+      settings:{...settings,...(hoveredOption.patch||{})},
+      focus:'page',
+      previewMode:hoveredOption.patch?.default_gallery_view||previewMode,
+      animatePreview:true,
+    }
     const nextSettings={...settings,[hoveredOption.name]:hoveredOption.value,...(hoveredOption.patch||{})}
     const nextMode=hoveredOption.name==='default_gallery_view'?hoveredOption.value:hoveredOption.name==='gallery_columns'?'grade':previewMode
     const focus=['gallery_columns','default_gallery_view','presentation_mode'].includes(hoveredOption.name)?'gallery':['hero_alignment','hero_size'].includes(hoveredOption.name)?'hero':['show_bio','show_bio_image'].includes(hoveredOption.name)?'bio':hoveredOption.name==='show_references'?'references':hoveredOption.name==='show_contact'?'contact':hoveredOption.name==='navigation_mode'?'navigation':'page'
@@ -439,31 +446,51 @@ export function CmsLayoutManager(){
     }
   },[settings,previewFocus,previewMode,hoveredOption,hoverPreviewMounted])
 
-  const closeOptionPreview=()=>{if(hoverCloseTimerRef.current)window.clearTimeout(hoverCloseTimerRef.current);hoverCloseTimerRef.current=null;setHoverPreviewMounted(false);setHoveredOption(null)}
+  const closeOptionPreview=()=>{if(hoverCloseTimerRef.current)window.clearTimeout(hoverCloseTimerRef.current);hoverCloseTimerRef.current=null;hoverReferenceRef.current=null;setHoverPreviewMounted(false);setHoveredOption(null)}
   const scheduleOptionPreviewClose=(event)=>{
     // Sempre cancela qualquer fechamento pendente antes de decidir se a
     // próxima opção mantém a prévia aberta. Sem isso, um timer antigo pode
     // desmontar o iframe depois que outra opção já começou a ser exibida.
     if(hoverCloseTimerRef.current)window.clearTimeout(hoverCloseTimerRef.current)
     hoverCloseTimerRef.current=null
-    if(event?.relatedTarget?.closest?.('.cms-layout-option'))return
-    // Ao sair para fora das opções, fecha após o breve intervalo de transição.
-    hoverCloseTimerRef.current=window.setTimeout(()=>{hoverCloseTimerRef.current=null;setHoverPreviewMounted(false);setHoveredOption(null)},80)
+    if(event?.relatedTarget?.closest?.('.cms-layout-option,.cms-layout-hover-preview-floating'))return
+    // Em transições para iframes/portais, relatedTarget pode vir vazio.
+    // Confirma o hover real antes de desmontar a prévia.
+    hoverCloseTimerRef.current=window.setTimeout(()=>{
+      hoverCloseTimerRef.current=null
+      // Evita que um timer antigo feche a prévia durante a troca rápida entre opções.
+      if(hoverReferenceRef.current?.matches?.(':hover')||document.querySelector('.cms-layout-option:hover')||document.activeElement?.closest?.('.cms-layout-option'))return
+      hoverReferenceRef.current=null
+      setHoverPreviewMounted(false)
+      setHoveredOption(null)
+    },80)
   }
   const hideOptionPreview=(event)=>{
     if(hoverCloseTimerRef.current)window.clearTimeout(hoverCloseTimerRef.current)
     hoverCloseTimerRef.current=null
     const floating=document.querySelector('.cms-layout-hover-preview')
     if(event?.relatedTarget&&(event.currentTarget?.contains?.(event.relatedTarget)||floating?.contains(event.relatedTarget)))return
+    hoverReferenceRef.current=null
     setHoverPreviewMounted(false)
     setHoveredOption(null)
   }
   const showOptionPreview=(name,value,label,detail,event,patch={})=>{
     if(hoverCloseTimerRef.current)window.clearTimeout(hoverCloseTimerRef.current)
     hoverCloseTimerRef.current=null
-    if(event?.currentTarget)hoverFloating.refs.setReference(event.currentTarget)
-    setHoveredOption({name,value,label,detail,patch})
+    if(event?.currentTarget){hoverReferenceRef.current=event.currentTarget;hoverFloating.refs.setReference(event.currentTarget)}
+    const option={name,value,label,detail,patch}
+    setHoveredOption(option)
     setHoverPreviewMounted(true)
+    // Envia a opção diretamente no próximo frame, sem depender apenas do
+    // efeito de sincronização (que pode observar o estado anterior em trocas rápidas).
+    window.requestAnimationFrame(()=>{
+      const target=hoverPreviewIframeRef.current?.contentWindow
+      if(!target)return
+      const nextSettings=name==='preset'?{...settings,...patch}:{...settings,[name]:value,...patch}
+      const nextMode=name==='preset'?(patch.default_gallery_view||previewMode):name==='default_gallery_view'?value:name==='gallery_columns'?'grade':previewMode
+      const focus=name==='preset'?'page':['gallery_columns','default_gallery_view','presentation_mode'].includes(name)?'gallery':['hero_alignment','hero_size'].includes(name)?'hero':['show_bio','show_bio_image'].includes(name)?'bio':name==='show_references'?'references':name==='show_contact'?'contact':name==='navigation_mode'?'navigation':'page'
+      sendPreviewUpdate(target,{settings:nextSettings,focus,previewMode:nextMode,animatePreview:true})
+    })
   }
   const colorKey=name=>`${editingTheme}_${name}`
   const contrastMetrics=useMemo(()=>{
@@ -568,14 +595,14 @@ export function CmsLayoutManager(){
           <div className="cms-layout-section-heading"><div><p className="cms-eyebrow">PONTO DE PARTIDA</p><h2>Modelos de portfólio</h2></div><span className="cms-layout-preset-count">{LAYOUT_PRESETS.length} modelos · 13 linguagens visuais · 6 navegações</span></div>
           <p className="cms-layout-help">Os modelos mudam a forma de explorar as obras e o comportamento do menu — não apenas as seções. Depois, ajuste apresentação, cores e conteúdo. Nada é publicado até salvar.</p>
           <div className="cms-layout-preset-grid">
-            {LAYOUT_PRESETS.map(preset=><article className="cms-layout-preset-card" key={preset.id}>
+            {LAYOUT_PRESETS.map(preset=><article className="cms-layout-preset-card" key={preset.id} onPointerEnter={event=>showOptionPreview('preset',preset.id,preset.title,preset.description,event,buildPresetSettings(settings,preset))} onMouseEnter={event=>showOptionPreview('preset',preset.id,preset.title,preset.description,event,buildPresetSettings(settings,preset))} onPointerLeave={scheduleOptionPreviewClose}>
               <div className={'cms-layout-preset-art preset-'+preset.id+' mode-'+preset.settings.presentation_mode+' nav-'+preset.settings.navigation_mode} aria-hidden="true">
                 <div className="cms-layout-preset-mock-nav"><i/><i/><i/><i/></div>
                 <div className="cms-layout-preset-mock-hero"><small>{preset.kind.split('·')[0].trim()}</small><b>{preset.title}</b><i/></div>
                 <div className="cms-layout-preset-mock-content"><div className="cms-layout-preset-mock-image"/><div className="cms-layout-preset-mock-copy"><i/><i/><i/></div><div className="cms-layout-preset-mock-sections">{preset.sections.slice(0,4).map(type=><i key={type}>{SECTION_TEMPLATES.find(item=>item.type===type)?.label}</i>)}</div></div>
               </div>
               <div className="cms-layout-preset-copy"><small>{preset.kind}</small><strong>{preset.title}</strong><p>{preset.description}</p><div className="cms-layout-preset-tags"><span>{({editorial:'Editorial',carousel:'Carrossel',immersive:'Imersivo',masonry:'Mosaico',filmstrip:'Película',timeline:'Linha do tempo',stack:'Camadas',spotlight:'Destaque',brutalist:'Brutalista',museum:'Museu',cinematic:'Cinemático',swiss:'Grid suíço','tattoo-book':'Flashbook'})[preset.settings.presentation_mode]}</span><span>{({curtain:'Cortina',dropdown:'Dropdown',sidebar:'Lateral',rail:'Trilho',dock:'Dock',index:'Índice'})[preset.settings.navigation_mode]}</span></div></div>
-              <button type="button" className="cms-layout-preset-apply" onClick={()=>previewLayoutPreset(preset)} disabled={!canChange||saving}>Visualizar modelo <span>→</span></button>
+              <button type="button" className="cms-layout-preset-apply" onFocus={event=>showOptionPreview('preset',preset.id,preset.title,preset.description,event,buildPresetSettings(settings,preset))} onClick={()=>previewLayoutPreset(preset)} disabled={!canChange||saving}>Visualizar modelo <span>→</span></button>
             </article>)}
           </div>
         </section>}
@@ -594,21 +621,21 @@ export function CmsLayoutManager(){
         <div className="cms-editor-actions"><span>{canChange?'Salvar aplica as escolhas ao portfólio público.':'Você tem acesso de leitura às opções de layout.'}</span><div className="cms-editor-save-actions"><button className="cms-editor-cancel" type="button" onClick={discard} disabled={!hasChanges||saving}>Descartar</button><button className="cms-editor-cancel" type="button" onClick={reset} disabled={!canChange||saving||!hasChanges}>Restaurar padrão</button><button className="cms-primary-button" type="submit" disabled={!canChange||saving||!hasChanges}>{saving?'Salvando…':'Salvar personalização'} <span>↗</span></button></div></div>
       </form>
       {hoverPreviewMounted&&hoveredOption&&createPortal(
-        <aside ref={hoverFloating.refs.setFloating} onBlur={hideOptionPreview}
+        <aside ref={hoverFloating.refs.setFloating}
           className="cms-layout-hover-preview cms-layout-hover-preview-floating"
           aria-label="Prévia temporária da opção"
           data-device={hoverDevice.label.toLowerCase()}
-          style={{...hoverFloating.floatingStyles,width:`min(600px, calc(100vw - 32px))`,boxSizing:'border-box',zIndex:2147483000}}>
+          style={{...hoverFloating.floatingStyles,width:`min(600px, calc(100vw - 32px))`,boxSizing:'border-box',zIndex:2147483000,pointerEvents:'none'}}>
           <header className="cms-layout-hover-preview-heading">
             <div><p className="cms-eyebrow">PRÉVIA DA ALTERAÇÃO · {hoverDevice.label.toUpperCase()}</p><strong>{hoveredOption.label}</strong><small>{hoveredOption.detail}</small></div>
             <button type="button" aria-label="Fechar prévia temporária" onClick={closeOptionPreview}>×</button>
           </header>
           <div className="cms-layout-hover-preview-frame" style={{height:Math.min(640,hoverStageHeight),maxHeight:'calc(100vh - 110px)'}}>
             <div className="cms-layout-hover-preview-stage" style={{width:hoverStageWidth,height:hoverStageHeight}}>
-              <iframe ref={hoverPreviewIframeRef} title={`Prévia interativa do portfólio em ${hoverDevice.label}`} src="/?layout_preview=1&layout_preview_compact=1" loading="eager" scrolling="auto" tabIndex={0} style={{width:hoverDevice.width,height:hoverDevice.height,display:'block',border:0,transform:`scale(${hoverPreviewScale})`,transformOrigin:'top left',pointerEvents:'auto'}}/>
+              <iframe ref={hoverPreviewIframeRef} title={`Prévia interativa do portfólio em ${hoverDevice.label}`} src="/?layout_preview=1&layout_preview_compact=1" loading="eager" onLoad={event=>sendPreviewUpdate(event.currentTarget.contentWindow,hoverPreviewState())} scrolling="auto" tabIndex={-1} style={{width:hoverDevice.width,height:hoverDevice.height,display:'block',border:0,transform:`scale(${hoverPreviewScale})`,transformOrigin:'top left',pointerEvents:'none'}}/>
             </div>
           </div>
-          <p className="cms-layout-preview-caption">Viewport real de {hoverDevice.width}px · escala visual {Math.round(hoverPreviewScale*100)}%. A navegação e a rolagem acontecem dentro da prévia.</p>
+          <p className="cms-layout-preview-caption">Viewport real de {hoverDevice.width}px · escala visual {Math.round(hoverPreviewScale*100)}%. Esta prévia é apenas visual; use o iframe completo abaixo para interagir.</p>
         </aside>,
         document.body
       )}

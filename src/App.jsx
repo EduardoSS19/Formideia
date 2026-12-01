@@ -58,6 +58,10 @@ const LAYOUT_PREVIEW_CHOICES = {
   body_font: ['dm-sans', 'manrope', 'ibm-plex', 'lora', 'source-sans'],
   navigation_font: ['dm-sans', 'space-grotesk', 'ibm-plex-mono', 'manrope'],
   default_theme: ['escuro', 'claro'],
+  show_bio_image: [true, false],
+  show_bio: [true, false],
+  show_references: [true, false],
+  show_contact: [true, false],
 }
 const LAYOUT_PREVIEW_COLORS = ['dark_color_background','dark_color_surface','dark_color_text','dark_color_muted','dark_color_accent','light_color_background','light_color_surface','light_color_text','light_color_muted','light_color_accent']
 
@@ -68,6 +72,10 @@ function parseLayoutPreview(raw) {
     const safe = {}
     Object.entries(LAYOUT_PREVIEW_CHOICES).forEach(([key, choices]) => {
       if (choices.includes(candidate[key])) safe[key] = candidate[key]
+    })
+    // Keep explicit false values for visibility toggles in hover-preview messages.
+    ;['show_bio_image','show_bio','show_references','show_contact'].forEach(key => {
+      if (typeof candidate[key] === 'boolean') safe[key] = candidate[key]
     })
     LAYOUT_PREVIEW_COLORS.forEach(key => {
       if (typeof candidate[key] === 'string' && /^#[0-9a-fA-F]{6}$/.test(candidate[key])) safe[key] = candidate[key].toLowerCase()

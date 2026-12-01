@@ -264,7 +264,7 @@
 .cms-layout-fields{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:1.2rem;min-width:0}
 .cms-layout-field-group{grid-column:1;min-width:0}
 /* A prévia contextual acompanha a opção ativa, sem ocupar uma coluna fixa. */
-.cms-layout-hover-preview-floating{position:fixed;pointer-events:auto!important;transform:none;opacity:1!important;visibility:visible!important;transition:none!important;filter:none!important;background-color:#171914!important;z-index:1000;box-sizing:border-box;width:min(380px,calc(100vw - 32px));min-width:0;max-height:calc(100vh - 32px);padding:12px;border:1px solid rgba(201,211,154,.52);border-radius:16px;color:#f0eee6;background-color:#171914;backdrop-filter:none;box-shadow:0 18px 54px rgba(0,0,0,.42),0 0 0 1px rgba(255,255,255,.035);overflow:auto;overscroll-behavior:contain}
+.cms-layout-hover-preview-floating{position:fixed;pointer-events:none!important;transform:none;opacity:1!important;visibility:visible!important;transition:none!important;filter:none!important;background-color:#171914!important;z-index:1000;box-sizing:border-box;width:min(380px,calc(100vw - 32px));min-width:0;max-height:calc(100vh - 32px);padding:12px;border:1px solid rgba(201,211,154,.52);border-radius:16px;color:#f0eee6;background-color:#171914;backdrop-filter:none;box-shadow:0 18px 54px rgba(0,0,0,.42),0 0 0 1px rgba(255,255,255,.035);overflow:auto;overscroll-behavior:contain}
 .cms-layout-hover-preview-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:2px 2px 10px}
 .cms-layout-hover-preview-heading>div{display:grid;gap:3px;min-width:0}
 .cms-layout-hover-preview-heading .cms-eyebrow{margin:0;font-size:8px}
@@ -482,7 +482,7 @@
    o ponteiro atravessar para os controles do CMS. */
 .cms-layout-hover-preview-floating{pointer-events:none!important}
 .cms-layout-hover-preview-floating iframe,
-.cms-layout-hover-preview-floating .cms-layout-hover-preview-heading button{pointer-events:auto!important}
+/* Nenhum elemento do snapshot recebe ponteiro: o hover continua pertencendo à opção original. */
 
 /* No editor de layout, as ações pertencem ao fluxo do formulário.
    Não devem ficar fixas sobre as opções nem interceptar sua interação. */
@@ -827,3 +827,27 @@
 .cms-layout-workspace-nav button:focus-visible{outline:2px solid var(--cms-focus,#b6c58d);outline-offset:2px}
 @media(max-width:760px){.cms-layout-workspace-nav{grid-template-columns:repeat(2,minmax(0,1fr))}.cms-layout-workspace-nav button{padding:10px}}
 @media(max-width:420px){.cms-layout-workspace-nav{grid-template-columns:1fr 1fr}.cms-layout-workspace-nav button small{font-size:9px}}
+
+/* Hover preview is a passive visual snapshot: neither the card nor its iframe captures input. */
+.cms-layout-hover-preview-floating{pointer-events:none!important;user-select:none!important}
+.cms-layout-hover-preview-floating .cms-layout-hover-preview-frame,
+.cms-layout-hover-preview-floating .cms-layout-hover-preview-stage,
+.cms-layout-hover-preview-floating .cms-layout-hover-preview-stage iframe,
+.cms-layout-hover-preview-floating iframe{pointer-events:none!important}
+
+
+/* The hover card is a passive snapshot: it must never steal the pointer from
+   the option being previewed. Only its explicit close control is interactive. */
+.cms-layout-hover-preview-floating,
+.cms-layout-hover-preview-floating *{pointer-events:none!important}
+.cms-layout-hover-preview-floating .cms-layout-hover-preview-heading button{pointer-events:auto!important}
+
+.cms-layout-hover-preview-floating .cms-layout-hover-preview-heading button{pointer-events:none!important}
+
+/* O único controle interativo do snapshot é o botão explícito de fechar. */
+.cms-layout-hover-preview-floating .cms-layout-hover-preview-heading button{pointer-events:auto!important}
+
+
+/* The hover snapshot must never receive pointer input, even when legacy rules
+   later in this stylesheet set the floating panel or iframe back to auto. */
+.cms-layout-hover-preview-floating iframe{pointer-events:none!important}
