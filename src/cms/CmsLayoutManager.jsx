@@ -501,7 +501,7 @@ export function CmsLayoutManager(){
   useEffect(()=>{
     const floatingWindow=previewIframeRef.current?.contentWindow
     const inlineWindow=inlinePreviewIframeRef.current?.contentWindow
-    const deliverFloatingPreview=()=>sendPreviewUpdate(floatingWindow)
+    const deliverFloatingPreview=()=>sendPreviewUpdate(floatingWindow,inlinePreviewPayload)
     const deliverInlinePreview=()=>sendPreviewUpdate(inlineWindow,inlinePreviewPayload)
     const handlePreviewReady=event=>{
       if(event.origin!==window.location.origin||event.data?.type!=='cms-layout-preview:ready')return
