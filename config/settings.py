@@ -6,6 +6,7 @@ from django.core.exceptions import ImproperlyConfigured
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+PLATFORM_ROOT_DOMAIN = os.environ.get("PLATFORM_ROOT_DOMAIN", "").strip().lower().strip(".")
 DEBUG = os.environ.get("DEBUG", "false").lower() == "true"
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
 if not SECRET_KEY:
