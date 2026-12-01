@@ -511,6 +511,10 @@ export default function App() {
   const [carregando, setCarregando] = useState(true)
   const [previsualizacao, setPrevisualizacao] = useState(null)
   const layoutPreviewOriginalContentRef = useRef(null)
+  // Mantém o último conteúdo confirmado fora dos atualizadores funcionais.
+  // Atualizadores de estado precisam ser puros: React pode executá-los mais de uma vez.
+  const conteudoAtualRef = useRef(conteudo)
+  conteudoAtualRef.current = conteudo
   const categorias = conteudo.categorias
   const referencias = conteudo.referencias
   const sobre = conteudo.sobre ?? perfilInicial
@@ -586,23 +590,29 @@ export default function App() {
       const previewGalleryMode = LAYOUT_PREVIEW_CHOICES.presentation_mode.includes(event.data.previewMode)
         ? event.data.previewMode
         : safeSettings.presentation_mode
-      setConteudo(current => {
-        const nextLayout = { ...current.layout, ...safeSettings, ...(previewRoute && previewGalleryMode ? { preview_gallery_mode: previewGalleryMode } : {}) }
-        const isPresetDemo = previewRoute && (event.data.previewDemo === true || (event.data.previewDemo !== false && (Boolean(event.data.previewPresetId) || (Array.isArray(safeSettings.custom_sections) && safeSettings.custom_sections.length > 0))))
-        if (isPresetDemo && !layoutPreviewOriginalContentRef.current) {
-          layoutPreviewOriginalContentRef.current = {
-            categorias: current.categorias, referencias: current.referencias, frames: current.frames,
-            redes: current.redes, sobre: current.sobre, previewSectionExamples: current.previewSectionExamples, marca: current.marca,
-          }
+      const isPresetDemo = previewRoute && (event.data.previewDemo === true || (event.data.previewDemo !== false && (Boolean(event.data.previewPresetId) || (Array.isArray(safeSettings.custom_sections) && safeSettings.custom_sections.length > 0))))
+      if (isPresetDemo && !layoutPreviewOriginalContentRef.current) {
+        const original = conteudoAtualRef.current
+        layoutPreviewOriginalContentRef.current = {
+          categorias: original.categorias, referencias: original.referencias, frames: original.frames,
+          redes: original.redes, sobre: original.sobre, previewSectionExamples: original.previewSectionExamples, marca: original.marca,
         }
-        if (previewRoute && !isPresetDemo && layoutPreviewOriginalContentRef.current) {
-          const original = layoutPreviewOriginalContentRef.current
-          layoutPreviewOriginalContentRef.current = null
-          return { ...current, ...original, layout: nextLayout }
-        }
-        const demo = isPresetDemo ? getLayoutPreviewDemo(nextLayout, event.data.previewPresetId) : null
-        return { ...current, ...(demo ? { categorias: demo.categorias, referencias: demo.referencias, frames: demo.frames, redes: demo.redes, sobre: demo.sobre, previewSectionExamples: demo.sectionExamples, marca: demo.marca } : {}), layout: nextLayout }
-      })
+      }
+      // Captura e limpa o snapshot fora de setState. Nenhum efeito colateral
+      // deve ocorrer dentro do updater, pois o React pode repeti-lo em StrictMode.
+      const originalContent = previewRoute && !isPresetDemo ? layoutPreviewOriginalContentRef.current : null
+      if (originalContent) layoutPreviewOriginalContentRef.current = null
+      const currentLayout = conteudoAtualRef.current.layout || DEFAULT_LAYOUT_SETTINGS
+      const nextLayout = { ...currentLayout, ...safeSettings, ...(previewRoute && previewGalleryMode ? { preview_gallery_mode: previewGalleryMode } : {}) }
+      const demo = isPresetDemo ? getLayoutPreviewDemo(nextLayout, event.data.previewPresetId) : null
+      setConteudo(current => ({
+        ...current,
+        ...(originalContent || (demo ? {
+          categorias: demo.categorias, referencias: demo.referencias, frames: demo.frames,
+          redes: demo.redes, sobre: demo.sobre, previewSectionExamples: demo.sectionExamples, marca: demo.marca,
+        } : {})),
+        layout: nextLayout,
+      }))
       const previewMode = event.data.previewMode
       if (LAYOUT_PREVIEW_CHOICES.presentation_mode.includes(previewMode)) setModoGaleria(previewMode)
       if (safeSettings.default_theme) setTema(safeSettings.default_theme)
