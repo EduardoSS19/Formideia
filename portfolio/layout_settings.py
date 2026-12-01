@@ -156,8 +156,11 @@ def normalize_layout_settings(value):
     # published portfolio exposed both list and grid, with default_gallery_view
     # selecting the initial presentation. Preserve that behavior when loading
     # a legacy profile instead of silently reducing it to one experience.
-    if "gallery_view_count" not in source and source.get("default_gallery_view") in {"lista", "grade"}:
-        primary = source["default_gallery_view"]
+    if "gallery_view_count" not in source and (
+        source.get("default_gallery_view") in {"lista", "grade"}
+        or "presentation_mode" not in source
+    ):
+        primary = source.get("default_gallery_view", "lista")
         normalized["presentation_mode"] = primary
         normalized["gallery_view_count"] = "2"
         normalized["gallery_secondary_mode"] = "grade" if primary == "lista" else "lista"
