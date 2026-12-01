@@ -84,15 +84,26 @@ class StudioTemplateManagementTests(TestCase):
 
 class PublishedStudioPartnerTests(TestCase):
     def test_public_endpoint_returns_only_profiles_that_opted_in(self):
-        visible = ArtistProfile.objects.create(name="Artista visível", tagline="Ilustração", bio="Apresentação pública.", show_in_partners=True)
-        ArtistProfile.objects.create(name="Artista oculto", bio="Não deve aparecer.", show_in_partners=False)
+        # ArtistProfile is intentionally a singleton in the current installation.
+        profile = ArtistProfile.objects.create(
+            name="Artista visível",
+            tagline="Ilustração",
+            bio="Apresentação pública.",
+            show_in_partners=True,
+        )
         response = self.client.get(reverse("studio-published-partners"))
         self.assertEqual(response.status_code, 200)
         results = response.json()["results"]
-        self.assertEqual([item["id"] for item in results], [visible.pk])
+        self.assertEqual([item["id"] for item in results], [profile.pk])
         self.assertEqual(results[0]["name"], "Artista visível")
         self.assertEqual(results[0]["discipline"], "Ilustração")
         self.assertTrue(results[0]["portfolioUrl"].endswith("/"))
+
+        profile.show_in_partners = False
+        profile.save(update_fields=["show_in_partners"])
+        response = self.client.get(reverse("studio-published-partners"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["results"], [])
 
     def test_partner_endpoint_is_read_only(self):
         response = self.client.post(reverse("studio-published-partners"), data={})
