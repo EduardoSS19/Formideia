@@ -568,3 +568,36 @@
   .composer-site.mode-masonry .composer-gallery .secao .obras-lista{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:8px!important}
   .composer-site.mode-masonry .composer-gallery .secao .obras-lista>.obra:nth-child(n){grid-column:span 1!important}
 }
+
+
+/* As listas de categoria do construtor podem não ter .secao como wrapper
+   direto; estas regras atingem o DOM real e prevalecem sobre os presets-base. */
+.composer-site.mode-masonry .composer-gallery .obras-lista{
+  display:grid!important;
+  grid-template-columns:repeat(12,minmax(0,1fr))!important;
+  grid-auto-rows:8px!important;
+  grid-auto-flow:dense!important;
+  align-items:stretch!important;
+  gap:1rem!important;
+}
+.composer-site.mode-masonry .composer-gallery .obras-lista>.obra{
+  min-width:0!important;
+  min-height:0!important;
+  height:auto!important;
+  margin:0!important;
+  align-self:stretch!important;
+  transform:none!important;
+}
+.composer-site.mode-masonry .composer-gallery .obras-lista>.obra:nth-child(3n+1){grid-column:span 8!important;grid-row:span 34!important}
+.composer-site.mode-masonry .composer-gallery .obras-lista>.obra:nth-child(3n+2){grid-column:span 4!important;grid-row:span 22!important}
+.composer-site.mode-masonry .composer-gallery .obras-lista>.obra:nth-child(3n){grid-column:span 6!important;grid-row:span 28!important}
+@media(max-width:760px){
+  .composer-site.mode-masonry .composer-gallery .obras-lista{grid-template-columns:repeat(6,minmax(0,1fr))!important;grid-auto-rows:7px!important}
+  .composer-site.mode-masonry .composer-gallery .obras-lista>.obra:nth-child(3n+1){grid-column:span 4!important;grid-row:span 26!important}
+  .composer-site.mode-masonry .composer-gallery .obras-lista>.obra:nth-child(3n+2){grid-column:span 2!important;grid-row:span 18!important}
+  .composer-site.mode-masonry .composer-gallery .obras-lista>.obra:nth-child(3n){grid-column:span 3!important;grid-row:span 22!important}
+}
+@media(max-width:480px){
+  .composer-site.mode-masonry .composer-gallery .obras-lista{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:8px!important}
+  .composer-site.mode-masonry .composer-gallery .obras-lista>.obra:nth-child(n){grid-column:span 1!important}
+}
