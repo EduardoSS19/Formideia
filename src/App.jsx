@@ -591,7 +591,7 @@ export default function App() {
         return { ...current, ...(demo ? { categorias: demo.categorias, referencias: demo.referencias, frames: demo.frames, redes: demo.redes, sobre: demo.sobre, previewSectionExamples: demo.sectionExamples, marca: demo.marca } : {}), layout: nextLayout }
       })
       const previewMode = event.data.previewMode
-      if (['lista', 'grade'].includes(previewMode)) setModoGaleria(previewMode)
+      if (LAYOUT_PREVIEW_CHOICES.presentation_mode.includes(previewMode)) setModoGaleria(previewMode)
       if (safeSettings.default_theme) setTema(safeSettings.default_theme)
       const hoverSnapshot = new URLSearchParams(window.location.search).get('layout_preview_compact') === '1'
       const navigationPreview = {
