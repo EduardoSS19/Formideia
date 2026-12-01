@@ -3,7 +3,7 @@ from django.core.validators import FileExtensionValidator, RegexValidator
 
 
 class ArtistProfile(models.Model):
-    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    id = models.BigAutoField(primary_key=True, serialize=False)
     name = models.CharField("nome", max_length=120)
     tagline = models.CharField("frase de apresentação", max_length=255, blank=True)
     photo = models.ImageField(
