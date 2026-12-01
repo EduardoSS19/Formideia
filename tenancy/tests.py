@@ -183,6 +183,12 @@ class ArtistProfileDataMigrationTests(TransactionTestCase):
         CategoryBefore = old_apps.get_model("portfolio", "Category")
         WorkBefore = old_apps.get_model("portfolio", "Work")
 
+        # Isola o cenário legado: o banco de testes pode conter registros
+        # deixados por outras classes antes da troca temporária de schema.
+        WorkBefore.objects.all().delete()
+        CategoryBefore.objects.all().delete()
+        ArtistProfileBefore.objects.all().delete()
+
         profile = ArtistProfileBefore.objects.create(
             id=1,
             name="Luli Becker",
