@@ -458,7 +458,8 @@ export function CmsLayoutManager(){
     // Confirma o hover real antes de desmontar a prévia.
     hoverCloseTimerRef.current=window.setTimeout(()=>{
       hoverCloseTimerRef.current=null
-      if(hoverReferenceRef.current?.matches?.(':hover'))return
+      // Evita que um timer antigo feche a prévia durante a troca rápida entre opções.
+      if(hoverReferenceRef.current?.matches?.(':hover')||document.querySelector('.cms-layout-option:hover')||document.activeElement?.closest?.('.cms-layout-option'))return
       hoverReferenceRef.current=null
       setHoverPreviewMounted(false)
       setHoveredOption(null)
