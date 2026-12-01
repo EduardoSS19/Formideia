@@ -1,3 +1,4 @@
+from django.core.management.color import no_style
 from django.db import migrations, models
 import django.db.models.deletion
 from django.utils.text import slugify
@@ -21,6 +22,14 @@ def create_initial_artist_accounts(apps, schema_editor):
         )
         profile.account_id = account.pk
         profile.save(using=database, update_fields=["account"])
+
+    # A troca do PK legado (id fixo) por BigAutoField precisa sincronizar a
+    # sequência do banco com o maior ID já existente. Sem isso, PostgreSQL
+    # pode tentar reutilizar o ID 1 no próximo portfólio criado.
+    for statement in schema_editor.connection.ops.sequence_reset_sql(
+        no_style(), [ArtistProfile]
+    ):
+        schema_editor.execute(statement)
 
 
 def reverse_initial_artist_accounts(apps, schema_editor):
