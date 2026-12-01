@@ -482,7 +482,7 @@
    o ponteiro atravessar para os controles do CMS. */
 .cms-layout-hover-preview-floating{pointer-events:none!important}
 .cms-layout-hover-preview-floating iframe,
-.cms-layout-hover-preview-floating .cms-layout-hover-preview-heading button{pointer-events:auto!important}
+/* Nenhum elemento do snapshot recebe ponteiro: o hover continua pertencendo à opção original. */
 
 /* No editor de layout, as ações pertencem ao fluxo do formulário.
    Não devem ficar fixas sobre as opções nem interceptar sua interação. */
