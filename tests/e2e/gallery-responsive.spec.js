@@ -352,6 +352,7 @@ test('fechar o foco durante o zoom de abertura reverte a partir do quadro atual 
   const dialog = page.getByLabel('Visualização ampliada de Ruído cromático')
   await expect(dialog).toHaveAttribute('open', '')
   const imagem = dialog.locator('.obra-focus-imagem')
+  await expect.poll(() => imagem.evaluate(element => element.complete && element.naturalWidth > 0), { timeout: 5000 }).toBe(true)
 
   const transformacaoInicial = await imagem.evaluate(element => getComputedStyle(element).transform)
   await expect.poll(() => imagem.evaluate(element => getComputedStyle(element).transform))
