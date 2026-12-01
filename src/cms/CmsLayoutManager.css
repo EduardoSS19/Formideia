@@ -834,3 +834,10 @@
 .cms-layout-hover-preview-floating .cms-layout-hover-preview-stage,
 .cms-layout-hover-preview-floating .cms-layout-hover-preview-stage iframe,
 .cms-layout-hover-preview-floating iframe{pointer-events:none!important}
+
+
+/* The hover card is a passive snapshot: it must never steal the pointer from
+   the option being previewed. Only its explicit close control is interactive. */
+.cms-layout-hover-preview-floating,
+.cms-layout-hover-preview-floating *{pointer-events:none!important}
+.cms-layout-hover-preview-floating .cms-layout-hover-preview-heading button{pointer-events:auto!important}
