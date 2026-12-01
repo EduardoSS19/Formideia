@@ -13,6 +13,7 @@ const FIELDS = [
   { name: 'instagram_url', label: 'Instagram', type: 'url', placeholder: 'https://instagram.com/seuperfil', help: 'Cole o endereço completo do seu perfil, começando por https://.' },
   { name: 'contact_email', label: 'E-mail de contato', type: 'email', placeholder: 'contato@exemplo.com', help: 'E-mail que visitantes poderão usar para entrar em contato.' },
   { name: 'contact_form_url', label: 'Link do formulário externo', type: 'url', placeholder: 'https://…', help: 'Opcional. Use se você utiliza um formulário de contato em outro serviço.' },
+  { name: 'show_in_partners', label: 'Exibir meu portfólio na página de parceiros', type: 'checkbox', help: 'Quando ativado, seu nome, apresentação e imagem de perfil poderão aparecer na página pública de parceiros da plataforma. Você pode desativar esta opção a qualquer momento.' },
   { name: 'photo_url', label: 'URL alternativa da foto', type: 'url', wide: true, placeholder: 'https://…', help: 'Alternativa avançada. Se enviar uma foto pelo botão acima, não precisa preencher este campo.' },
   { name: 'bio', label: 'Biografia', type: 'textarea', wide: true, required: true, placeholder: 'Conte sua trajetória, interesses, formação e processos artísticos…', help: 'Apresentação mais completa. Separe os parágrafos com uma linha em branco.' },
 ]
@@ -44,7 +45,7 @@ export function CmsProfileManager() {
       if (!active) return
       const nextProfile = data.profile || {
         name: '', tagline: '', photo_url: '', brand_image: '', brand_background_color: '#151612', bio: '',
-        instagram_url: '', contact_email: '', contact_form_url: '',
+        instagram_url: '', contact_email: '', contact_form_url: '', show_in_partners: true,
       }
       setProfile(nextProfile)
       setSavedValues(Object.fromEntries(FIELDS.map(field => [field.name, nextProfile[field.name] ?? ''])))
@@ -186,8 +187,10 @@ export function CmsProfileManager() {
           {FIELDS.map(field => (
             <label className={'cms-editor-field' + (field.wide ? ' wide' : '')} key={field.name}>
               <span>{field.label}{field.required ? ' *' : ''}</span>
-              {field.type === 'textarea'
-                ? <textarea rows={7} required={field.required} value={profile[field.name] ?? ''} placeholder={field.placeholder || ''} onChange={event => change(field.name, event.target.value)} />
+              {field.type === 'checkbox'
+                ? <input type="checkbox" checked={Boolean(profile[field.name])} onChange={event => change(field.name, event.target.checked)} />
+                : field.type === 'textarea'
+                  ? <textarea rows={7} required={field.required} value={profile[field.name] ?? ''} placeholder={field.placeholder || ''} onChange={event => change(field.name, event.target.value)} />
                 : <input type={field.type || 'text'} required={field.required} value={profile[field.name] ?? ''} placeholder={field.placeholder || ''} onChange={event => change(field.name, event.target.value)} />}
               {field.help && <small className="cms-field-help">{field.help}</small>}
             </label>
