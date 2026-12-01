@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 
-from .layout_settings import DEFAULT_LAYOUT_SETTINGS
+from .layout_settings import DEFAULT_LAYOUT_SETTINGS, normalize_layout_settings
 from .models import (
     ArtistProfile,
     BackgroundFrame,
@@ -75,7 +75,7 @@ class PortfolioApiTests(TestCase):
             },
             "frames": ["/media/fundos/2026/09/frame.webp"],
             "marca": "",
-            "layout": DEFAULT_LAYOUT_SETTINGS,
+            "layout": normalize_layout_settings({}, legacy_profile=True),
             "redes": [{"titulo": "Behance", "url": "https://behance.net/artista"}],
             "categorias": [{
                 "titulo": "Desenho",
