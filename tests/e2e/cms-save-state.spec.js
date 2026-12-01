@@ -235,14 +235,17 @@ test('prévia contextual usa Floating UI, respeita a largura reduzida e fecha ao
   await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /^Conteúdo/ }).click()
   const contentGroup = page.locator('.cms-layout-field-group').filter({ has: page.getByRole('heading', { name: 'Conteúdo e seções' }) })
   const hideReferencesOption = contentGroup.locator('.cms-layout-option').filter({ hasText: 'Ocultar referências' })
+  await hideReferencesOption.scrollIntoViewIfNeeded()
   await hideReferencesOption.hover()
-  // Trocar de área pode desmontar e montar novamente o iframe flutuante.
-  // Aguarda a nova instância e seu documento antes de validar a opção aplicada.
+  // Reforça a referência pelo foco do controle: a prévia deve continuar
+  // sincronizada ao alternar de workspace, inclusive em navegação por teclado.
+  await hideReferencesOption.locator('input').focus()
+  const contentPreviewFrame = page.locator('.cms-layout-hover-preview-floating iframe')
   await expect(hoverPreview).toBeVisible()
-  await expect(temporaryFrame).toBeVisible()
-  await expect.poll(() => temporaryFrame.evaluate(frame => frame.contentDocument?.readyState)).toBe('complete')
-  await expect.poll(() => temporaryFrame.evaluate(frame => frame.contentDocument?.querySelector('.site-shell')?.getAttribute('data-layout-show-references'))).toBe('false')
-  await expect.poll(() => temporaryFrame.evaluate(frame => { const references = frame.contentDocument?.querySelector('#Referências'); return !references || references.hidden })).toBe(true)
+  await expect.poll(() => contentPreviewFrame.count()).toBe(1)
+  await expect.poll(() => contentPreviewFrame.evaluate(frame => frame.contentDocument?.readyState)).toBe('complete')
+  await expect.poll(() => contentPreviewFrame.evaluate(frame => frame.contentDocument?.querySelector('.site-shell')?.getAttribute('data-layout-show-references'))).toBe('false')
+  await expect.poll(() => contentPreviewFrame.evaluate(frame => { const references = frame.contentDocument?.querySelector('#Referências'); return !references || references.hidden })).toBe(true)
 
   const inlineFrame = page.locator('iframe[title^="Prévia completa do portfólio"]')
   await inlineFrame.scrollIntoViewIfNeeded()
