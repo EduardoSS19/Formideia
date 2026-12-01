@@ -604,7 +604,7 @@ export function CmsLayoutManager(){
           className="cms-layout-hover-preview cms-layout-hover-preview-floating"
           aria-label="Prévia temporária da opção"
           data-device={hoverDevice.label.toLowerCase()}
-          style={{...hoverFloating.floatingStyles,width:`min(600px, calc(100vw - 32px))`,boxSizing:'border-box',zIndex:2147483000}}>
+          style={{...hoverFloating.floatingStyles,width:`min(600px, calc(100vw - 32px))`,boxSizing:'border-box',zIndex:2147483000,pointerEvents:'none'}}>
           <header className="cms-layout-hover-preview-heading">
             <div><p className="cms-eyebrow">PRÉVIA DA ALTERAÇÃO · {hoverDevice.label.toUpperCase()}</p><strong>{hoveredOption.label}</strong><small>{hoveredOption.detail}</small></div>
             <button type="button" aria-label="Fechar prévia temporária" onClick={closeOptionPreview}>×</button>
