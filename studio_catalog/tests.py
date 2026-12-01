@@ -52,16 +52,21 @@ class StudioTemplateManagementTests(TestCase):
         payload = {
             "slug": "novo-modelo", "title": "Novo modelo", "kind": "Editorial",
             "description": "Descrição do modelo", "presentation_mode": "editorial",
-            "preview_shape": "editorial", "tags": ["texto"], "layout_config": {},
+            "preview_shape": "editorial", "tags": [], "layout_config": {},
             "position": 0, "is_published": False,
         }
         response = self.client.post(reverse("studio-manage-templates"), data=__import__("json").dumps(payload), content_type="application/json")
         self.assertEqual(response.status_code, 201)
         item_id = response.json()["result"]["id"]
+        self.assertEqual(response.json()["result"]["tags"], [])
+        self.assertEqual(response.json()["result"]["layoutConfig"], {})
+
         payload["title"] = "Modelo atualizado"
+        payload["tags"] = ["texto"]
         response = self.client.patch(reverse("studio-manage-template-detail", args=[item_id]), data=__import__("json").dumps(payload), content_type="application/json")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["result"]["title"], "Modelo atualizado")
+        self.assertEqual(response.json()["result"]["tags"], ["texto"])
 
     def test_non_staff_cannot_manage_templates(self):
         self.client.logout()
