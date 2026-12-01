@@ -85,18 +85,15 @@ class ArtistAccountModelTests(TestCase):
     def test_domain_requires_exactly_one_hostname_type(self):
         account = ArtistAccount.objects.create(name="Conta", slug="conta")
         portfolio = ArtistProfile.objects.create(name="Artista", bio="Bio", account=account)
-        with self.assertRaises(IntegrityError):
-            with transaction.atomic():
-                ArtistDomain.objects.create(portfolio=portfolio)
+        with self.assertRaises(ValidationError):
+            ArtistDomain.objects.create(portfolio=portfolio)
 
-        with self.assertRaises(IntegrityError):
-            with transaction.atomic():
-                ArtistDomain.objects.create(
-                    portfolio=portfolio,
-                    subdomain="artista",
-                    custom_domain="www.artista.com.br",
-                )
-
+        with self.assertRaises(ValidationError):
+            ArtistDomain.objects.create(
+                portfolio=portfolio,
+                subdomain="artista",
+                custom_domain="www.artista.com.br",
+            )
     def test_owner_bootstrap_assigns_existing_user_idempotently(self):
         account = ArtistAccount.objects.create(name="Luli", slug="luli")
         user = get_user_model().objects.create_user(
