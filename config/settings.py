@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     "cloudinary_storage",
     "cloudinary",
     "portfolio.apps.PortfolioConfig",
+    "tenancy.apps.TenancyConfig",
     "studio_catalog.apps.StudioCatalogConfig",
 ]
 
