@@ -1811,3 +1811,6 @@
   .cms-nav-group-label{display:none}
   .cms-nav-group button{white-space:nowrap;flex:0 0 auto}
 }
+
+
+.cms-editor-field:has(input[type="checkbox"]){display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:18px 20px;border:1px solid var(--cms-border,rgba(255,255,255,.12));border-radius:12px;background:var(--cms-surface,rgba(255,255,255,.025))}.cms-editor-field input[type="checkbox"]{width:20px;height:20px;accent-color:var(--cms-accent,#c5d2a0);cursor:pointer}
