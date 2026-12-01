@@ -51,23 +51,55 @@ class ArtistMembership(models.Model):
 
 
 class ArtistDomain(models.Model):
-    """Subdomínio reservado para uma conta; domínio próprio fica para fase posterior."""
+    """Endereço de publicação: subdomínio da plataforma ou domínio do artista."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Aguardando configuração"
+        VERIFYING = "verifying", "Verificando DNS"
+        ACTIVE = "active", "Ativo"
+        ERROR = "error", "Problema de configuração"
+        DISABLED = "disabled", "Desativado"
 
     account = models.ForeignKey(
         ArtistAccount, on_delete=models.CASCADE, related_name="domains"
     )
-    subdomain = models.SlugField("subdomínio", max_length=63, unique=True)
+    # Um registro representa exatamente um tipo de endereço. Domínio próprio
+    # permanece sob titularidade do artista; a plataforma apenas o associa.
+    subdomain = models.SlugField("subdomínio", max_length=63, unique=True, null=True, blank=True)
+    custom_domain = models.CharField(
+        "domínio próprio", max_length=253, unique=True, null=True, blank=True
+    )
     is_primary = models.BooleanField("principal", default=True)
-    is_verified = models.BooleanField("verificado", default=False)
+    is_verified = models.BooleanField("propriedade verificada", default=False)
+    verification_token_hash = models.CharField(
+        "hash do token de verificação DNS", max_length=64, blank=True
+    )
+    status = models.CharField(
+        "estado", max_length=12, choices=Status.choices, default=Status.PENDING
+    )
     created_at = models.DateTimeField("criado em", auto_now_add=True)
+    updated_at = models.DateTimeField("atualizado em", auto_now=True)
 
     class Meta:
-        ordering = ("-is_primary", "subdomain")
-        verbose_name = "subdomínio de artista"
-        verbose_name_plural = "subdomínios de artistas"
+        ordering = ("-is_primary", "subdomain", "custom_domain")
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(subdomain__isnull=False, custom_domain__isnull=True)
+                    | models.Q(subdomain__isnull=True, custom_domain__isnull=False)
+                ),
+                name="artist_domain_exactly_one_hostname",
+            ),
+        ]
+        verbose_name = "domínio de artista"
+        verbose_name_plural = "domínios de artistas"
+
+    @property
+    def hostname(self):
+        return self.custom_domain or self.subdomain
 
     def __str__(self):
-        return self.subdomain
+        return self.hostname or f"Domínio #{self.pk}"
 
 
 class ArtistInvitation(models.Model):
