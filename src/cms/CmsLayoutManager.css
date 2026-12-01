@@ -843,3 +843,6 @@
 .cms-layout-hover-preview-floating .cms-layout-hover-preview-heading button{pointer-events:auto!important}
 
 .cms-layout-hover-preview-floating .cms-layout-hover-preview-heading button{pointer-events:none!important}
+
+/* O único controle interativo do snapshot é o botão explícito de fechar. */
+.cms-layout-hover-preview-floating .cms-layout-hover-preview-heading button{pointer-events:auto!important}

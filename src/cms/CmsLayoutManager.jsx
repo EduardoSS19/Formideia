@@ -453,7 +453,7 @@ export function CmsLayoutManager(){
     // desmontar o iframe depois que outra opção já começou a ser exibida.
     if(hoverCloseTimerRef.current)window.clearTimeout(hoverCloseTimerRef.current)
     hoverCloseTimerRef.current=null
-    if(event?.relatedTarget?.closest?.('.cms-layout-option'))return
+    if(event?.relatedTarget?.closest?.('.cms-layout-option,.cms-layout-hover-preview-floating'))return
     // Em transições para iframes/portais, relatedTarget pode vir vazio.
     // Confirma o hover real antes de desmontar a prévia.
     hoverCloseTimerRef.current=window.setTimeout(()=>{
