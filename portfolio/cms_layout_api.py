@@ -29,7 +29,7 @@ def cms_layout(request):
     profile = ArtistProfile.objects.order_by("pk").first()
     if request.method == "GET":
         return JsonResponse({
-            "settings": normalize_layout_settings(profile.layout_settings if profile else {}),
+            "settings": normalize_layout_settings(profile.layout_settings if profile else {}, legacy_profile=bool(profile)),
             "permissions": {"canChange": bool(profile and request.user.has_perm("portfolio.change_artistprofile"))},
         })
     if request.content_type != "application/json" or len(request.body) > 65536:
