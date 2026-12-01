@@ -60,8 +60,8 @@ class ArtistDomain(models.Model):
         ERROR = "error", "Problema de configuração"
         DISABLED = "disabled", "Desativado"
 
-    account = models.ForeignKey(
-        ArtistAccount, on_delete=models.CASCADE, related_name="domains"
+    portfolio = models.ForeignKey(
+        "portfolio.ArtistProfile", on_delete=models.CASCADE, related_name="domains"
     )
     # Um registro representa exatamente um tipo de endereço. Domínio próprio
     # permanece sob titularidade do artista; a plataforma apenas o associa.
@@ -96,7 +96,11 @@ class ArtistDomain(models.Model):
 
     @property
     def hostname(self):
-        return self.custom_domain or self.subdomain
+        if self.custom_domain:
+            return self.custom_domain
+        if self.subdomain:
+            return f"{self.subdomain}.{settings.PLATFORM_ROOT_DOMAIN}"
+        return None
 
     def __str__(self):
         return self.hostname or f"Domínio #{self.pk}"
