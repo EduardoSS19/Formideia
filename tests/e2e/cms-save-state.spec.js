@@ -387,7 +387,8 @@ test('modelos prontos alteram somente a direção visual e não criam conteúdo 
   const fullPreview = page.frameLocator('iframe[title^="Prévia completa do portfólio"]')
   await expect(fullPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'tattoo-book')
   await expect(floatingPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'tattoo-book')
-  await expect(fullPreview.locator('.hero h1')).toContainText('Maya Reis')
+  await expect(fullPreview.locator('.composer-hero h1')).toContainText('Maya Reis')
+  await expect(fullPreview.locator('.composer-site')).toHaveClass(/mode-tattoo-book/)
   await expect(inlinePreview.getByRole('button', { name: 'Confirmar este layout' })).toBeVisible()
   await expect(page.locator('.cms-save-state')).toContainText('Tudo salvo')
   await expect(page.locator('.cms-layout-section-library')).toHaveCount(0)
@@ -398,6 +399,7 @@ test('modelos prontos alteram somente a direção visual e não criam conteúdo 
   await expect.poll(()=>savedSettings?.presentation_mode).toBe('tattoo-book')
   expect(savedSettings.gallery_view_count).toBe('1')
   expect(savedSettings.gallery_secondary_mode).not.toBe('tattoo-book')
+  expect(savedSettings.page_schema.pages[0].sections.map(section => section.type)).toContain('gallery')
   expect(savedSettings.custom_sections).toEqual([])
 })
 
