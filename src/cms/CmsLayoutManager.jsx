@@ -12,6 +12,12 @@ import { mergeRecipe } from '../layout/modularRecipes.js'
 import { ADAPTIVE_VARIANTS, GOALS, recommendModel, cleanContentField } from '../layout/adaptiveLibrary.js'
 import { FIELDS, GALLERY_VIEW_OPTIONS, COLUMN_GALLERY_MODES, SIDE_CAPTION_MODES, VISUAL_SECTION_TYPES, LOCAL_FIELDS, patchSectionDesign, SECTION_TEMPLATES, SECTION_DESIGNS } from '../layout/visualDesignOptions.js'
 
+function ModelDemoPreview({preset}){
+ const host=useRef(null),[scale,setScale]=useState(.24)
+ useLayoutEffect(()=>{const element=host.current;if(!element)return;const update=()=>setScale(element.clientWidth/1000);update();const observer=new ResizeObserver(update);observer.observe(element);return()=>observer.disconnect()},[])
+ return <div className="cms-model-live-demo" ref={host}><iframe title={'Demonstração de '+preset.title} src={'/?layout_preview=1&layout_preview_compact=1&studio_demo='+encodeURIComponent(preset.id)} loading="lazy" tabIndex={-1} aria-hidden="true" scrolling="no" style={{transform:'scale('+scale+')'}}/></div>
+}
+
 function draftHistory(state,action){
  if(action.type==='reset')return {present:action.value,past:[],future:[]}
  if(action.type==='undo')return !state.past.length?state:{present:state.past.at(-1),past:state.past.slice(0,-1),future:[state.present,...state.future]}
@@ -379,10 +385,11 @@ export function CmsLayoutManager(){
     onboardingChecked.current=true
     const controller=new AbortController()
     fetch('/api/portfolio/',{credentials:'same-origin',cache:'no-store',signal:controller.signal}).then(r=>r.ok?r.json():null).then(data=>{
-      if(!data||controller.signal.aborted||!Object.hasOwn(data,'sobre')||!['categorias','referencias','frames','redes'].every(key=>Array.isArray(data[key])&&!data[key].length)||data.layout?.page_schema)return
+      if(!data||controller.signal.aborted||!Object.hasOwn(data,'sobre')||!['categorias','referencias','frames','redes'].every(key=>Array.isArray(data[key])&&!data[key].length)||data.layout?.page_schema||data.marca)return
       const profile=data.sobre
       if(profile&&Object.values(profile).some(value=>typeof value==='string'&&value.trim()))return
-      if(JSON.stringify(saved)!==JSON.stringify(normalizeLayoutSettings({})))return
+      const defaults=normalizeLayoutSettings({})
+      if(Object.keys(defaults).some(key=>JSON.stringify(saved[key])!==JSON.stringify(defaults[key])))return
       setOnboardingOpen(true);setGuideOpen(true)
     }).catch(()=>{})
     return()=>controller.abort()
@@ -888,7 +895,7 @@ export function CmsLayoutManager(){
           {!visibleModels.length&&<p>Nenhum modelo encontrado. Experimente outra busca ou salve seus favoritos.</p>}
           <div className="cms-layout-preset-grid">
             {visibleModels.map(preset=><article className="cms-layout-preset-card" key={preset.id}>
-              {focusMode&&realModelPreview===preset.id?<div className="cms-model-live-demo"><iframe title={'Demonstração de '+preset.title} src={'/?layout_preview=1&layout_preview_compact=1&studio_demo='+encodeURIComponent(preset.id)} loading="lazy" tabIndex={-1} aria-hidden="true" scrolling="no"/></div>:<div className={'cms-layout-preset-art preset-'+preset.id+' mode-'+preset.settings.presentation_mode+' nav-'+preset.settings.navigation_mode} aria-hidden="true">
+              {focusMode&&realModelPreview===preset.id?<ModelDemoPreview preset={preset}/>:<div className={'cms-layout-preset-art preset-'+preset.id+' mode-'+preset.settings.presentation_mode+' nav-'+preset.settings.navigation_mode} aria-hidden="true">
                 <div className="cms-layout-preset-mock-nav"><i/><i/><i/><i/></div>
                 <div className="cms-layout-preset-mock-hero"><small>{preset.kind.split('·')[0].trim()}</small><b>{preset.title}</b><i/></div>
                 <div className="cms-layout-preset-mock-content"><div className="cms-layout-preset-mock-image"/><div className="cms-layout-preset-mock-copy"><i/><i/><i/></div><div className="cms-layout-preset-mock-sections">{preset.sections.slice(0,4).map(type=><i key={type}>{SECTION_TEMPLATES.find(item=>item.type===type)?.label||SITE_BLOCKS[type]?.title}</i>)}</div></div>
