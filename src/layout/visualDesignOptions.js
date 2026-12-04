@@ -13,6 +13,12 @@ export const GALLERY_VIEW_OPTIONS = [
   ['museum','Museu contemporâneo','Obras curatoriais em escala monumental e ritmo de catálogo'],
   ['cinematic','Cinematográfico','Abertura em tela cheia e sequência visual panorâmica'],
   ['swiss','Grid suíço','Sistema tipográfico modular e composição rigorosa'],
+  ['curtain-reveal','Cortinas','Experiência visual experimental'],
+  ['page-turn','Livro interativo','Experiência visual experimental'],
+  ['scroll-layers','Camadas','Experiência visual experimental'],
+  ['accordion-gallery','Sanfona','Experiência visual experimental'],
+  ['polaroid','Polaroides','Experiência visual experimental'],
+  ['diptych','Díptico','Experiência visual experimental'],
   ['tattoo-book','Flashbook','Catálogo de flashes com linguagem de estúdio e disponibilidade'],
 ]
 // Only modes whose public renderer consumes gallery_columns expose this field.
