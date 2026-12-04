@@ -595,7 +595,11 @@ export function CmsLayoutManager(){
     setHoverComparisonPhase('loading')
     const deliver=()=>{
       if(cancelled)return
-      sendPreviewUpdate(hoverWindow,{...(phase==='before'?before:after),snapshot:true,revision,hoverComparisonId:comparisonId,hoverComparisonPhase:phase})
+      const frame=hoverPreviewIframeRef.current
+      const visibleFrame=frame?.closest('.cms-layout-hover-preview-frame')
+      const scale=frame?frame.getBoundingClientRect().width/hoverDevice.width:hoverPreviewScale
+      const hoverVisibleHeight=visibleFrame&&scale>0?visibleFrame.clientHeight/scale:hoverDevice.height
+      sendPreviewUpdate(hoverWindow,{...(phase==='before'?before:after),snapshot:true,revision,hoverComparisonId:comparisonId,hoverComparisonPhase:phase,hoverVisibleHeight})
     }
     const switchPhase=next=>{
       if(cancelled||phase===next)return
@@ -617,9 +621,9 @@ export function CmsLayoutManager(){
         dwellTimer=window.setTimeout(showAfter,reducedMotion?350:1100)
       }else{
         setHoverComparisonPhase('after')
-        // Approximately five seconds per full cycle; never loop a no-op
+        // Keep the after state for two seconds; never loop a no-op
         // or force repeated movement when reduced motion is requested.
-        if(changed&&!reducedMotion)dwellTimer=window.setTimeout(()=>switchPhase('before'),3900)
+        if(changed&&!reducedMotion)dwellTimer=window.setTimeout(()=>switchPhase('before'),2000)
       }
     }
     hoverDeliveryRef.current=deliver

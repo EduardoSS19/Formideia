@@ -705,3 +705,35 @@ test('colunas aparecem somente nas experiências que consomem a configuração',
     await expect.soft(columns,mode).toHaveCount(['grade','masonry','brutalist'].includes(mode)?3:0)
   }
 })
+
+test('hover navega até as obras reais nos dois estados e não rola o CMS', async ({ page }) => {
+  await mockDashboard(page)
+  await page.route('**/api/cms/layout/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:{presentation_mode:'lista'},permissions:{canChange:true}})}))
+  await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:null,layout:{}})}))
+  await page.goto('/painel',{waitUntil:'domcontentloaded'})
+  await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+  await page.locator('.cms-layout-preset-card').filter({hasText:'Ateliê / obra em série'}).getByRole('button',{name:/Visualizar modelo/}).click()
+  await page.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:/Experiência/}).click()
+  const option=page.locator('.cms-layout-option').filter({hasText:'Carrossel horizontal'})
+  await option.scrollIntoViewIfNeeded()
+  const pageScroll=await page.evaluate(()=>window.scrollY)
+  await option.hover()
+  const modal=page.locator('.cms-layout-hover-preview')
+  const frame=modal.locator('iframe')
+  const geometry=()=>frame.evaluate(element=>{
+    const doc=element.contentDocument
+    const target=doc?.querySelector('.composer-gallery .obras-lista')
+    if(!target)return false
+    const rect=target.getBoundingClientRect()
+    const scale=element.getBoundingClientRect().width/element.contentWindow.innerWidth
+    const visibleHeight=element.closest('.cms-layout-hover-preview-frame').clientHeight/scale
+    return doc.documentElement.dataset.hoverPreviewFocus==='gallery' && element.contentWindow.scrollY>100 && rect.top<visibleHeight*.65 && rect.bottom>0
+  })
+  await expect(modal).toHaveAttribute('data-comparison-phase','before')
+  await expect.poll(geometry).toBe(true)
+  await expect(modal).toHaveAttribute('data-comparison-phase','after')
+  await expect.poll(geometry).toBe(true)
+  await expect(frame.contentFrame().locator('.composer-site')).toHaveAttribute('data-gallery-mode','carousel')
+  await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(pageScroll)
+  await expect(option.locator('input')).not.toBeChecked()
+})

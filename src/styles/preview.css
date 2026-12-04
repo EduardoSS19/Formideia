@@ -9,3 +9,17 @@
 .preview-only-shell .secao{padding-top:2rem}
 .preview-only-empty{width:min(1100px,calc(100% - 3rem));margin:3rem auto;color:var(--texto)}
 @media(max-width:640px){.preview-only-shell{padding-top:24px}.preview-only-header{width:calc(100% - 2rem);align-items:stretch;flex-direction:column;gap:16px}.preview-only-header a{align-self:flex-start}.preview-only-shell .secao{padding:1.5rem 1rem 3rem}}
+
+/* Contextual previews show the design immediately, not the public site's
+   intersection-triggered entrance animation or smooth scrolling. */
+html.layout-contextual-preview{scroll-behavior:auto!important;overflow-anchor:none;scroll-padding-top:0}
+html.layout-contextual-preview .obra,
+html.layout-contextual-preview .secao-cabecalho,
+html.layout-contextual-preview .referencia-item,
+html.layout-contextual-preview .secao-contato,
+html.layout-contextual-preview .sobre-entrada{opacity:1!important;animation:none!important;transition:none!important}
+html.layout-contextual-preview .obra:not(.visivel),
+html.layout-contextual-preview .secao-cabecalho:not(.visivel),
+html.layout-contextual-preview .referencia-item:not(.visivel),
+html.layout-contextual-preview .secao-contato:not(.visivel),
+html.layout-contextual-preview .sobre-entrada:not(.visivel){transform:none!important}

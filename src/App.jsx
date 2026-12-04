@@ -584,6 +584,8 @@ export default function App() {
 
   useEffect(() => {
     if (carregando || !new URLSearchParams(window.location.search).has('layout_preview')) return undefined
+    const compactPreview = new URLSearchParams(window.location.search).get('layout_preview_compact') === '1'
+    if (compactPreview) document.documentElement.classList.add('layout-contextual-preview')
     const handleLayoutPreviewUpdate = event => {
       if (event.origin !== window.location.origin || event.source !== window.parent || event.data?.type !== 'cms-layout-preview:update') return
       // Mensagens antigas podem chegar depois de uma interação mais recente
@@ -647,71 +649,75 @@ export default function App() {
       if (event.data.animatePreview !== true) return
 
       const focus = event.data.focus
-      const selector = focus === 'hero' ? '.composer-hero, .hero'
-        : focus === 'gallery'
-          ? '.composer-gallery, ' + (previewMode === 'grade' ? '.galeria-grade-global' : '.secao:not(.sobre-secao):not(.secao-contato)')
-          : focus === 'bio' ? '.sobre-secao'
-            : focus === 'references' ? '.composer-references, #Referências'
-              : focus === 'contact' ? '#contato, #Contato'
-                : null
-      // Wait for React to commit the temporary settings before resolving the target.
-      // Querying before the commit can capture a stale/hidden section and make the
-      // contextual preview appear to ignore the selected option.
-      if (selector || focus === 'bio' || focus === 'references' || focus === 'contact') {
-        const focusPreviewTarget = () => {
-          if (revision !== layoutPreviewRevisionRef.current) return
-          const visible = query => Array.from(document.querySelectorAll(query)).find(element=>element.getClientRects().length&&getComputedStyle(element).visibility!=='hidden')
-          const visibleTarget = (focus==='gallery' ? visible('.composer-gallery') : null) || (selector ? visible(selector) : null)
-          const fallbackTarget = visibleTarget
-            || (focus === 'bio'
-              ? visible('.composer-gallery, .galeria-grade-global, .secao:not(.sobre-secao):not(.secao-contato)')
-              : focus === 'references' || focus === 'contact'
-                ? (focus==='references'&&visible('#contato, #Contato')) || visible('.rodape, footer')
-                : null)
-          if (!fallbackTarget) return
-          if (!hoverSnapshot) {
-            fallbackTarget.scrollIntoView({ block: 'start', behavior: 'smooth' })
-            return
-          }
-          // O hover é uma comparação instantânea: calcula o deslocamento no
-          // documento do iframe e aplica-o diretamente ao elemento rolável.
-          // Isso evita depender do scrollIntoView durante commits concorrentes
-          // de conteúdo/layout dentro da prévia compacta.
-          const scrollingElement = document.scrollingElement || document.documentElement
-          const targetTop = fallbackTarget.getBoundingClientRect().top + Math.max(window.scrollY, scrollingElement.scrollTop, document.body?.scrollTop || 0)
-          // Chromium can report the root element's scrollHeight before body
-          // overflow has propagated after a React layout commit. Use the
-          // largest document extent so the target is not clamped back to zero.
-          const documentHeight = Math.max(
-            scrollingElement.scrollHeight || 0,
-            document.documentElement.scrollHeight || 0,
-            document.body?.scrollHeight || 0,
-          )
-          const viewportHeight = window.visualViewport?.height || window.innerHeight
-          const maxScroll = Math.max(0, documentHeight - viewportHeight)
-          const nextScrollTop = Math.max(0, Math.min(targetTop, maxScroll))
-          scrollingElement.scrollTop = nextScrollTop
-          if (document.documentElement !== scrollingElement) document.documentElement.scrollTop = nextScrollTop
-          if (document.body && document.body !== scrollingElement) document.body.scrollTop = nextScrollTop
-          window.scrollTo({ top: nextScrollTop, left: 0, behavior: 'instant' })
+      const selectVisible = selectors => {
+        for (const selector of selectors) {
+          const target = Array.from(document.querySelectorAll(selector)).find(element=>element.getClientRects().length && element.getBoundingClientRect().height > 0 && getComputedStyle(element).visibility !== 'hidden')
+          if (target) return target
         }
-        window.requestAnimationFrame(() => {
-          window.requestAnimationFrame(focusPreviewTarget)
-        })
+        return null
       }
-      // Acknowledge only after React and the contextual scroll have had a
-      // paint opportunity. Old comparison callbacks must not advance a new hover.
+      const targets = {
+        hero: ['.composer-hero h1', '.hero h1', '.composer-hero', '.hero'],
+        gallery: ['.composer-gallery .obras-lista', '.galeria-grade-global .obras-lista', '.secao .obras-lista', '.composer-gallery', '.galeria-grade-global'],
+        bio: ['.sobre-entrada', '.sobre-secao', '.composer-gallery .obras-lista', '.galeria-grade-global .obras-lista', '.secao .obras-lista'],
+        references: ['.composer-references .referencias-lista', '.composer-references .composer-custom-grid', '.referencias-lista', '.composer-references h2', '#Referências .secao-cabecalho', '#Referências', '#Contato .form-contato', '.rodape, footer'],
+        contact: ['#Contato .form-contato', '.secao-contato .form-contato', '#Contato', '#contato', '.rodape, footer'],
+        navigation: ['.composer-navigation', '.site-nav'],
+        page: ['.composer-hero', '.hero'],
+      }
+      const scrollTarget = () => {
+        if (revision !== layoutPreviewRevisionRef.current) return null
+        const target = selectVisible(targets[focus] || targets.page)
+        if (!target) return null
+        if (!hoverSnapshot) {
+          target.scrollIntoView({ block:'start', behavior:'smooth' })
+          return target
+        }
+        const root = document.scrollingElement || document.documentElement
+        const visibleHeight = Math.min(window.innerHeight, Number(event.data.hoverVisibleHeight) || window.innerHeight)
+        const isTop = focus==='navigation' || focus==='page'
+        const rect = target.getBoundingClientRect()
+        // Center short blocks (title/biography) and align long ones at the top.
+        // Use the actual visible portion of the scaled/cropped modal, not innerHeight.
+        const margin = Math.max(20, Math.min(visibleHeight*.16, 64))
+        const offset = rect.height < visibleHeight*.75 ? Math.max(margin,(visibleHeight-rect.height)/2) : margin
+        const top = isTop ? 0 : Math.max(0,Math.min(root.scrollHeight-root.clientHeight,root.scrollTop+rect.top-offset))
+        // Force instant scrolling despite public-site smooth-scroll and prevent
+        // subsequent browser scroll anchoring from moving the comparison away.
+        root.style.scrollBehavior='auto'
+        root.style.overflowAnchor='none'
+        root.scrollTop=top
+        window.scrollTo({top,left:0,behavior:'instant'})
+        return target
+      }
       if (hoverSnapshot && Number.isInteger(event.data.hoverComparisonId)) {
-        window.requestAnimationFrame(() => window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
-          if (revision !== layoutPreviewRevisionRef.current) return
-          if (focus === 'navigation' || focus === 'page') window.scrollTo({top:0,left:0,behavior:'instant'})
-          window.parent.postMessage({type:'cms-layout-preview:applied',comparisonId:event.data.hoverComparisonId,phase:event.data.hoverComparisonPhase,revision},window.location.origin)
-        })))
+        // Focus on the committed DOM, then correct once more after layout/reveal
+        // effects settle. Do not acknowledge a comparison superseded by another.
+        window.requestAnimationFrame(()=>window.requestAnimationFrame(()=>{
+          if(revision!==layoutPreviewRevisionRef.current)return
+          scrollTarget()
+          window.requestAnimationFrame(()=>{
+            if(revision!==layoutPreviewRevisionRef.current)return
+            scrollTarget()
+            window.setTimeout(()=>{
+              if(revision!==layoutPreviewRevisionRef.current)return
+              const target=scrollTarget()
+              document.documentElement.dataset.hoverPreviewFocus=focus||'page'
+              document.documentElement.dataset.hoverPreviewTarget=target?.classList?.[0]||target?.id||''
+              window.parent.postMessage({type:'cms-layout-preview:applied',comparisonId:event.data.hoverComparisonId,phase:event.data.hoverComparisonPhase,revision},window.location.origin)
+            },120)
+          })
+        }))
+      } else {
+        window.requestAnimationFrame(()=>window.requestAnimationFrame(scrollTarget))
       }
     }
     window.addEventListener('message', handleLayoutPreviewUpdate)
     window.parent.postMessage({ type: 'cms-layout-preview:ready' }, window.location.origin)
-    return () => window.removeEventListener('message', handleLayoutPreviewUpdate)
+    return () => {
+      window.removeEventListener('message', handleLayoutPreviewUpdate)
+      if (compactPreview) document.documentElement.classList.remove('layout-contextual-preview')
+    }
   }, [carregando])
 
   const initialLayoutPreviewFocusHandledRef = useRef(false)
