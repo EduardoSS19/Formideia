@@ -623,3 +623,17 @@
 
 /* Explicit counts apply on desktop; compact viewports retain responsive density. */
 @media(min-width:901px){.mode-masonry .composer-gallery .obras-lista{grid-template-columns:repeat(var(--composer-gallery-columns,3),minmax(0,1fr))}}
+
+/* Local section design takes precedence over inherited global settings. */
+.composer-about[data-section-layout="image-right"] .sobre-entrada:not(.sem-imagem){direction:rtl}
+.composer-about[data-section-layout="image-right"] .sobre-entrada>*{direction:ltr}
+.composer-about[data-section-layout="stacked"] .sobre-entrada{display:grid!important;grid-template-columns:minmax(0,1fr)!important}
+.composer-about[data-section-layout="stacked"] .sobre-entrada>*{grid-column:1!important}
+.composer-references[data-section-layout="cards"] .referencias-lista,
+.composer-references[data-section-layout="cards"] .composer-custom-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:1rem}
+.composer-references[data-section-layout="list"] .composer-custom-grid,
+.composer-custom[data-section-layout="list"] .composer-custom-grid{display:grid!important;grid-template-columns:1fr!important}
+.composer-references[data-section-layout="timeline"] .referencias-lista,
+.composer-references[data-section-layout="timeline"] .composer-custom-grid{display:grid;grid-template-columns:1fr;border-left:2px solid var(--linha);padding-left:1.5rem}
+.composer-contact[data-section-layout="stacked"] .secao-contato{text-align:center}
+@media(min-width:901px){.composer-contact[data-section-layout="split"] .secao-contato{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:2rem;align-items:start}.composer-contact[data-section-layout="split"] .form-contato{width:100%;max-width:none}}

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { autoUpdate, flip, offset, shift, size, useFloating } from '@floating-ui/react'
 import './CmsLayoutManager.css'
+import { FIELDS, GALLERY_VIEW_OPTIONS, COLUMN_GALLERY_MODES, VISUAL_SECTION_TYPES, LOCAL_FIELDS, patchSectionDesign } from '../layout/visualDesignOptions.js'
 
 const DEFAULTS = {
   content_width:'standard', hero_alignment:'center', hero_size:'large',
@@ -11,44 +12,6 @@ const DEFAULTS = {
   light_color_background:'#f5f2eb', light_color_surface:'#ffffff', light_color_text:'#24231f', light_color_muted:'#77746c', light_color_accent:'#657c62',
   show_bio_image:true, show_bio:true, show_references:true, show_contact:true, custom_sections:[],
 }
-const GALLERY_VIEW_OPTIONS = [
-  ['editorial','Editorial','Leitura vertical tradicional'],
-  ['lista','Lista editorial','Obras em sequência com espaço para contexto'],
-  ['grade','Grade visual','Acervo em composição modular'],
-  ['carousel','Carrossel horizontal','Percorra projetos lateralmente'],
-  ['immersive','Imersivo','Obras em painéis grandes'],
-  ['masonry','Mosaico irregular','Mural com alturas variadas'],
-  ['filmstrip','Filme contínuo','Uma tira horizontal de obras, como créditos visuais'],
-  ['timeline','Linha do tempo','Projetos em sequência cronológica horizontal'],
-  ['stack','Cartas empilhadas','Cartões grandes que se sobrepõem durante a rolagem'],
-  ['spotlight','Obra em destaque','Uma obra protagonista por tela, com texto em painel'],
-  ['brutalist','Brutalista','Tipografia monumental, grid assimétrico e contraste gráfico intenso'],
-  ['museum','Museu contemporâneo','Obras curatoriais em escala monumental e ritmo de catálogo'],
-  ['cinematic','Cinematográfico','Abertura em tela cheia e sequência visual panorâmica'],
-  ['swiss','Grid suíço','Sistema tipográfico modular e composição rigorosa'],
-  ['tattoo-book','Flashbook','Catálogo de flashes com linguagem de estúdio e disponibilidade'],
-]
-// Only modes whose public renderer consumes gallery_columns expose this field.
-const COLUMN_GALLERY_MODES=new Set(['grade','masonry','brutalist'])
-const FIELDS = [
-  {group:'composition',name:'content_width',title:'Largura do conteúdo',description:'Define quanto espaço o conteúdo ocupa em telas maiores.',options:[['compact','Enxuto','Mais foco e respiro lateral'],['standard','Equilibrado','Proporção atual'],['wide','Amplo','Mais espaço para imagens']]},
-  {group:'composition',name:'hero_alignment',title:'Alinhamento da apresentação',description:'Escolha como o nome e a frase aparecem no topo.',options:[['center','Centralizado','Composição simétrica'],['left','À esquerda','Composição editorial']]},
-  {group:'composition',name:'hero_size',title:'Altura da apresentação',description:'Controla o espaço reservado ao cabeçalho inicial.',options:[['compact','Compacta','Chega mais rápido ao conteúdo'],['large','Expandida','Dá destaque à identidade']]},
-  {group:'composition',name:'section_spacing',title:'Espaçamento entre seções',description:'Ajusta o ritmo vertical entre as partes do portfólio.',options:[['compact','Compacto','Mais conteúdo na tela'],['comfortable','Confortável','Equilíbrio e respiro'],['spacious','Generoso','Mais espaço entre projetos']]},
-  {group:'composition',name:'gallery_columns',title:'Colunas da galeria',description:'Ajusta a grade, o mosaico ou a composição brutalista nas telas maiores. Em telas pequenas, a galeria se adapta automaticamente.',options:[['2','2 colunas','Imagens maiores'],['3','3 colunas','Equilíbrio'],['4','4 colunas','Visão panorâmica']]},
-  {group:'experience',name:'presentation_mode',title:'Forma principal de explorar as obras',description:'Escolha a experiência inicial da galeria. Grade e lista são apenas duas possibilidades entre vários formatos.',options:GALLERY_VIEW_OPTIONS},
-  {group:'experience',name:'gallery_view_count',title:'Quantidade de experiências de galeria',description:'Ofereça uma única apresentação ou permita que o visitante alterne entre duas experiências escolhidas por você.',options:[['1','Uma experiência','O visitante explora as obras de uma única maneira.'],['2','Duas experiências','O visitante pode alternar entre dois formatos de galeria.']]},
-  {group:'experience',name:'gallery_secondary_mode',title:'Segunda forma de explorar',description:'Escolha a experiência alternativa. O seletor público só aparece quando duas experiências estão habilitadas.',options:GALLERY_VIEW_OPTIONS},
-  {group:'experience',name:'navigation_mode',title:'Estilo de navegação',description:'A navegação pode ser uma camada, uma lista persistente ou um índice editorial.',options:[['curtain','Cortina','Menu imersivo em tela cheia'],['dropdown','Dropdown','Painel compacto no canto'],['sidebar','Painel lateral','Gaveta que entra pela lateral'],['rail','Trilho numerado','Índice vertical sempre visível na margem'],['dock','Dock flutuante','Navegação horizontal fixa na base'],['index','Índice editorial','Mapa de capítulos em tela cheia, tipográfico']]},
-  {group:'experience',name:'default_theme',title:'Tema inicial',description:'O visitante ainda poderá alternar entre claro e escuro.',options:[['escuro','Escuro','Apresentação imersiva'],['claro','Claro','Apresentação luminosa']]},
-  {group:'typography',name:'heading_font',title:'Fonte dos títulos',description:'A fonte que dá personalidade ao nome da artista e aos títulos de seção.',options:[['fraunces','Fraunces','Expressiva, contemporânea e editorial'],['playfair','Playfair Display','Clássica, elegante e contrastada'],['space-grotesk','Space Grotesk','Geométrica e moderna'],['cormorant','Cormorant Garamond','Artística, delicada e literária'],['archivo-black','Archivo Black','Impactante, pesada e brutalista']]},
-  {group:'typography',name:'body_font',title:'Fonte dos textos',description:'Prioriza leitura confortável em descrições, biografia e informações das obras.',options:[['dm-sans','DM Sans','Neutra, amigável e muito legível'],['manrope','Manrope','Geométrica e sofisticada'],['ibm-plex','IBM Plex Sans','Técnica, precisa e editorial'],['lora','Lora','Serifada, acolhedora e literária'],['source-sans','Source Sans 3','Discreta e excelente para leitura']]},
-  {group:'typography',name:'navigation_font',title:'Fonte da navegação',description:'Pode acompanhar os textos ou criar um contraste tipográfico intencional.',options:[['space-grotesk','Space Grotesk','Contemporânea e marcante'],['dm-sans','DM Sans','Clara e discreta'],['ibm-plex-mono','IBM Plex Mono','Monoespaçada, técnica e numerada'],['manrope','Manrope','Minimalista e refinada']]},
-  {group:'content',name:'show_bio_image',title:'Imagem da apresentação',description:'Escolha se a foto ou imagem da artista aparece na seção de apresentação.',options:[[true,'Mostrar imagem','Exibe a imagem junto à apresentação'],[false,'Ocultar imagem','Mantém o texto sem a imagem']]},
-  {group:'content',name:'show_bio',title:'Texto da biografia',description:'A imagem e o texto podem ser exibidos de forma independente.',options:[[true,'Mostrar biografia','Exibe o texto biográfico'],[false,'Ocultar biografia','Remove o texto da seção']]},
-  {group:'content',name:'show_references',title:'Seção de referências',description:'Controla também a entrada Referências na navegação do portfólio.',options:[[true,'Mostrar referências','Exibe a seção e seus links'],[false,'Ocultar referências','Remove a seção e a entrada do menu']]},
-  {group:'content',name:'show_contact',title:'Seção de contato',description:'Controla o formulário e a entrada Contato no menu. Os links de redes sociais podem continuar no rodapé.',options:[[true,'Mostrar contato','Exibe o formulário e o acesso no menu'],[false,'Ocultar contato','Remove o formulário e a entrada do menu']]},
-]
 
 const LAYOUT_PRESETS = [
   {
@@ -270,6 +233,7 @@ export function CmsLayoutManager(){
   const [settings,setSettings]=useState(DEFAULTS),[saved,setSaved]=useState(DEFAULTS),[canChange,setCanChange]=useState(false)
   const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
   const [previewOpen,setPreviewOpen]=useState(false)
+  const [visualEditing,setVisualEditing]=useState(false)
   const [previewingPresetId,setPreviewingPresetId]=useState(null)
   const [isComparingPreset,setIsComparingPreset]=useState(false)
   const [showDemoContent,setShowDemoContent]=useState(false)
@@ -466,10 +430,10 @@ export function CmsLayoutManager(){
   const previewUrl='/?layout_preview=1&layout_preview_live=1'
   const buildHoverPreviewState=(option)=>{
     if(!option)return {settings,focus:previewFocus,previewMode,animatePreview:false}
-    const nextSettings={...settings,...(option.name==='palette'?{}:{[option.name]:option.value}),...(option.patch||{})}
+    const nextSettings={...settings,...(['palette','section-design'].includes(option.name)?{}:{[option.name]:option.value}),...(option.patch||{})}
     const nextMode=option.name==='gallery_columns'?(columnGalleryMode||previewMode):['presentation_mode','default_gallery_view','gallery_secondary_mode'].includes(option.name)?option.value:option.name==='gallery_view_count'&&option.value==='1'?nextSettings.presentation_mode:previewMode
     const focus=['gallery_columns','presentation_mode','gallery_view_count','gallery_secondary_mode','content_width','section_spacing','heading_font'].includes(option.name)?'gallery':['hero_alignment','hero_size'].includes(option.name)?'hero':['show_bio','show_bio_image','body_font'].includes(option.name)?'bio':option.name==='show_references'?'references':option.name==='show_contact'?'contact':['navigation_mode','navigation_font'].includes(option.name)?'navigation':'page'
-    return {settings:nextSettings,focus,previewMode:nextMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):nextSettings.default_theme,previewPresetId:showDemoContent?previewingPresetId:null,previewDemo:showDemoContent,animatePreview:true}
+    return {settings:nextSettings,focus:option.sectionId?'section':focus,focusSectionId:option.sectionId,previewMode:nextMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):nextSettings.default_theme,previewPresetId:showDemoContent?previewingPresetId:null,previewDemo:showDemoContent,animatePreview:true}
   }
   const hoverBeforeLabel=hoveredOption
     ?(FIELDS.find(field=>field.name===hoveredOption.name)?.options.find(([value])=>value===settings[hoveredOption.name])?.[1]
@@ -483,7 +447,7 @@ export function CmsLayoutManager(){
   const previewingPreset=LAYOUT_PRESETS.find(preset=>preset.id===previewingPresetId)||null
   const previewRevisionRef=useRef(0)
   const inlinePreviewPayloadRef=useRef(null)
-  const inlinePreviewPayload={settings,focus:previewFocus,previewMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):settings.default_theme,previewPresetId:showDemoContent?previewingPresetId:null,previewDemo:showDemoContent,animatePreview:false,snapshot:true}
+  const inlinePreviewPayload={settings,visualEditing:visualEditing&&canChange&&!saving,focus:previewFocus,previewMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):settings.default_theme,previewPresetId:showDemoContent?previewingPresetId:null,previewDemo:showDemoContent,animatePreview:false,snapshot:true}
   // Mantém o último payload efetivamente publicado, com revisão atribuída
   // somente após o commit do React (nunca durante uma renderização interrompida).
   const restorePreviewRoute=frame=>{
@@ -564,7 +528,7 @@ export function CmsLayoutManager(){
     deliver()
     const retries=[100,300,700].map(delay=>window.setTimeout(deliver,delay))
     return()=>retries.forEach(timer=>window.clearTimeout(timer))
-  },[settings,previewFocus,previewMode,previewOpen,previewingPresetId,showDemoContent,loading,activeWorkspace,editingTheme])
+  },[settings,previewFocus,previewMode,previewOpen,previewingPresetId,showDemoContent,loading,activeWorkspace,editingTheme,visualEditing,canChange,saving])
   useLayoutEffect(()=>{
     const ready=event=>{
       if(event.origin!==window.location.origin||event.data?.type!=='cms-layout-preview:ready')return
@@ -688,7 +652,11 @@ export function CmsLayoutManager(){
   const showOptionPreview=(name,value,label,detail,event,patch={})=>{
     if(hoverCloseTimerRef.current)window.clearTimeout(hoverCloseTimerRef.current)
     hoverCloseTimerRef.current=null
-    if(event?.currentTarget){hoverReferenceRef.current=event.currentTarget;hoverFloating.refs.setReference(event.currentTarget)}
+    if(event?.currentTarget){
+      const modal=document.querySelector('.cms-layout-hover-preview-floating')?.getBoundingClientRect()
+      if(modal&&hoverReferenceRef.current!==event.currentTarget&&event.type?.includes('enter')&&event.clientX>=modal.left&&event.clientX<=modal.right&&event.clientY>=modal.top&&event.clientY<=modal.bottom){closeOptionPreview();return}
+      hoverReferenceRef.current=event.currentTarget;hoverFloating.refs.setReference(event.currentTarget)
+    }
     const nextOption={name,value,label,detail,patch}
     // Pointer, mouse and keyboard focus can describe the same option.
     // Deduplicate them so the comparison does not restart mid-animation.
@@ -780,7 +748,7 @@ export function CmsLayoutManager(){
     setError('');setNotice('')
   }
   const save=async event=>{
-    event.preventDefault();setSaving(true);setError('');setNotice('')
+    event?.preventDefault();if(!canChange||saving)return;setSaving(true);setError('');setNotice('')
     try{
       const response=await fetch('/api/cms/layout/',{method:'PATCH',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json','X-CSRFToken':readCookie('csrftoken')},body:JSON.stringify(settings)})
       const data=await response.json().catch(()=>({}))
@@ -790,6 +758,87 @@ export function CmsLayoutManager(){
   }
   const discard=()=>{setSettings(saved);setPreviewSecondary(false);setPreviewingPresetId(null);setShowDemoContent(false);setIsComparingPreset(false);presetExperimentRef.current=null;setError('');setNotice('Alterações descartadas.')}
   const reset=()=>{setSettings(current=>({...DEFAULTS,custom_sections:current.custom_sections,page_schema:current.page_schema}));setPreviewSecondary(false);setError('');setNotice('')}
+
+  // Only the actual full preview iframe may request edits. No direct API
+  // requests originate in the iframe; the existing validated CMS save owns persistence.
+  useEffect(()=>{
+    const handleVisualEdit=event=>{
+      if(event.origin!==window.location.origin||event.source!==inlinePreviewIframeRef.current?.contentWindow||!visualEditing||!canChange||saving)return
+      const message=event.data
+      if(message?.type!=='cms-visual-editor:command')return
+      const {action,pageId,sectionId,name,value}=message
+      if(action==='global'){
+        const field=FIELDS.find(item=>item.name===name)
+        if(!field?.options.some(([candidate])=>candidate===value))return
+        if(name==='gallery_columns'&&!hasColumnControl)return
+        if(name==='gallery_secondary_mode'&&(settings.gallery_view_count!=='2'||value===settings.presentation_mode))return
+        change(name,value);return
+      }
+      if(action==='save'){save();return}
+      if(action==='visitor'){setVisualEditing(false);return}
+      if(action==='close-hover'){closeOptionPreview();return}
+      if(action==='enable-structure'){
+        setSettings(current=>current.page_schema?current:{...current,page_schema:buildPresetPageSchema(null)})
+        return
+      }
+      const page=settings.page_schema?.pages?.find(item=>item.id===pageId)
+      const section=page?.sections.find(item=>item.id===sectionId)
+      if(action==='hover'){
+        if(!message.rect||![message.rect.x,message.rect.y,message.rect.width,message.rect.height].every(Number.isFinite))return
+        const frame=inlinePreviewIframeRef.current
+        const bounds=frame.getBoundingClientRect(),scale=bounds.width/frame.contentWindow.innerWidth
+        const {x,y,width,height}=message.rect
+        if(x<0||y<0||x>frame.contentWindow.innerWidth||y>frame.contentWindow.innerHeight||width<=0||height<=0)return
+        const rect={x:bounds.left+x*scale,y:bounds.top+y*scale,width:width*scale,height:height*scale}
+        const virtual={getBoundingClientRect:()=>({...rect,left:rect.x,top:rect.y,right:rect.x+rect.width,bottom:rect.y+rect.height})}
+        let option
+        if(message.scope==='global'){
+          const field=FIELDS.find(item=>item.name===name),choice=field?.options.find(([candidate])=>candidate===value)
+          if(!choice)return
+          option={name,value,label:choice[1],detail:field.title,patch:{},pageSlug:page?.slug}
+        }else{
+          if(!section)return
+          const next=patchSectionDesign(settings.page_schema,pageId,sectionId,name,value)
+          if(next===settings.page_schema)return
+          option={name:'section-design',value,label:String(message.label||'Alteração').slice(0,80),detail:'Design desta seção',patch:{page_schema:next},sectionId,pageSlug:page.slug}
+        }
+        hoverReferenceRef.current=virtual;hoverFloating.refs.setReference(virtual);setHoveredOption(option);setHoverPreviewMounted(true);return
+      }
+      if(!page)return
+      if(action==='section'&&section){
+        setSettings(current=>({...current,page_schema:patchSectionDesign(current.page_schema,pageId,sectionId,name,value)}))
+        closeOptionPreview();return
+      }
+      if(!['add','duplicate','remove','move','reorder'].includes(action))return
+      if(action==='add'&&(!Object.hasOwn(VISUAL_SECTION_TYPES,value)||value==='custom'))return
+      if(action!=='add'&&!section)return
+      const newId='section-'+crypto.randomUUID().replaceAll('-','').slice(0,24)
+      setSettings(current=>{
+        const schema=current.page_schema
+        if(!schema?.pages)return current
+        return {...current,page_schema:{...schema,pages:schema.pages.map(item=>{
+          if(item.id!==pageId)return item
+          const sections=[...item.sections],index=sections.findIndex(s=>s.id===sectionId)
+          if(action==='add'&&sections.length<40){
+            const initial=value==='rich-text'?{title:'Novo texto',body:'Escreva aqui seu texto na área Páginas.'}:value==='image'?{caption:'Nova imagem'}:{}
+            sections.splice(index<0?sections.length:index+1,0,{id:newId,type:value,settings:initial})
+          }else if(action==='duplicate'&&index>=0&&sections.length<40){
+            sections.splice(index+1,0,{...structuredClone(sections[index]),id:newId})
+          }else if(action==='remove'&&index>=0){
+            sections.splice(index,1)
+          }else if((action==='move'||action==='reorder')&&index>=0){
+            const target=action==='move'?index+(value===-1?-1:value===1?1:0):sections.findIndex(s=>s.id===value)
+            if(target>=0&&target<sections.length&&target!==index)sections.splice(target,0,sections.splice(index,1)[0])
+          }
+          return {...item,sections}
+        })}}
+      })
+      closeOptionPreview()
+    }
+    window.addEventListener('message',handleVisualEdit)
+    return()=>window.removeEventListener('message',handleVisualEdit)
+  },[visualEditing,canChange,saving,settings,previewMode,hasColumnControl,activeWorkspace,editingTheme])
+
   if(loading)return <div className="cms-loading">Carregando opções de layout…</div>
   return <section className="cms-layout-page">
     <header className="cms-library-heading"><div><p className="cms-eyebrow">APARÊNCIA DO PORTFÓLIO</p><h1>Layout<span>.</span></h1><p>Personalize a composição e as cores vendo o resultado antes de salvar.</p></div>
@@ -856,7 +905,7 @@ export function CmsLayoutManager(){
           </div>
           <div className="cms-layout-hover-preview-frame" style={{height:Math.min(640,hoverStageHeight),maxHeight:'calc(100vh - 155px)'}}>
             <div className="cms-layout-hover-preview-stage" style={{width:hoverStageWidth,height:hoverStageHeight}}>
-              <iframe ref={hoverPreviewIframeRef} title={`Prévia interativa do portfólio em ${hoverDevice.label}`} src="/?layout_preview=1&layout_preview_compact=1" onLoad={()=>hoverDeliveryRef.current?.()} loading="eager" scrolling="auto" tabIndex={-1} style={{width:hoverDevice.width,height:hoverDevice.height,display:'block',border:0,transform:`scale(${hoverPreviewScale})`,transformOrigin:'top left',pointerEvents:'none'}}/>
+              <iframe ref={hoverPreviewIframeRef} title={`Prévia interativa do portfólio em ${hoverDevice.label}`} src={(hoveredOption.pageSlug&&hoveredOption.pageSlug!=='inicio'?'/'+hoveredOption.pageSlug:'/')+'?layout_preview=1&layout_preview_compact=1'} onLoad={()=>hoverDeliveryRef.current?.()} loading="eager" scrolling="auto" tabIndex={-1} style={{width:hoverDevice.width,height:hoverDevice.height,display:'block',border:0,transform:`scale(${hoverPreviewScale})`,transformOrigin:'top left',pointerEvents:'none'}}/>
             </div>
           </div>
           <p className="cms-layout-preview-caption">Viewport real de {hoverDevice.width}px · escala visual {Math.round(hoverPreviewScale*100)}%. Esta prévia é apenas visual; use o iframe completo abaixo para interagir.</p>
@@ -872,6 +921,7 @@ export function CmsLayoutManager(){
         <div className="cms-layout-preset-preview-actions"><button type="button" className="cms-editor-cancel" onClick={cancelPreviewPreset}>Voltar sem escolher</button><button type="button" className="cms-primary-button" onClick={confirmPreviewPreset}>Confirmar este layout <span>✓</span></button></div>
       </div>}
       {previewingPreset&&<div className="cms-layout-preview-devices" role="group" aria-label="Conteúdo da prévia"><button type="button" aria-pressed={showDemoContent} className={showDemoContent?'active':''} onClick={()=>setShowDemoContent(true)}>Conteúdo de exemplo</button><button type="button" aria-pressed={!showDemoContent} className={!showDemoContent?'active':''} onClick={()=>setShowDemoContent(false)}>Meu conteúdo</button></div>}
+      <div className="cms-layout-preview-devices" role="group" aria-label="Modo da prévia completa"><button type="button" aria-pressed={visualEditing} className={visualEditing?'active':''} disabled={!canChange||saving} onClick={()=>setVisualEditing(true)}>Editar visualmente</button><button type="button" aria-pressed={!visualEditing} className={!visualEditing?'active':''} onClick={()=>{setVisualEditing(false);closeOptionPreview()}}>Modo visitante</button></div>
       <div className="cms-layout-preview-devices" role="group" aria-label="Dispositivo da prévia completa">{Object.entries(PREVIEW_DEVICES).map(([key,device])=><button key={key} type="button" className={previewDevice===key?'active':''} aria-pressed={previewDevice===key} onClick={()=>setPreviewDevice(key)}>{device.label}</button>)}</div>
       <div className="cms-layout-preview-frame cms-layout-preview-frame-inline cms-layout-preview-frame-scaled" ref={inlinePreviewViewportRef} data-device={previewDevice} data-preview-scale={inlinePreviewScale.toFixed(3)} style={{height:inlinePreviewStageHeight,background:previewCanvasBackground}}><div className="cms-layout-preview-stage cms-layout-preview-stage-inline cms-layout-preview-stage-scaled" style={{width:inlinePreviewStageWidth,height:inlinePreviewStageHeight,background:previewCanvasBackground,marginInline:"auto"}}><iframe key={(previewingPresetId||'draft')+(showDemoContent?'-demo':'-real')} ref={inlinePreviewIframeRef} title={`Prévia completa do portfólio em ${PREVIEW_DEVICES[previewDevice].label}`} src={previewUrl} onLoad={handleInlinePreviewFrameLoad} loading="eager" scrolling="yes" style={{width:previewWidth,height:previewHeight,transform:`scale(${inlinePreviewScale})`,transformOrigin:'top left'}}/></div></div>
       <p className="cms-layout-preview-caption">Largura ajustada automaticamente ({Math.round(inlinePreviewScale*100)}%). Role para cima e para baixo para percorrer todo o portfólio.</p>

@@ -13,6 +13,7 @@ import { Contato } from './components/Contato.jsx'
 import { trackAnalyticsEvent } from './utils/analytics.js'
 import { CmsPage } from './cms/CmsPage.jsx'
 import { PageRenderer } from './layout/PageRenderer.jsx'
+import { VisualEditor } from './layout/VisualEditor.jsx'
 import { StudioHome } from './studio/StudioHome.jsx'
 import { StudioManager } from './studio/StudioManager.jsx'
 import './layout/page-renderer.css'
@@ -96,7 +97,7 @@ function parseLayoutPreview(raw) {
         sections: page.sections.filter(section => section && typeof section.id === 'string' && /^[a-z0-9-]{1,48}$/.test(section.id) && allowedBlocks.includes(section.type)).slice(0, 40).map(section => {
           const source = section.settings && typeof section.settings === 'object' && !Array.isArray(section.settings) ? section.settings : {}
           const settings = {}
-          ;['title','eyebrow','body','align','width','layout','category_key','work_title','cta_label','cta_url','image_url','alt','caption','ratio','custom_section_id'].forEach(key => {
+          ;['title','eyebrow','body','align','width','spacing','layout','category_key','work_title','cta_label','cta_url','image_url','alt','caption','ratio','custom_section_id'].forEach(key => {
             if (typeof source[key] === 'string' && source[key].length <= 5000 && (!['cta_url','image_url'].includes(key) || safeUrl(source[key]))) settings[key] = source[key]
           })
           ;['show_description','show_image','show_bio'].forEach(key => { if (typeof source[key] === 'boolean') settings[key] = source[key] })
@@ -513,6 +514,7 @@ export default function App() {
   const [previsualizacao, setPrevisualizacao] = useState(null)
   const layoutPreviewOriginalContentRef = useRef(null)
   const layoutPreviewRevisionRef = useRef(0)
+  const [visualEditing,setVisualEditing]=useState(false)
   // Mantém o último conteúdo confirmado fora dos atualizadores funcionais.
   // Atualizadores de estado precisam ser puros: React pode executá-los mais de uma vez.
   const conteudoAtualRef = useRef(conteudo)
@@ -630,6 +632,7 @@ export default function App() {
       if (['claro','escuro'].includes(event.data.previewTheme)) setTema(event.data.previewTheme)
       else if (safeSettings.default_theme) setTema(safeSettings.default_theme)
       const hoverSnapshot = new URLSearchParams(window.location.search).get('layout_preview_compact') === '1'
+      setVisualEditing(event.data.visualEditing===true && !hoverSnapshot && new URLSearchParams(window.location.search).has('layout_preview_live') && window.parent!==window)
       const navigationPreview = {
         // O hover preview abre o menu no próprio iframe ao comparar a navegação.
         // A prévia completa continua navegável pelo próprio usuário.
@@ -666,8 +669,9 @@ export default function App() {
         page: ['.composer-hero', '.hero'],
       }
       const scrollTarget = () => {
-        if (revision !== layoutPreviewRevisionRef.current) return null
-        const target = selectVisible(targets[focus] || targets.page)
+        if (Number.isFinite(revision) && revision !== layoutPreviewRevisionRef.current) return null
+        const explicitTarget=focus==='section'&&typeof event.data.focusSectionId==='string'?document.getElementById(event.data.focusSectionId):null
+        const target = explicitTarget?.getClientRects().length?explicitTarget:selectVisible(targets[focus] || targets.page)
         if (!target) return null
         if (!hoverSnapshot) {
           target.scrollIntoView({ block:'start', behavior:'smooth' })
@@ -776,7 +780,7 @@ export default function App() {
       })
       .then(data => {
         const previewSettings = { ...DEFAULT_LAYOUT_SETTINGS, ...(data.layout || {}), ...(layoutPreview || {}) }
-        const demoContent = params.has('layout_preview') && !params.has('layout_preview_live') && !data.sobre && !data.categorias?.length ? getLayoutPreviewDemo(previewSettings) : null
+        const demoContent = params.has('layout_preview') && !params.has('layout_preview_live') && (!params.has('layout_preview_compact') || (!data.sobre && !data.categorias?.length)) ? getLayoutPreviewDemo(previewSettings) : null
         setConteudo(atual => ({
           categorias: demoContent ? demoContent.categorias : Array.isArray(data.categorias) ? data.categorias : [],
           referencias: demoContent ? demoContent.referencias : Array.isArray(data.referencias) ? data.referencias : [],
@@ -1034,6 +1038,8 @@ export default function App() {
         {isLayoutPreview && !isCompactLayoutPreview && <div className="layout-preview-banner" role="status">PRÉVIA DE COMPOSIÇÃO · alterações ainda não salvas</div>}
         <FundoFantasma frames={conteudo.frames} />
         <PageRenderer pages={layout.page_schema.pages} data={{...conteudo, sobre, layout}} preview={isLayoutPreview} />
+        {layout.custom_sections?.length>0&&<PortfolioCustomSections sections={layout.custom_sections} preview={isLayoutPreview} examples={conteudo.previewSectionExamples}/>}
+        {visualEditing&&isLayoutPreview&&<VisualEditor layout={layout}/>}
       </div>
     )
   }
@@ -1083,6 +1089,7 @@ export default function App() {
       {isLayoutPreview && layout.show_references === false && <div id="Referências" className="layout-preview-hidden-anchor" aria-hidden="true" hidden style={{display:'none'}} />}
       {layout.show_contact !== false && <Contato endpoint={sobre.formulario} email={sobre.email} demoMode={isLayoutPreview} />}
       <Footer nome={sobre.nome} instagram={sobre.instagram} email={sobre.email} redes={conteudo.redes} />
+      {visualEditing&&isLayoutPreview&&<VisualEditor layout={layout}/>}
       <div className="controles-flutuantes" role="group" aria-label="Controles de visualização">
         {isLegacyLuliPortfolio && <button
           type="button"
