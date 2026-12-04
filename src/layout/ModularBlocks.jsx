@@ -93,7 +93,7 @@ function CarouselExperience({works,mode}){
  const [direction,setDirection]=useState(1)
  const track=useRef(null),drag=useRef(null),scrollTimer=useRef(null)
  const index=Math.min(selected,works.length-1)
- const move=next=>{const target=Math.max(0,Math.min(works.length-1,next));if(mode==='shelf'&&track.current){const el=track.current,child=el.children[target];if(child)el.scrollTo({left:child.offsetLeft-el.offsetLeft-(el.clientWidth-child.offsetWidth)/2,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}if(target===index)return;setDirection(target>index?1:-1);setSelected(target)}
+ const move=next=>{const target=Math.max(0,Math.min(works.length-1,next));if(mode==='shelf'&&track.current){const el=track.current,child=el.children[target];if(child)el.scrollTo({left:el.scrollLeft+child.getBoundingClientRect().left-el.getBoundingClientRect().left-(el.clientWidth-child.offsetWidth)/2,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}if(target===index)return;setDirection(target>index?1:-1);setSelected(target)}
  useEffect(()=>()=>clearTimeout(scrollTimer.current),[])
  const shelfScroll=()=>{clearTimeout(scrollTimer.current);scrollTimer.current=setTimeout(()=>{const el=track.current;if(!el)return;const rect=el.getBoundingClientRect(),center=rect.left+rect.width/2;let best=0,distance=Infinity;Array.from(el.children).forEach((child,i)=>{const r=child.getBoundingClientRect(),d=Math.abs(r.left+r.width/2-center);if(d<distance){best=i;distance=d}});setSelected(best)},120)}
  const gesture=useGalleryDrag(delta=>move(index+delta))
