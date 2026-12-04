@@ -3,6 +3,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .models import StudioTemplate
+from portfolio.models import ArtistProfile
 
 
 class PublishedStudioTemplateTests(TestCase):
@@ -79,3 +80,26 @@ class StudioTemplateManagementTests(TestCase):
         self.user.user_permissions.clear()
         response = self.client.get(reverse("studio-manage-templates"))
         self.assertEqual(response.status_code, 403)
+
+
+class PublishedStudioPartnerTests(TestCase):
+    def test_public_endpoint_respects_visibility_and_current_portfolio(self):
+        profile = ArtistProfile.objects.order_by("pk").first()
+        if profile is None:
+            profile = ArtistProfile.objects.create(name="Artista visível", bio="Apresentação pública.")
+        profile.show_in_partners = True
+        profile.save(update_fields=["show_in_partners"])
+        other = ArtistProfile.objects.create(name="Outro artista", bio="Ainda sem rota pública.", show_in_partners=True)
+        response = self.client.get(reverse("studio-published-partners"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item["id"] for item in response.json()["results"]], [profile.pk])
+        self.assertNotEqual(other.pk, profile.pk)
+        profile.show_in_partners = False
+        profile.save(update_fields=["show_in_partners"])
+        self.assertEqual(self.client.get(reverse("studio-published-partners")).json(), {"results": []})
+
+    def test_partner_endpoint_is_read_only(self):
+        self.assertEqual(self.client.post(reverse("studio-published-partners"), data={}).status_code, 405)
+
+    def test_partner_visibility_defaults_to_enabled(self):
+        self.assertTrue(ArtistProfile(name="Novo artista", bio="Bio").show_in_partners)
