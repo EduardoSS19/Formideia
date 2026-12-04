@@ -1374,3 +1374,28 @@
 .cms-model-capture-thumbs button:is(:hover,:focus-visible,[aria-pressed=true]){opacity:1;border-color:var(--cms-focus,#b6c58d)}
 .cms-model-capture-thumbs img{display:block;aspect-ratio:16/10;width:100%;object-fit:cover;border-radius:4px;background:var(--cms-panel-2,#262a24)}
 .cms-model-capture-thumbs span{display:block;max-width:100%;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+
+/* Final control layer: intrinsic button widths, icon-only compact tools, no iframe reflow. */
+.cms-layout-page button:not(.cms-layout-option):not(.cms-layout-preset-card){overflow-wrap:normal;word-break:normal;hyphens:none}
+.cms-layout-page :is(.cms-layout-field-toggle,.cms-layout-preset-apply,.cms-layout-option-copy){overflow-wrap:normal;word-break:normal;hyphens:none}
+.cms-layout-page :is(.cms-layout-heading-actions,.cms-layout-focus-actions,.cms-layout-preset-preview-actions,.cms-layout-preview-devices){flex-wrap:wrap;gap:6px}
+.cms-layout-page :is(.cms-layout-heading-actions,.cms-layout-focus-actions,.cms-layout-preset-preview-actions,.cms-layout-preview-devices)>button{flex:0 0 auto;white-space:nowrap;min-width:max-content}
+.cms-layout-page .cms-layout-workspace-nav button{overflow-wrap:normal;word-break:normal;min-width:0}
+.cms-layout-page .cms-layout-workspace-nav .cms-focus-rail-symbol{display:inline-flex;flex:none;align-items:center;justify-content:center}
+.cms-layout-page .cms-layout-workspace-nav .cms-workspace-nav-copy strong{white-space:normal;overflow-wrap:normal;word-break:normal}
+.cms-layout-page .cms-layout-inline-preview{position:relative}
+.cms-layout-page .cms-layout-canvas-toolbar,.cms-layout-page.cms-layout-focus-mode .cms-layout-canvas-toolbar{position:absolute!important;z-index:25;bottom:12px;right:12px;left:auto;top:auto;order:initial;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px;max-width:calc(100% - 24px);width:max-content;max-height:none!important;overflow:visible!important;padding:5px!important;margin:0!important;border:1px solid var(--cms-line,#444a40);border-radius:12px;background:var(--cms-panel,#191a17);box-shadow:0 6px 24px #0005}
+.cms-layout-page .cms-layout-canvas-toolbar.canvas-controls-minimized>:not(.cms-canvas-tools-toggle){display:none!important}
+.cms-layout-page .cms-layout-canvas-toolbar.canvas-controls-open>.cms-layout-preview-devices{display:flex!important;flex-wrap:nowrap;gap:2px;margin:0}
+.cms-layout-page .cms-layout-canvas-toolbar.canvas-controls-open>:is(.cms-preview-options-toggle,.cms-editor-hint-toggle,.cms-canvas-tools-toggle){display:inline-flex!important}
+.cms-layout-page .cms-layout-canvas-toolbar .cms-preview-options{display:none!important}
+.cms-layout-page .cms-layout-canvas-toolbar.canvas-controls-open .cms-preview-options.is-open{display:flex!important;flex-direction:column;position:absolute;bottom:calc(100% + 8px);top:auto;right:0;left:auto;width:min(330px,calc(100vw - 36px));max-height:65dvh;overflow:auto;box-sizing:border-box;background:var(--cms-panel,#191a17)}
+.cms-layout-page .cms-layout-canvas-toolbar .cms-preview-options .cms-layout-preview-devices{flex-wrap:wrap!important}
+.cms-layout-page .cms-layout-canvas-toolbar .cms-preview-options .cms-layout-preview-devices button{white-space:normal;min-width:0;overflow-wrap:normal}
+.cms-layout-page .cms-layout-canvas-toolbar.canvas-controls-open .cms-editor-hint{position:absolute;bottom:calc(100% + 8px);top:auto;right:0;left:auto;max-width:calc(100vw - 36px)}
+.cms-layout-page :is(.cms-canvas-tools-toggle,.cms-layout-canvas-toolbar>.cms-layout-preview-devices>button,.cms-layout-canvas-toolbar>.cms-preview-options-toggle,.cms-layout-focus-title>button,.cms-layout-focus-actions>button:not(.cms-primary-button),.cms-mobile-editor-tools>button){display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:42px;min-width:42px;height:42px;min-height:42px;padding:0!important;white-space:nowrap;border-radius:8px}
+.cms-layout-page .cms-layout-preview-devices>button svg,.cms-layout-page .cms-layout-focus-actions button svg{flex:none}
+.cms-layout-page .cms-layout-focus-actions .cms-primary-button{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;min-height:42px}
+.cms-layout-page:not(.cms-layout-focus-mode) .cms-layout-workspace-nav{scroll-margin-top:140px}
+.cms-layout-page:not(.cms-layout-focus-mode) .cms-layout-workspace-nav button{scroll-margin-top:140px}
+@media(max-width:760px){.cms-layout-page .cms-layout-canvas-toolbar,.cms-layout-page.cms-layout-focus-mode .cms-layout-canvas-toolbar{right:6px;bottom:6px;max-width:calc(100% - 12px)}.cms-layout-page .cms-layout-canvas-toolbar.canvas-controls-open{max-width:min(290px,calc(100% - 12px))}.cms-layout-page .cms-layout-focus-actions .cms-primary-button .cms-save-label{display:none}.cms-layout-page .cms-layout-focus-actions .cms-primary-button{min-width:44px;width:44px;padding:0;justify-content:center}.cms-layout-page .cms-layout-workspace-nav:not(.cms-focus-rail){display:flex;overflow-x:auto;gap:4px}.cms-layout-page .cms-layout-workspace-nav:not(.cms-focus-rail)>button{flex:0 0 44px;width:44px;height:44px;padding:0;justify-content:center}.cms-layout-page .cms-layout-workspace-nav:not(.cms-focus-rail) .cms-workspace-nav-copy{display:none}}
