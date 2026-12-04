@@ -70,3 +70,12 @@
 .visual-editor-ui .visual-insert-point:hover,.visual-editor-ui .visual-insert-point:focus-visible{background:#b5d897;color:#172316}
 .visual-editor-panel{z-index:2}.visual-editor-toolbar{z-index:3}
 .visual-section-library{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}.visual-section-library label{display:grid;gap:4px}.visual-section-library select{width:100%}.visual-section-library p{margin:0}.visual-section-library>button:last-child{background:#b5d897;color:#172316;font-weight:700}
+
+/* Contextual tools occupy only the space their contents need. */
+.visual-editor-focused-canvas .visual-editor-panel{width:min(258px,calc(100% - 16px));padding:9px}
+.visual-editor-focused-canvas .visual-editor-panel header{margin-bottom:6px}
+.visual-editor-focused-canvas .visual-editor-panel header>button{min-width:32px;min-height:32px}
+.visual-editor-focused-canvas .visual-editor-panel h2{font-size:16px}
+.visual-editor-focused-canvas .visual-editor-structure-actions{position:static}
+.visual-editor-panel .visual-context-hint{font-size:11px;line-height:1.4;margin:4px 0 8px}
+@media(max-width:600px){.visual-editor-focused-canvas .visual-editor-panel{width:calc(100% - 16px);max-height:50dvh}.visual-editor-focused-canvas .visual-editor-panel header>button{min-width:44px;min-height:44px}}
