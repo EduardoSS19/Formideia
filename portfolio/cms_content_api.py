@@ -19,6 +19,7 @@ from .cms_api import (
     _validate_cms_gallery_image,
 )
 from .models import BackgroundFrame, Reference, ReferenceLink, SocialLink
+from .tenant_content import legacy_profile, legacy_queryset
 
 logger = logging.getLogger(__name__)
 
@@ -81,8 +82,8 @@ def _serialize_content(content_type, item):
 
 def _content_queryset(content_type):
     if content_type == "references":
-        return Reference.objects.prefetch_related("links").order_by("position", "pk")
-    return _content_model(content_type)[0].objects.order_by("position", "pk")
+        return legacy_queryset(Reference).prefetch_related("links").order_by("position", "pk")
+    return legacy_queryset(_content_model(content_type)[0]).order_by("position", "pk")
 
 
 @require_http_methods(["GET", "POST", "PATCH"])
@@ -118,7 +119,7 @@ def cms_content(request):
             active = payload.get("active")
             if type(active) is not bool or not isinstance(ids, list) or not ids or any(type(value) is not int for value in ids) or len(ids) != len(set(ids)):
                 return JsonResponse({"error": "invalid_bulk_update"}, status=400)
-            selected = model.objects.filter(pk__in=ids)
+            selected = legacy_queryset(model).filter(pk__in=ids)
             if selected.count() != len(ids):
                 return JsonResponse({"error": "content_selection_mismatch"}, status=400)
             selected.update(is_active=active)
@@ -129,11 +130,11 @@ def cms_content(request):
         if len(ids) != len(set(ids)):
             return JsonResponse({"error": "duplicate_ids"}, status=400)
         with transaction.atomic():
-            current = list(model.objects.select_for_update().values_list("pk", flat=True))
+            current = list(legacy_queryset(model).select_for_update().values_list("pk", flat=True))
             if set(ids) != set(current) or len(ids) != len(current):
                 return JsonResponse({"error": "order_mismatch"}, status=400)
             for position, item_id in enumerate(ids):
-                model.objects.filter(pk=item_id).update(position=position)
+                legacy_queryset(model).filter(pk=item_id).update(position=position)
         return JsonResponse({"results": [_serialize_content(content_type, item) for item in _content_queryset(content_type)]})
 
     if not permissions["canAdd"]:
@@ -151,7 +152,7 @@ def cms_content(request):
             error = _validate_cms_gallery_image(uploaded)
             if error:
                 return JsonResponse({"error": error, "maxBytes": MAX_COVER_UPLOAD_SIZE}, status=413 if error == "image_too_large" else 400)
-        last = BackgroundFrame.objects.order_by("-position").values_list("position", flat=True).first()
+        last = legacy_queryset(BackgroundFrame).order_by("-position").values_list("position", flat=True).first()
         position = 0 if last is None else last + 1
         created = []
         stored_names = []
@@ -162,7 +163,7 @@ def cms_content(request):
                 with Image.open(uploaded) as image:
                     extension = ALLOWED_COVER_FORMATS[image.format]
                 uploaded.seek(0)
-                item = BackgroundFrame(position=position, is_active=True)
+                item = BackgroundFrame(portfolio=legacy_profile(), position=position, is_active=True)
                 item.image.save(f"background-{position + 1}.{extension}", uploaded, save=False)
                 stored_names.append(item.image.name)
                 item.save()
@@ -182,7 +183,9 @@ def cms_content(request):
         form = SocialLinkForm(payload)
         if not form.is_valid():
             return JsonResponse({"error": "validation_error", "fields": form.errors.get_json_data()}, status=400)
-        item = form.save()
+        item = form.save(commit=False)
+        item.portfolio = legacy_profile()
+        item.save()
     else:
         data = {key: value for key, value in payload.items() if key in {"title", "period", "position", "is_active"}}
         form = ReferenceForm(data)
@@ -195,7 +198,9 @@ def cms_content(request):
         if len(link_forms) != len(links) or any(not link_form.is_valid() for link_form in link_forms):
             return JsonResponse({"error": "invalid_reference_links", "fields": [link_form.errors.get_json_data() for link_form in link_forms]}, status=400)
         with transaction.atomic():
-            item = form.save()
+            item = form.save(commit=False)
+            item.portfolio = legacy_profile()
+            item.save()
             for link_form in link_forms:
                 link = link_form.save(commit=False)
                 link.reference = item
@@ -332,7 +337,7 @@ def cms_content_toggle(request, content_type, item_id):
     if not request.user.has_perm(f"portfolio.change_{model_name}"):
         return JsonResponse({"error": "content_change_permission_required"}, status=403)
     try:
-        item = model.objects.get(pk=item_id)
+        item = legacy_queryset(model).get(pk=item_id)
     except model.DoesNotExist:
         return JsonResponse({"error": "content_not_found"}, status=404)
     item.is_active = not item.is_active
