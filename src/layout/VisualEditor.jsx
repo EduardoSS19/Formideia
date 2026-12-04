@@ -20,7 +20,7 @@ const targetFor=section=>section?.selector?document.querySelector(section.select
 export function VisualEditor({layout,focusedCanvas=false,contentMode='real'}){
  const slug=window.location.pathname.replace(/^\/+|\/+$/g,'')||'inicio'
  const previewPageId=new URLSearchParams(window.location.search).get('layout_preview_page')
- const page=layout.page_schema?.pages?.find(item=>item.id===previewPageId)||layout.page_schema?.pages?.find(item=>item.slug===slug)||layout.page_schema?.pages?.[0]
+ const page=layout.page_schema?.pages?.find(item=>item.id===previewPageId)||layout.page_schema?.pages?.find(item=>item.slug===slug)||layout.page_schema?.pages?.find(item=>item.slug==='inicio')||layout.page_schema?.pages?.[0]
  const sections=page?[{id:'navigation',type:'navigation',selector:'.composer-navigation'},...page.sections]:legacyTargets
  const [selected,setSelected]=useState(null),[hovered,setHovered]=useState(null),[geometry,setGeometry]=useState(null),[adding,setAdding]=useState(false),[removeConfirm,setRemoveConfirm]=useState(null),[newType,setNewType]=useState('rich-text')
  const [newVariant,setNewVariant]=useState(''),[sectionSearch,setSectionSearch]=useState('')
