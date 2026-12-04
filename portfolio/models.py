@@ -144,6 +144,7 @@ class Work(models.Model):
         validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp"])],
     )
     image_url = models.CharField("URL alternativa da imagem", max_length=500, blank=True)
+    image_alt = models.CharField("descrição alternativa da capa", max_length=250, blank=True)
     description = models.TextField("descrição", blank=True)
     detail = models.TextField("observações adicionais", blank=True)
     technique = models.CharField("técnica", max_length=160, blank=True)
@@ -185,6 +186,7 @@ class Work(models.Model):
 
 
 class WorkImage(models.Model):
+    alt_text = models.CharField("descrição alternativa", max_length=250, blank=True)
     work = models.ForeignKey(
         Work,
         on_delete=models.CASCADE,
