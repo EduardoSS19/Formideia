@@ -32,6 +32,8 @@ from .views import frontend
 
 class PortfolioApiTests(TestCase):
     def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
         Category.objects.all().delete()
         Reference.objects.all().delete()
         # These legacy fixtures intentionally replace the current profile; detach
@@ -177,6 +179,26 @@ class PortfolioApiTests(TestCase):
         self.assertEqual(mail.outbox[0].to, ["artista@example.com"])
         self.assertEqual(mail.outbox[0].reply_to, ["ana@example.com"])
         self.assertIn("Olá, gostaria de conversar.", mail.outbox[0].body)
+        self.assertEqual(mail.outbox[0].alternatives[0].mimetype, "text/html")
+        self.assertIn("Novo contato", mail.outbox[0].alternatives[0].content)
+
+    def test_contact_limits_duplicate_messages_and_sender_frequency(self):
+        ArtistProfile.objects.create(name="Site", bio="", contact_email="owner@example.com")
+        payload = {"nome": "Ana", "email": "ana@example.com", "mensagem": "<script>alert(1)</script>"}
+        for _ in range(2):
+            response = self.client.post(reverse("contact"), data=json.dumps(payload), content_type="application/json")
+            self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("&lt;script&gt;", mail.outbox[0].alternatives[0].content)
+        for i in range(5):
+            response = self.client.post(reverse("contact"), data=json.dumps({**payload, "mensagem": str(i)}), content_type="application/json")
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(len(mail.outbox), 5)
+
+    def test_contact_rejects_large_or_nonstring_payload(self):
+        for payload, status in [({"mensagem": "x" * 66000}, 413), ({"nome": ["Ana"]}, 400)]:
+            response = self.client.post(reverse("contact"), data=json.dumps(payload), content_type="application/json")
+            self.assertEqual(response.status_code, status)
 
     def test_contact_endpoint_rejects_invalid_email(self):
         response = self.client.post(

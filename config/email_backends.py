@@ -27,6 +27,10 @@ class ResendEmailBackend(BaseEmailBackend):
                 "subject": message.subject,
                 "text": message.body,
             }
+            for alternative in getattr(message, "alternatives", []):
+                if alternative.mimetype == "text/html":
+                    payload["html"] = alternative.content
+                    break
             if message.reply_to:
                 payload["reply_to"] = list(message.reply_to)
 

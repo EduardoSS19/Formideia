@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="margin:0;background:#f1f3f5;color:#20242b;font-family:Arial,sans-serif">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#fff;border:1px solid #d9dfe5;border-radius:12px">
+<tr><td style="padding:24px;background:#162638;color:#fff;border-radius:12px 12px 0 0"><div style="font-size:12px;letter-spacing:1px;color:#c4d4e3">MENSAGEM RECEBIDA PELO SITE</div><h1 style="font-size:23px;margin:10px 0 0;overflow-wrap:anywhere">{{ site_name }}</h1></td></tr>
+<tr><td style="padding:24px"><h2 style="font-size:19px;margin:0 0 16px">Novo contato</h2><table role="presentation" width="100%" style="font-size:14px;line-height:1.6;overflow-wrap:anywhere">
+<tr><td style="padding:5px 0;color:#526070">Nome</td><td>{{ name }}</td></tr>
+<tr><td style="padding:5px 0;color:#526070">E-mail</td><td>{{ email }}</td></tr>
+{% if phone %}<tr><td style="padding:5px 0;color:#526070">Telefone</td><td>{{ phone }}</td></tr>{% endif %}
+<tr><td style="padding:5px 0;color:#526070">Assunto</td><td>{{ subject }}</td></tr></table>
+<h3 style="font-size:15px;margin:24px 0 10px">Mensagem</h3><div style="padding:16px;background:#f5f7f9;border-left:3px solid #607b94;line-height:1.6;overflow-wrap:anywhere;word-break:break-word">{{ message|linebreaksbr }}</div>
+<p style="font-size:13px;color:#526070;margin:22px 0 0">Use a opção Responder do seu e-mail para falar diretamente com o remetente.</p></td></tr>
+<tr><td style="padding:18px 24px;border-top:1px solid #d9dfe5;font-size:12px;line-height:1.5;color:#526070">Mensagem encaminhada pelo formulário do site. O conteúdo foi fornecido por um visitante e não foi verificado. Tenha cuidado com links e solicitações suspeitas.</td></tr></table></td></tr></table></body></html>
