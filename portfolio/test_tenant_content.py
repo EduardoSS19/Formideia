@@ -88,3 +88,71 @@ class PortfolioContentTests(TestCase):
     def test_scope_rejects_missing_portfolio_without_fallback(self):
         with self.assertRaises(ValueError):
             PortfolioContent(None)
+
+
+class LegacyIsolationApiTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from portfolio.tenant_content import legacy_profile
+        cls.legacy = legacy_profile()
+        if cls.legacy is None:
+            cls.legacy = ArtistProfile.objects.create(name="Legacy", bio="")
+        if not cls.legacy.account_id:
+            cls.legacy.account = ArtistAccount.objects.create(name="Legacy", slug="legacy-boundary")
+            cls.legacy.save(update_fields=["account"])
+        account = ArtistAccount.objects.create(name="Other tenant", slug="other-boundary")
+        cls.other = ArtistProfile.objects.create(name="Other tenant", bio="Private profile", account=account)
+        cls.legacy_category = Category.objects.create(portfolio=cls.legacy, title="Public legacy category", key="legacy-boundary-cat")
+        cls.legacy_work = Work.objects.create(category=cls.legacy_category, title="Legacy work")
+        cls.other_category = Category.objects.create(portfolio=cls.other, title="Other private category", key="other-boundary-cat")
+        cls.other_work = Work.objects.create(category=cls.other_category, title="Other private work", is_share_image=True)
+        cls.other_ref = Reference.objects.create(portfolio=cls.other, title="Other private reference")
+        cls.other_image = WorkImage.objects.create(work=cls.other_work, image="test/foreign.jpg")
+        User = get_user_model()
+        cls.staff = User.objects.create_superuser(username="legacy-boundary-staff", password="test-legacy-pw", email="legacy@example.com")
+        cls.other_staff = User.objects.create_user(username="other-boundary-staff", is_staff=True)
+        ArtistMembership.objects.create(user=cls.other_staff, account=account, role=ArtistMembership.Role.OWNER)
+        cls.viewer = User.objects.create_user(username="legacy-boundary-viewer", is_staff=True)
+        ArtistMembership.objects.create(user=cls.viewer, account=cls.legacy.account, role=ArtistMembership.Role.VIEWER)
+
+    def test_public_endpoint_never_includes_another_portfolio(self):
+        response = self.client.get("/api/portfolio/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Legacy work")
+        self.assertNotContains(response, "Other private")
+
+    def test_legacy_cms_lists_and_object_ids_exclude_foreign_content(self):
+        self.client.force_login(self.staff)
+        self.assertNotContains(self.client.get("/api/cms/overview/"), "Other private")
+        self.assertNotContains(self.client.get("/api/cms/works/"), "Other private")
+        self.assertNotContains(self.client.get("/api/cms/media/"), "Other private")
+        self.assertEqual(self.client.get(f"/api/cms/works/{self.other_work.pk}/").status_code, 404)
+        self.assertEqual(self.client.delete(f"/api/cms/content/references/{self.other_ref.pk}/").status_code, 404)
+        response = self.client.post("/api/cms/media/move/", {"type": "image", "itemId": self.other_image.pk, "workId": self.legacy_work.pk}, content_type="application/json")
+        self.assertEqual(response.status_code, 404)
+        self.other_image.refresh_from_db()
+        self.assertEqual(self.other_image.work_id, self.other_work.pk)
+
+    def test_staff_of_other_account_cannot_enter_legacy_cms(self):
+        self.client.force_login(self.other_staff)
+        for path in ("/api/cms/overview/", "/api/cms/profile/", "/api/cms/layout/", "/api/cms/media/"):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 403)
+        self.assertEqual(self.client.get("/api/cms/sites/").status_code, 200)
+
+    def test_viewer_cannot_mutate_legacy_content(self):
+        self.client.force_login(self.viewer)
+        self.assertEqual(self.client.get("/api/cms/overview/").status_code, 200)
+        self.assertEqual(self.client.patch("/api/cms/layout/", {"theme": "light"}, content_type="application/json").status_code, 403)
+
+    def test_creation_cannot_select_foreign_category(self):
+        self.client.force_login(self.staff)
+        response = self.client.post("/api/cms/works/create/", {"title": "Cross account", "category": self.other_category.pk}, content_type="application/json")
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Work.objects.filter(title="Cross account").exists())
+
+    def test_legacy_creation_sets_portfolio_owner(self):
+        self.client.force_login(self.staff)
+        response = self.client.post("/api/cms/categories/", {"title": "New legacy category", "key": "new-legacy-boundary"}, content_type="application/json")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(Category.objects.get(pk=response.json()["id"]).portfolio_id, self.legacy.pk)
