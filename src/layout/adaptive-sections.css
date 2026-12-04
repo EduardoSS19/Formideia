@@ -38,3 +38,11 @@
  .modular-site [data-mobile-align="left"]{text-align:left!important}.modular-site [data-mobile-align="center"]{text-align:center!important}.modular-site [data-mobile-align="right"]{text-align:right!important}
  .modular-site [data-mobile-spacing="compact"]{padding-block:1rem!important}.modular-site [data-mobile-spacing="comfortable"]{padding-block:2rem!important}.modular-site [data-mobile-spacing="spacious"]{padding-block:4rem!important}
 }
+
+/* Avoid accidental blank rows from narrow panels, and keep contact accessible. */
+.modular-site .adaptive-section :is(h2,h3,p,a){min-width:0;max-width:100%;overflow-wrap:anywhere}
+.modular-site .adaptive-contact .adaptive-channels:empty{display:none}
+.modular-site .adaptive-footer{padding-inline:clamp(1rem,3vw,2rem)}
+.modular-site .adaptive-footer h2{font-size:clamp(1.3rem,3cqi,2.5rem);line-height:1.15}
+.modular-site .adaptive-featured.layout-split .composer-featured-image{align-self:center}
+@media(max-width:900px){.modular-site .adaptive-contact:is(.contact-split,.contact-quote,.contact-location),.modular-site .adaptive-footer:is(.footer-columns,.footer-commercial),.modular-site .adaptive-featured.layout-split{grid-template-columns:1fr}.modular-site .adaptive-featured.layout-split .composer-featured-image{grid-column:auto;grid-row:auto}}

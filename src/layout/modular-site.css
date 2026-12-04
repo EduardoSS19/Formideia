@@ -93,3 +93,42 @@
 .site-shell[data-layout-caption-style="side"] .modular-site .modular-gallery:is(.gallery-editorial,.gallery-lista,.gallery-stack,.gallery-spotlight) .modular-work:not(.text-only){grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr)}
 @container(max-width:620px){.site-shell[data-layout-caption-style="side"] .modular-site .modular-gallery .modular-work:not(.text-only){grid-template-columns:1fr!important}}
 .modular-site .modular-gallery .modular-work .modular-media{box-sizing:border-box;max-width:100%}
+
+/* Model QA: real available width is the layout constraint (including the rail). */
+.composer-site.modular-site .composer-section{box-sizing:border-box;max-inline-size:100%;min-inline-size:0;scroll-margin-top:100px}
+.composer-site.modular-site .modular-hero h1{max-inline-size:100%;overflow-wrap:anywhere;word-break:normal}
+.composer-site.modular-site .modular-hero-copy{max-inline-size:100%;min-inline-size:0}
+.composer-site.modular-site .modular-hero.hero-size-compact{min-block-size:clamp(180px,30svh,360px);padding-block:clamp(1.5rem,4vw,3.5rem)}
+.composer-site.modular-site .modular-hero:not(.variant-image-cover){background:none}
+.composer-site.modular-site .modular-hero:is(.variant-split-media,.variant-storefront,.variant-product) .modular-media{aspect-ratio:4/3;max-height:60svh}
+.composer-site.modular-site .variant-image-cover .modular-hero-copy{align-self:end;max-width:100%}
+.composer-site.modular-site .variant-poster h1{font-size:clamp(2.4rem,11cqi,9rem);line-height:1.02;letter-spacing:-.045em}
+.composer-site.modular-site .modular-gallery header{margin-bottom:clamp(.5rem,2cqi,1.5rem)}
+.composer-site.modular-site .modular-gallery .modular-collection-header h3{font-size:clamp(1rem,2cqi,1.6rem);max-width:100%}
+.composer-site.modular-site .modular-work .modular-media{min-height:0}
+.composer-site.modular-site .modular-gallery.gallery-timeline .modular-work.text-only{grid-template-columns:3rem minmax(0,1fr)}
+.composer-site.modular-site .modular-gallery.gallery-masonry .modular-work:last-child:nth-child(odd){grid-column:1/-1}
+.composer-site.modular-site .modular-gallery.gallery-museum .modular-work:last-child:nth-child(odd){grid-column:1/-1}
+.composer-site.modular-site .modular-gallery.gallery-swiss .modular-work:last-child:nth-child(3n+2){grid-column:1/-1}
+.composer-site.modular-site .composer-featured-image{height:auto;min-height:0;aspect-ratio:16/10}
+.composer-site.modular-site .composer-featured-image img{display:block;object-fit:contain}
+.composer-site.modular-site .composer-image{height:auto;aspect-ratio:auto;min-height:0}
+.composer-site.modular-site .composer-image img{display:block;height:auto;max-height:75svh;object-fit:contain}
+.composer-site.modular-site .composer-image-square img{aspect-ratio:1}
+.composer-site.modular-site .composer-image-portrait img{aspect-ratio:3/4}
+.composer-site.modular-site .modular-empty-media,.modular-site .modular-media>.modular-empty-media{display:grid;place-items:center;min-height:100px;padding:1rem;text-align:center;color:var(--layout-muted);background:var(--azul-medio);border:1px dashed var(--linha)}
+.modular-site .modular-media>.modular-empty-media{height:100%;box-sizing:border-box}
+@media(max-width:900px){
+ .composer-site.modular-site .modular-hero:is(.variant-split-media,.variant-storefront,.variant-product).has-media{grid-template-columns:minmax(0,1fr)!important}
+ .composer-site.modular-site .modular-hero:is(.variant-split-media,.variant-storefront,.variant-product) .modular-media{max-height:48svh}
+}
+@container(max-width:550px){
+ .composer-site.modular-site .modular-gallery.gallery-timeline .modular-work.text-only{grid-template-columns:1fr!important}
+ .composer-site.modular-site .modular-gallery.gallery-masonry .modular-work,.composer-site.modular-site .modular-gallery.gallery-swiss .modular-work,.composer-site.modular-site .modular-gallery.gallery-museum .modular-work{grid-column:auto!important}
+}
+@media(max-width:480px){
+ .composer-site.modular-site .modular-hero h1{font-size:clamp(1.8rem,9cqi,3.2rem);line-height:1.08}
+ .composer-site.modular-site .modular-hero.hero-size-compact{min-height:0}
+ .composer-site.modular-site .variant-image-cover.has-media{min-height:55svh}
+ .composer-site.modular-site .modular-hero.variant-poster h1{font-size:clamp(2rem,11cqi,4rem)}
+}

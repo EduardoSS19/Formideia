@@ -22,6 +22,7 @@ import './layout/page-renderer.css'
 import './layout/modular-site.css'
 import './layout/site-navigation.css'
 import './layout/adaptive-sections.css'
+import { modelDemo } from './layout/modelDemos.js'
 
 const DEFAULT_LAYOUT_SETTINGS = {
   content_position:'center',page_gutter:'normal',heading_scale:'normal',body_scale:'normal',artwork_ratio:'auto',artwork_fit:'auto',artwork_scale:'normal',artwork_gap:'normal',caption_style:'auto',
@@ -352,7 +353,7 @@ function getLayoutPreviewDemo(layout = {}, previewPresetId = null) {
     titulo:title,
     chave:title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''),
     animacao:variant === 'photo' ? 'fotografia' : variant === 'illustration' ? 'desenho' : variant === 'tattoo' || variant === 'studio' ? 'obra' : index === 1 ? 'gravura' : 'obra',
-    obras: works.slice(index === 0 ? 0 : index === 1 ? 1 : 2, index === 0 ? 3 : index === 1 ? 4 : 4),
+    obras: layout.page_schema?.engine==='modular'?works.filter((_,i)=>i%audienceCategories.length===index):works.slice(index === 0 ? 0 : index === 1 ? 1 : 2, index === 0 ? 3 : index === 1 ? 4 : 4),
   }))
   if (variant === 'tattoo') {
     categories[1].obras = [
@@ -419,7 +420,7 @@ function getLayoutPreviewDemo(layout = {}, previewPresetId = null) {
   const social = businessModel?[]:variant === 'studio'
     ? [{titulo:'Instagram',url:'https://www.instagram.com/'},{titulo:'Agendamentos',url:'mailto:agenda@casatinta.studio'},{titulo:'Localização',url:'https://maps.google.com/?q=Porto+Alegre'}]
     : [{titulo:'Instagram',url:profile.instagram},{titulo:'Behance',url:'https://www.behance.net/'},{titulo:'E-mail',url:'mailto:'+profile.email}]
-  return {
+  const sample={
     categorias: categories,
     referencias: businessModel?[]:references[variant],
     frames: [],
@@ -428,6 +429,7 @@ function getLayoutPreviewDemo(layout = {}, previewPresetId = null) {
     sectionExamples: extraSections,
     marca: '',
   }
+  return layout.page_schema?.engine==='modular'?modelDemo(preset,sample):sample
 }
 
 // Preview-only projection. The raw API content is retained separately and never

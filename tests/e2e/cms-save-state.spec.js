@@ -987,22 +987,41 @@ test('modelos independentes reorganizam a estrutura e preservam conteúdo sem co
  expect(saved).toBeNull()
 })
 
-test('as 21 experiências públicas têm receitas independentes e não usam cartões da versão original',async({page})=>{
- const {LAYOUT_PRESETS}=await import('../../src/layout/layoutPresets.js')
+test('as 21 experiências públicas têm receitas independentes, conteúdo coerente e cabem em três resoluções',async({page},testInfo)=>{
+ const {LAYOUT_PRESETS,buildPresetPageSchema}=await import('../../src/layout/layoutPresets.js')
  const signatures=new Set()
- test.setTimeout(120000)
- await page.setViewportSize({width:1280,height:900})
+ test.setTimeout(180000)
  for(const model of LAYOUT_PRESETS){
-  await page.goto('/?layout_preview=1&studio_demo='+model.id,{waitUntil:'domcontentloaded'})
-  const engine=page.locator('[data-site-engine="modular"]')
-  await expect(engine).toHaveAttribute('data-site-recipe',model.id)
-  await expect(engine.locator('.modular-hero')).toBeVisible()
-  const signature=await engine.evaluate(el=>[el.querySelector('.modular-hero')?.dataset.heroVariant,...Array.from(el.querySelectorAll(':scope > [data-visual-section]')).map(section=>section.id)].join('|'))
-  signatures.add(signature)
-  await expect(engine.locator('.obra')).toHaveCount(0)
-  await page.setViewportSize({width:320,height:720})
-  await expect.poll(()=>engine.evaluate(el=>document.documentElement.scrollWidth<=innerWidth+2&&el.getBoundingClientRect().right<=innerWidth+2)).toBe(true)
-  await page.setViewportSize({width:1280,height:900})
+  await test.step(model.id,async()=>{
+   await page.setViewportSize({width:1440,height:900})
+   await page.goto('/?layout_preview=1&studio_demo='+model.id,{waitUntil:'domcontentloaded'})
+   const engine=page.locator('[data-site-engine="modular"]')
+   await expect.soft(engine,model.id).toHaveAttribute('data-site-recipe',model.id)
+   await expect.soft(engine.locator('.modular-hero h1'),model.id+' title').toBeVisible()
+   if(!await engine.count())return
+   const schema=buildPresetPageSchema(model)
+   const signature=await engine.evaluate(el=>[el.querySelector('.modular-hero')?.dataset.heroVariant,...Array.from(el.querySelectorAll(':scope > [data-visual-section]')).map(section=>section.id)].join('|'))
+   signatures.add(signature)
+   await expect.soft(engine.locator('.obra'),model.id+' legacy cards').toHaveCount(0)
+   for(const section of schema.pages[0].sections)await expect.soft(engine.locator('[data-visual-section="'+section.id+'"]'),model.id+' '+section.id).toHaveCount(1)
+   for(const width of [1440,768,320]){
+    await page.setViewportSize({width,height:900})
+    const violations=await engine.evaluate(el=>Array.from(el.querySelectorAll(':scope > [data-visual-section]')).flatMap(section=>{
+      const rect=section.getBoundingClientRect(),errors=[]
+      if(rect.width<1||rect.height<1)errors.push('empty')
+      if(rect.left<-2||rect.right>innerWidth+2)errors.push('section outside viewport')
+      for(const item of section.querySelectorAll('h1,h2,h3,p,img,.modular-work,.adaptive-contact-content')){
+       if(item.closest('.modular-works')&&item.closest('.modular-gallery')?.matches('.gallery-carousel,.gallery-filmstrip,.gallery-cinematic'))continue
+       const box=item.getBoundingClientRect()
+       if(box.width>0&&(box.left<rect.left-3||box.right>rect.right+3||item.scrollWidth>item.clientWidth+4&&item.matches('h1,h2,h3,p')))errors.push(item.tagName+' clipped')
+      }
+      return errors.map(error=>section.id+': '+error)
+    }))
+    expect.soft(violations,model.id+' @ '+width).toEqual([])
+    await expect.soft(page.locator('body'),model.id+' @ '+width).toBeVisible()
+    if(width===1440||width===320){await page.screenshot({path:testInfo.outputPath(model.id+'-'+width+'.png'),fullPage:false,animations:'disabled'})}
+   }
+  })
  }
  expect(signatures.size).toBe(LAYOUT_PRESETS.length)
 })

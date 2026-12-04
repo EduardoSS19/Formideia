@@ -12,7 +12,7 @@ function visibleSection(section,data,preview){
  if(section.type==='contact'&&layout.show_contact===false)return false
  if(section.type==='references'&&layout.show_references===false)return false
  if(section.type==='about'&&layout.show_bio===false&&layout.show_bio_image===false)return false
- if(section.type==='featured-work'&&!(data.categorias||[]).some(category=>category.obras?.length))return false
+ if(section.type==='featured-work'&&!(data.categorias||[]).some(category=>category.obras?.length)&&!preview)return false
  if(SITE_BLOCKS[section.type]&&!preview&&!section.items?.length&&!settings.body)return false
  return Boolean(SECTION_LABELS[section.type]||SITE_BLOCKS[section.type]||settings.title)
 }

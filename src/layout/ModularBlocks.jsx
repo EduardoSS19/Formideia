@@ -11,7 +11,9 @@ function Media({work,src,alt='',interactive=true}){
  const images=[...new Set([src||imageOf(work),...(work?.midias||[]).filter(media=>media.tipo==='imagem').map(media=>media.src),...(work?.imagens||[]).map(media=>typeof media==='string'?media:media?.src)].filter(Boolean))]
  const [index,setIndex]=useState(0)
  const image=images[index%Math.max(1,images.length)]
- return <div className="modular-media">{play&&video?<iframe title={work?.titulo||'Vídeo'} src={'https://www.youtube-nocookie.com/embed/'+video+'?autoplay=1'} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen/>:image?<img src={image} alt={alt||work?.titulo||''} loading="lazy"/>:null}{interactive&&video&&!play&&<button type="button" className="modular-media-play" onClick={()=>setPlay(true)}>▶ Reproduzir vídeo</button>}{interactive&&images.length>1&&!play&&<div className="modular-media-controls"><button type="button" aria-label="Imagem anterior" onClick={()=>setIndex(i=>(i-1+images.length)%images.length)}>←</button><span>{index%images.length+1} / {images.length}</span><button type="button" aria-label="Próxima imagem" onClick={()=>setIndex(i=>(i+1)%images.length)}>→</button></div>}</div>
+ const [failed,setFailed]=useState(false)
+ useEffect(()=>setFailed(false),[image])
+ return <div className="modular-media">{play&&video?<iframe title={work?.titulo||'Vídeo'} src={'https://www.youtube-nocookie.com/embed/'+video+'?autoplay=1'} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen/>:image&&!failed?<img src={image} alt={alt||work?.titulo||''} loading="lazy" onError={()=>setFailed(true)}/>:<span className="modular-empty-media">{work?.titulo||alt||'Imagem indisponível'}</span>}{interactive&&video&&!play&&<button type="button" className="modular-media-play" onClick={()=>setPlay(true)}>▶ Reproduzir vídeo</button>}{interactive&&images.length>1&&!play&&<div className="modular-media-controls"><button type="button" aria-label="Imagem anterior" onClick={()=>setIndex(i=>(i-1+images.length)%images.length)}>←</button><span>{index%images.length+1} / {images.length}</span><button type="button" aria-label="Próxima imagem" onClick={()=>setIndex(i=>(i+1)%images.length)}>→</button></div>}</div>
 }
 export function ModularHero({section,settings,data,style,attributes}){
  const profile=data.sobre||{}
@@ -21,7 +23,7 @@ export function ModularHero({section,settings,data,style,attributes}){
  const kicker=data.previewContentMode==='example'?profile.frase||'':val(settings.eyebrow,profile.frase||'')
  const sample=allWorks(data).find(work=>imageOf(work))
  const portrait=variant==='profile'
- const src=(data.previewContentMode!=='example'?settings.image_url:undefined)||(portrait?profile.foto:undefined)||imageOf(sample)||profile.foto
+ const src=(data.previewContentMode!=='example'?settings.image_url:undefined)||(portrait?profile.foto:imageOf(sample)||profile.foto)
  const hasMedia=['split-media','image-cover','profile','storefront','product'].includes(variant)&&Boolean(src)
  const heading=<><span className="modular-kicker">{kicker}</span><h1>{title}</h1></>
  const copy=<div className="modular-hero-copy">{heading}{settings.show_description!==false&&description&&<p>{description}</p>}{settings.cta_label&&<a className="modular-button" href={safeLink(settings.cta_url)||'#contato'}>{settings.cta_label}</a>}</div>
@@ -60,7 +62,7 @@ export function ModularAbout({section,settings,data,style,attributes}){
  return <section id={section.id} {...attributes} className={'composer-section composer-about modular-section modular-about about-'+(settings.layout||'image-left')} style={style}>{showImage&&profile.foto&&variant!=='mission'&&<img src={profile.foto} alt={profile.nome||''} loading="lazy"/>}{showBio&&<div>{settings.eyebrow&&<span className="modular-kicker">{settings.eyebrow}</span>}{variant==='profile'&&<span className="modular-kicker">{profile.frase}</span>}<h2>{title}</h2><p>{body}</p></div>}</section>
 }
 export function ModularReferences({section,settings,items,data,style,attributes}){
- const entries=items.length?items:(data.referencias||[]).map(item=>({title:item.titulo||item.title,description:item.descricao||item.description,period:item.ano||item.period,link_url:item.url||item.link_url}))
+ const entries=items.length?items:(data.referencias||[]).map(item=>({title:item.titulo||item.title,description:item.descricao||item.description,period:item.periodo||item.ano||item.period,link_url:item.url||item.link_url}))
  return <section id={section.id} {...attributes} className={'composer-section composer-references modular-section modular-references refs-'+(settings.layout||'list')} style={style}><h2>{settings.title||'Referências'}</h2><div className="modular-reference-items">{entries.map((item,index)=><article key={index}><small>{item.period}</small><h3>{item.title}</h3>{item.description&&(settings.layout==='quotes'?<blockquote>{item.description}</blockquote>:<p>{item.description}</p>)}{safeLink(item.link_url)&&<a href={item.link_url}>Saiba mais ↗</a>}</article>)}</div></section>
 }
 export function ModularFooter({profile,links}){

@@ -22,7 +22,7 @@ export function AdaptiveContact({section,settings,data,preview,attributes,style}
  <header>{settings.eyebrow&&<span className="modular-kicker">{settings.eyebrow}</span>}<h2>{settings.title||labels[mode]}</h2>{settings.body&&<p>{settings.body}</p>}</header>
  <div className="adaptive-contact-content"><Channels info={info} data={data} preview={preview}/>
  {mode==='location'&&<div className="adaptive-location">{info.address&&<div><h3>Endereço</h3><p>{info.address}</p></div>}{info.hours&&<div><h3>Horários</h3><p>{info.hours}</p></div>}{info.map&&<a className="adaptive-button" href={info.map} target="_blank" rel="noreferrer">Ver localização ↗</a>}</div>}
- {mode==='booking'&&(info.booking?<a className="adaptive-button" href={info.booking} target="_blank" rel="noreferrer">{settings.cta_label||'Consultar horários'} ↗</a>:info.demo?<p>Exemplo: conecte seu serviço de agendamento para receber reservas.</p>:null)}
+ {mode==='booking'&&(info.booking?<a className="adaptive-button" href={info.booking} target="_blank" rel="noreferrer">{settings.cta_label||'Consultar horários'} ↗</a>:info.demo?<p>Exemplo: consulte os canais de atendimento para combinar um horário.</p>:null)}
  {form&&(configured||preview&&info.demo)&&<Contato endpoint={data.sobre?.formulario} email={data.sobre?.email} demoMode={preview} embedded quote={mode==='quote'}/>}
  {form&&!configured&&preview&&!info.demo&&<small>Configure um e-mail de recebimento no perfil para ativar o formulário.</small>}
  {mode!=='booking'&&safe(settings.cta_url)&&<a className="adaptive-button" href={settings.cta_url}>{settings.cta_label||'Saiba mais'}</a>}
