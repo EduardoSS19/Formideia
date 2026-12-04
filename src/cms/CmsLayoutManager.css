@@ -1104,3 +1104,29 @@
  .cms-layout-focus-mode .cms-layout-canvas-toolbar button{min-height:44px}
  .cms-layout-focus-mode .cms-layout-preview-caption{display:none}
 }
+
+/* Workspace navigation is a readable desktop sidebar, not an icon rail. */
+.cms-workspace-nav-copy{display:grid;gap:3px;min-width:0;text-align:inherit}
+.cms-layout-version-tools,.cms-layout-content-tools{display:grid;gap:12px;min-width:0}
+.cms-layout-version-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cms-layout-version-actions button,.cms-layout-content-tools button{min-height:44px;white-space:normal;text-align:left;overflow-wrap:break-word}
+.cms-layout-workspace-nav:not(.cms-focus-rail){grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr))}
+@media(min-width:901px){
+ .cms-layout-page.cms-layout-focus-mode{grid-template-columns:176px minmax(260px,310px) minmax(0,1fr)}
+ .cms-layout-page.cms-layout-focus-mode.cms-layout-focus-collapsed{grid-template-columns:176px minmax(0,1fr)}
+ .cms-layout-focus-mode>.cms-focus-rail{padding:16px 8px;gap:5px;overflow-y:auto;overflow-x:hidden;justify-content:flex-start}
+ .cms-layout-focus-mode>.cms-focus-rail button{display:grid;grid-template-columns:22px minmax(0,1fr);align-items:center;justify-content:initial;gap:9px;min-height:55px;padding:10px 9px;text-align:left;border-radius:8px;white-space:normal}
+ .cms-layout-focus-mode>.cms-focus-rail button .cms-focus-rail-symbol{font-size:19px;text-align:center;color:var(--cms-muted);flex-shrink:0}
+ .cms-layout-focus-mode>.cms-focus-rail button strong{font-size:13px;line-height:1.35;white-space:normal;overflow:visible;overflow-wrap:normal;word-break:normal}
+ .cms-layout-focus-mode>.cms-focus-rail button small{display:block;font-size:11px;line-height:1.35;white-space:normal;overflow-wrap:normal;word-break:normal}
+ .cms-layout-focus-mode>.cms-focus-rail button.active{background:var(--cms-panel-2,rgba(160,182,136,.12));border-color:var(--cms-focus,#b6c58d)}
+}
+@media(min-width:901px) and (max-width:1150px){
+ .cms-layout-page.cms-layout-focus-mode{grid-template-columns:156px minmax(240px,270px) minmax(0,1fr)}
+ .cms-layout-page.cms-layout-focus-mode.cms-layout-focus-collapsed{grid-template-columns:156px minmax(0,1fr)}
+ .cms-layout-focus-mode>.cms-focus-rail button{padding:9px 6px;gap:6px}
+}
+@media(max-width:900px){
+ .cms-layout-focus-mode>.cms-focus-rail button{flex:1 0 86px;padding:4px 6px}
+ .cms-layout-focus-mode>.cms-focus-rail button strong{white-space:nowrap;overflow-wrap:normal;word-break:normal}
+}
