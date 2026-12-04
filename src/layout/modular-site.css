@@ -278,3 +278,53 @@
 .composer-site.modular-site .experience-stage .modular-media,.composer-site.modular-site .experience-layer .modular-media{animation:none!important;clip-path:none!important}
 @media(max-width:700px){.composer-site.modular-site .experience-scene>.modular-work,.composer-site.modular-site .experience-layer .modular-work{grid-template-columns:minmax(0,1fr)}.experience-book .experience-scene>.modular-work:after{display:none}.experience-scene .modular-media{min-height:0}.composer-site.modular-site .experience-layer{position:relative;top:auto;min-height:0;margin-bottom:24px}}
 @media(prefers-reduced-motion:reduce){.experience-scene>.modular-work,.experience-drape{animation:none!important;transform:none!important}.experience-drape{display:none}.composer-site.modular-site .experience-layer{position:relative;top:auto;margin-bottom:24px}}
+
+/* Whole-page art direction. Only the experimental recipes opt in. */
+.modular-site[data-site-recipe] .recipe-entry{display:inline-flex;align-items:center;gap:1.4rem;margin-top:1.5rem;padding:.8rem 1rem;text-decoration:none;color:inherit;border:1px solid currentColor;max-width:100%;font:500 .9rem/1.4 var(--portfolio-navigation-font);transition:transform .22s,background .22s}
+.modular-site[data-site-recipe] .recipe-entry:hover{transform:translateY(-3px)}
+.modular-site[data-site-recipe] :is(button,a,input,textarea):focus-visible{outline:2px solid var(--cor-destaque,currentColor);outline-offset:4px}
+.composer-site.modular-site:is([data-site-recipe="strata"],[data-site-recipe="act"]){overflow:clip}
+.modular-site[data-site-recipe="atmosphere"] .modular-hero{gap:clamp(24px,6vw,90px);min-height:48svh}
+.modular-site[data-site-recipe="atmosphere"] .recipe-entry{border:0;border-bottom:1px solid currentColor;padding-inline:0}
+.modular-site[data-site-recipe="atmosphere"] .modular-gallery-header{justify-content:center;text-align:center}
+.modular-site[data-site-recipe="atmosphere"] .adaptive-contact{border-top:1px solid var(--linha);text-align:center;max-width:70ch}
+.modular-site[data-site-recipe="atmosphere"] .adaptive-channels a{border:0;border-bottom:1px solid var(--linha);border-radius:0}
+.composer-site[data-site-recipe="act"] .modular-hero.variant-poster{min-height:clamp(320px,72svh,780px);padding-inline:clamp(16px,5vw,90px);background:var(--azul-medio);border-block:8px solid currentColor;color:var(--layout-surface-text)}
+.modular-site[data-site-recipe="act"] .recipe-entry{border:0;background:var(--cor-destaque);color:var(--layout-text-on-accent);border-radius:0;font-weight:700;text-transform:uppercase}
+.modular-site[data-site-recipe="act"] .experience-stage{border:0;border-block:5px solid currentColor}
+.modular-site[data-site-recipe="act"] .experience-navigation>button{border-radius:0;background:var(--azul-medio);font-size:1.4rem}
+.modular-site[data-site-recipe="act"] .adaptive-contact{border-top:6px solid currentColor}
+.modular-site[data-site-recipe="act"] .adaptive-contact h2{font-size:clamp(2rem,7vw,6rem);text-transform:uppercase;line-height:.95}
+.modular-site[data-site-recipe="folio"] .modular-hero{border-block:double 4px var(--linha)}
+.modular-site[data-site-recipe="folio"] .recipe-entry{border:0;border-bottom:double 3px currentColor;border-radius:0;font-family:var(--portfolio-heading-font);font-size:1.15rem}
+.modular-site[data-site-recipe="folio"] .modular-about{border-bottom:1px solid var(--linha);max-width:74ch}
+.modular-site[data-site-recipe="folio"] .experience-stage{box-shadow:0 14px 32px #0002;border:double 4px var(--linha)}
+.modular-site[data-site-recipe="folio"] .experience-navigation>button{border:0;border-radius:0;font-family:var(--portfolio-heading-font);font-size:1.5rem}
+.modular-site[data-site-recipe="folio"] .adaptive-contact{max-width:68ch;border-block:double 4px var(--linha)}
+.modular-site[data-site-recipe="folio"] .adaptive-contact input,.modular-site[data-site-recipe="folio"] .adaptive-contact textarea{border:0;border-bottom:1px solid var(--linha);border-radius:0}
+.modular-site[data-site-recipe="strata"] .modular-hero{border-left:8px solid var(--cor-destaque);padding-inline:clamp(16px,5vw,64px)}
+.modular-site[data-site-recipe="strata"] .recipe-entry{background:var(--cor-destaque);color:var(--layout-text-on-accent);border:0;border-radius:3px;font-family:monospace}
+.modular-site[data-site-recipe="strata"] .experience-layer{border-radius:0}
+.modular-site[data-site-recipe="strata"] .adaptive-contact{background:var(--azul-medio);color:var(--layout-surface-text);padding-inline:clamp(16px,4vw,48px)}
+.modular-site[data-site-recipe="fragments"] .modular-hero>.modular-media{transform:rotate(2deg);border:10px solid var(--azul-medio);box-shadow:0 8px 20px #0003}
+.modular-site[data-site-recipe="fragments"] .recipe-entry{border-radius:50%;min-height:78px;min-width:78px;justify-content:center;background:var(--azul-medio);color:var(--layout-surface-text);transform:rotate(-3deg)}
+.modular-site[data-site-recipe="fragments"] .modular-gallery-header h2{transform:rotate(-2deg)}
+.modular-site[data-site-recipe="fragments"] .adaptive-contact{border:1px dashed var(--linha);padding-inline:clamp(16px,5vw,60px);text-align:center}
+.modular-site[data-site-recipe="horizon"] .modular-hero{min-height:75svh}
+.modular-site[data-site-recipe="horizon"] .recipe-entry{border-radius:999px;padding-inline:1.4rem}
+.modular-site[data-site-recipe="horizon"] .modular-gallery .modular-work-copy{text-align:center;max-width:68ch;margin:auto}
+.modular-site[data-site-recipe="horizon"] .adaptive-contact{border-top:1px solid var(--linha)}
+.modular-site[data-site-recipe="perspective"] .modular-hero.variant-blueprint .signature-copy{background:var(--azul-escuro)}
+.modular-site[data-site-recipe="perspective"] .recipe-entry{border-radius:0;border-width:0 0 2px;background:none}
+.modular-site[data-site-recipe="perspective"] .modular-archive>details{border:1px solid var(--linha);border-radius:0;margin-block:8px}
+.modular-site[data-site-recipe="perspective"] .modular-archive>details>summary{min-height:70px;padding-inline:20px}
+.modular-site[data-site-recipe="perspective"] .adaptive-contact{border-block:1px solid var(--linha)}
+/* Separate navigation identities, retaining the same accessible navigation engine. */
+.composer-site[data-navigation-system="v2"][data-site-recipe="act"] .composer-nav-v2 .composer-navigation-toggle{border-radius:0;border:2px solid currentColor;text-transform:uppercase;font-weight:800}
+.composer-site[data-navigation-system="v2"][data-site-recipe="folio"] .composer-nav-v2 .composer-navigation-links a{border-bottom:1px solid var(--linha);font-family:var(--portfolio-heading-font)}
+.composer-site[data-navigation-system="v2"][data-site-recipe="strata"] .composer-nav-v2 .composer-navigation-links a{border-radius:2px;font-family:monospace}
+.composer-site[data-navigation-system="v2"][data-site-recipe="fragments"] .composer-nav-v2 .composer-navigation-links a{border-radius:999px;border:1px solid var(--linha)}
+.composer-site[data-navigation-system="v2"][data-site-recipe="horizon"] .composer-nav-v2 .composer-navigation-links a{letter-spacing:.08em;font-weight:400}
+.composer-site[data-navigation-system="v2"][data-site-recipe="perspective"] .composer-nav-v2 .composer-navigation-toggle{border-radius:0;border-width:0 0 2px}
+@media(max-width:650px){.modular-site[data-site-recipe="fragments"] .modular-hero>.modular-media{transform:none;border-width:5px}.modular-site[data-site-recipe="act"] .modular-hero.variant-poster{min-height:0}.modular-site[data-site-recipe="horizon"] .modular-hero{min-height:0}}
+@media(prefers-reduced-motion:reduce){.modular-site[data-site-recipe] .recipe-entry{transition:none}.modular-site[data-site-recipe] .recipe-entry:hover{transform:none}}
