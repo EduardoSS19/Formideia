@@ -87,9 +87,10 @@ class PortfolioApiTests(TestCase):
                 "animacao": "desenho",
                 "obras": [{
                     "titulo": "Gaiola",
+                    "image_alt": "",
                     "imagem": "/static/gaiola.jpg",
                     "imagens": ["/static/gaiola.jpg"],
-                    "midias": [{"tipo": "imagem", "src": "/static/gaiola.jpg"}],
+                    "midias": [{"tipo": "imagem", "src": "/static/gaiola.jpg", "alt": ""}],
                     "descricao": "Grafite",
                     "detalhe": "A3",
                     "fichaTecnica": {
@@ -402,10 +403,12 @@ class PortfolioApiTests(TestCase):
             category=category,
             title="Processo",
             image_url="/capa.jpg",
+            image_alt="Capa do processo",
         )
         WorkImage.objects.create(
             work=work,
             image="obras/detalhe.webp",
+            alt_text="Detalhe da obra",
             position=1,
         )
         WorkVideo.objects.create(
@@ -422,14 +425,14 @@ class PortfolioApiTests(TestCase):
         self.assertEqual(
             response.json()["categorias"][0]["obras"][0]["midias"],
             [
-                {"tipo": "imagem", "src": "/static/capa.jpg"},
+                {"tipo": "imagem", "src": "/static/capa.jpg", "alt": "Capa do processo"},
                 {
                     "tipo": "youtube",
                     "videoId": "AbCdEf01234",
                     "titulo": "Processo em vídeo",
                     "miniatura": "https://i.ytimg.com/vi/AbCdEf01234/hqdefault.jpg",
                 },
-                {"tipo": "imagem", "src": "/media/obras/detalhe.webp"},
+                {"tipo": "imagem", "src": "/media/obras/detalhe.webp", "alt": "Detalhe da obra"},
             ],
         )
 
