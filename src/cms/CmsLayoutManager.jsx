@@ -1,5 +1,7 @@
 import {modelPreviewBase,useModelCaptures} from '../layout/modelCaptures.js'
 import { CmsImagePalette, useCmsPreference } from './CmsExperienceExtras.jsx'
+import { CmsPageComposer } from './CmsPageComposer.jsx'
+import { CmsPageSeo } from './CmsPageUtilities.jsx'
 import { CmsDesignHistory } from './CmsDesignHistory.jsx'
 import { CmsImagePicker } from './CmsPageUtilities.jsx'
 import { useCmsDraftGuard } from './useCmsDraftGuard.js'
@@ -204,8 +206,9 @@ function accessibleColor(foreground,background,minimum=4.5){
   return blendColor(foreground,target,high)
 }
 
-export function CmsLayoutManager({onOpenPages}){
-  const [activeWorkspace,setActiveWorkspace]=useState('models')
+export function CmsLayoutManager({initialWorkspace='models'}){
+  const [activeWorkspace,setActiveWorkspace]=useState(initialWorkspace)
+  const [previewPageId,setPreviewPageId]=useState(null)
   const [modelFamily,setModelFamily]=useState('all')
   const [goal,setGoal]=useState('all')
   const [modelSearch,setModelSearch]=useState('')
@@ -468,7 +471,10 @@ export function CmsLayoutManager({onOpenPages}){
   },[loading,canChange,saved,hasChanges])
   useCmsDraftGuard(onboardingTest?JSON.stringify(onboardingSnapshot.current?.history?.present)!==JSON.stringify(saved):hasChanges,saving)
   useEffect(()=>{setShowPublished(false)},[settings])
-  const previewUrl='/?layout_preview=1&layout_preview_live=1'
+  const previewPages=(showPublished?saved:settings).page_schema?.pages||[]
+  const selectedPreviewPage=previewPages.find(page=>page.id===previewPageId)||previewPages.find(page=>page.slug==='inicio')||previewPages[0]
+  const previewUrl='/?layout_preview=1&layout_preview_live=1'+(selectedPreviewPage?'&layout_preview_page='+encodeURIComponent(selectedPreviewPage.id):'')
+  useEffect(()=>{if(previewPageId&&!previewPages.some(page=>page.id===previewPageId))setPreviewPageId(null)},[previewPageId,previewPages])
   const buildHoverPreviewState=(option)=>{
     if(!option)return {settings,focus:previewFocus,previewMode,animatePreview:false}
     const nextSettings={...settings,...(['palette','section-design'].includes(option.name)?{}:{[option.name]:option.value}),...(option.patch||{})}
@@ -967,7 +973,7 @@ export function CmsLayoutManager({onOpenPages}){
   const previewRevision=raw=>{const next=normalizeLayoutSettings(raw);setSettings(next);setPreviewingPresetId(next.page_schema?.recipe||null);setPreviewSecondary(false);setContentMode('real');setIsComparingPreset(false);presetExperimentRef.current=null;closeOptionPreview();setError('');setNotice('Versão anterior carregada na prévia. Use Desfazer para voltar ao rascunho anterior. O site publicado não mudou.')}
   const restoreDraft=direction=>{const next=direction==='undo'?history.past.at(-1):history.future[0];if(!next)return;dispatchHistory({type:direction});setPreviewingPresetId(next.page_schema?.recipe||null);setPreviewSecondary(false);setIsComparingPreset(false);presetExperimentRef.current=null;closeOptionPreview()}
   useEffect(()=>{const key=event=>{if(!focusMode||event.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=false])'))return;if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){event.preventDefault();setCommandOpen(true)}else if(canChange&&!saving&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'){event.preventDefault();restoreDraft(event.shiftKey?'redo':'undo')}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[focusMode,canChange,saving,history])
-  const workspaceNames=[['models','Modelos','Escolha a base','▦'],['identity','Identidade','Cores e fontes','◉'],['composition','Composição','Tamanho e posição','▤'],['experience','Experiência','Navegação e galerias','↔'],['content','Conteúdo','Seções e visibilidade','☷'],['history','Histórico','Versões e restauração','↶']]
+  const workspaceNames=[['models','Modelos','Escolha a base','▦'],['identity','Identidade','Cores e fontes','◉'],['composition','Composição','Tamanho e posição','▤'],['experience','Experiência','Navegação e galerias','↔'],['content','Páginas e seções','Estrutura e conteúdo','☷'],['history','Histórico','Versões e restauração','↶']]
   const workspaceNavigation=<nav className={'cms-layout-workspace-nav'+(focusMode?' cms-focus-rail':'')} aria-label="Seções de aparência">{workspaceNames.map(([id,label,description,symbol])=><button key={id} type="button" className={activeWorkspace===id&&(!focusMode||focusSidebarOpen)?'active':''} aria-label={label} data-tool-label={label} aria-current={activeWorkspace===id?'page':undefined} aria-expanded={focusMode?activeWorkspace===id&&focusSidebarOpen:undefined} title={label} onClick={()=>{if(focusMode)setFocusSidebarOpen(current=>activeWorkspace!==id||!current);setActiveWorkspace(id);setPreviewOptionsOpen(false);closeOptionPreview()}}>{focusMode&&<span className="cms-focus-rail-symbol" aria-hidden="true"><WorkspaceIcon id={id}/></span>}<span className="cms-workspace-nav-copy"><strong>{label}</strong><small>{description}</small></span></button>)}</nav>
   if(loading)return <div className="cms-loading">Carregando opções de layout…</div>
   return <section ref={focusDialogRef} className={"cms-layout-page"+(focusMode?" cms-layout-focus-mode":"")+(focusMode&&!focusSidebarOpen?" cms-layout-focus-collapsed":"")+(focusMode&&focusSidebarOpen&&activeWorkspace==='models'?" cms-model-gallery-open":"")} role={focusMode?"dialog":undefined} aria-modal={focusMode?true:undefined} aria-label={focusMode?"Editor em foco":undefined}>
@@ -1024,7 +1030,7 @@ export function CmsLayoutManager({onOpenPages}){
           <CmsDesignHistory onPreview={previewRevision} disabled={!canChange||saving||showPublished} versionKey={saved}/>
           <div className="cms-layout-version-actions"><button type="button" className="cms-secondary-link" disabled={!canChange||saving||!history.past.length} onClick={()=>restoreDraft('undo')}>Desfazer</button><button type="button" className="cms-secondary-link" disabled={!canChange||saving||!history.future.length} onClick={()=>restoreDraft('redo')}>Refazer</button><button type="button" className="cms-secondary-link" disabled={!hasChanges||saving} onClick={()=>{if(window.confirm('Descartar as alterações não salvas?'))discard()}}>Descartar rascunho</button><button type="button" className="cms-secondary-link" disabled={!canChange||saving||showPublished} onClick={()=>{if(window.confirm('Restaurar os ajustes visuais padrão, mantendo as seções?'))reset()}}>Restaurar ajustes padrão</button></div>
         </section>}
-        {activeWorkspace === 'content' && <section className="cms-layout-content-tools"><div className="cms-layout-section-heading"><div><p className="cms-eyebrow">ESTRUTURA</p><h2>Seções do site</h2></div></div><p className="cms-layout-help">Use o editor visual na prévia para adicionar, organizar e personalizar seções de qualquer modelo.</p><button type="button" className="cms-secondary-link" disabled={showPublished||!canChange||saving} onClick={()=>{setVisualEditing(true);closeOptionPreview();if(focusMode)setFocusSidebarOpen(false);else inlinePreviewSectionRef.current?.scrollIntoView({block:'start'})}}>Editar seções na prévia</button>{onOpenPages&&<button type="button" className="cms-secondary-link" disabled={onboardingTest||saving} onClick={onOpenPages}>Gerenciar páginas e conteúdo ↗</button>}<small>Em Páginas, organize endereços, seções, conteúdo e publicação de cada página.</small>{previewingPreset?.order&&<button type="button" className="cms-secondary-link" onClick={addRecommendedSections} disabled={showPublished||!canChange||saving}>Adicionar seções recomendadas</button>}</section>}
+        {activeWorkspace === 'content' && <section className="cms-layout-content-tools"><div className="cms-layout-section-heading"><div><p className="cms-eyebrow">ESTRUTURA</p><h2>Páginas e seções</h2></div></div><p className="cms-layout-help">Selecione uma página para vê-la na prévia. Organize o conteúdo aqui ou edite a seção diretamente no site. Tudo faz parte do mesmo rascunho.</p><fieldset disabled={showPublished||!canChange||saving} style={{border:0,padding:0,margin:0,minWidth:0}}><CmsPageComposer integrated value={settings.page_schema} selectedPageId={selectedPreviewPage?.id} onSelectPage={id=>{setPreviewPageId(id);setPreviewFocus('page');setVisualEditing(true);closeOptionPreview()}} onEnable={()=>{setSettings(current=>{if(current.page_schema)return current;const schema=buildPresetPageSchema(null);const sections=schema.pages[0].sections;schema.pages[0].sections=[...sections.slice(0,-1),...(current.custom_sections||[]).map(item=>({id:'custom-'+item.id.slice(0,40),type:'custom',settings:{custom_section_id:item.id}})),...sections.slice(-1)];return {...current,page_schema:schema}})}} onChange={page_schema=>setSettings(current=>({...current,page_schema}))}/><details className="cms-integrated-seo"><summary>SEO da página inicial</summary><CmsPageSeo page={{title:'Página inicial',seo:settings.home_seo}} onChange={home_seo=>setSettings(current=>({...current,home_seo}))}/></details></fieldset><button type="button" className="cms-secondary-link" disabled={showPublished||!canChange||saving} onClick={()=>{setVisualEditing(true);closeOptionPreview();if(focusMode)setFocusSidebarOpen(false);else inlinePreviewSectionRef.current?.scrollIntoView({block:'start'})}}>Editar na prévia ↗</button></section>}
         {activeWorkspace === 'identity' && <section className="cms-layout-color-panel">
           <div className="cms-layout-section-heading"><div><p className="cms-eyebrow">IDENTIDADE VISUAL</p><h2>Cores do portfólio</h2></div><span className="cms-layout-color-chip" style={{background:settings[colorKey('color_accent')]}}/></div>
           <p className="cms-layout-help">Cada tema tem sua própria identidade. Alterar o claro não modifica o escuro, e vice-versa.</p>
