@@ -109,7 +109,7 @@ function parseLayoutPreview(raw) {
         sections: page.sections.filter(section => section && typeof section.id === 'string' && /^[a-z0-9-]{1,48}$/.test(section.id) && allowedBlocks.includes(section.type)).slice(0, 40).map(section => {
           const source = section.settings && typeof section.settings === 'object' && !Array.isArray(section.settings) ? section.settings : {}
           const settings = {}
-          ;['title','eyebrow','body','align','width','position','spacing','artwork_ratio','artwork_fit','layout','category_key','work_title','cta_label','cta_url','image_url','alt','caption','ratio','custom_section_id'].forEach(key => {
+          ;['variant','gallery_mode','title','eyebrow','body','align','width','position','spacing','artwork_ratio','artwork_fit','layout','category_key','work_title','cta_label','cta_url','image_url','alt','caption','ratio','custom_section_id'].forEach(key => {
             if (typeof source[key] === 'string' && source[key].length <= 5000 && (!['cta_url','image_url'].includes(key) || safeUrl(source[key]))) settings[key] = source[key]
           })
           ;['show_description','show_image','show_bio'].forEach(key => { if (typeof source[key] === 'boolean') settings[key] = source[key] })
@@ -122,7 +122,7 @@ function parseLayoutPreview(raw) {
           return {id:section.id,type:section.type,settings,...(items ? {items} : {})}
         })
       }))
-      if (pages.length) safe.page_schema = {version:1,pages}
+      if (pages.length) safe.page_schema = {version:1,pages,...(candidate.page_schema.engine==='modular'?{engine:'modular',...(typeof candidate.page_schema.recipe==='string'&&/^[a-z0-9-]{1,60}$/.test(candidate.page_schema.recipe)?{recipe:candidate.page_schema.recipe}:{})}:{})}
     }
     ;['show_bio_image','show_bio','show_references','show_contact'].forEach(key => {
       if (typeof candidate[key] === 'boolean') safe[key] = candidate[key]
@@ -701,8 +701,8 @@ export default function App() {
       }
       const targets = {
         hero: ['.composer-hero h1', '.hero h1', '.composer-hero', '.hero'],
-        gallery: ['.composer-gallery .obras-lista', '.galeria-grade-global .obras-lista', '.secao .obras-lista', '.composer-gallery', '.galeria-grade-global'],
-        bio: ['.sobre-entrada', '.sobre-secao', '.composer-gallery .obras-lista', '.galeria-grade-global .obras-lista', '.secao .obras-lista'],
+        gallery: ['.modular-gallery .modular-works', '.composer-gallery .obras-lista', '.galeria-grade-global .obras-lista', '.secao .obras-lista', '.composer-gallery', '.galeria-grade-global'],
+        bio: ['.modular-about', '.sobre-entrada', '.sobre-secao', '.composer-gallery .obras-lista', '.galeria-grade-global .obras-lista', '.secao .obras-lista'],
         references: ['.composer-references .referencias-lista', '.composer-references .composer-custom-grid', '.referencias-lista', '.composer-references h2', '#Referências .secao-cabecalho', '#Referências', '#Contato .form-contato', '.rodape, footer'],
         contact: ['#Contato .form-contato', '.secao-contato .form-contato', '#Contato', '#contato', '.rodape, footer'],
         navigation: ['.composer-navigation', '.site-nav'],
@@ -1102,7 +1102,7 @@ export default function App() {
     return (
       <div className="site-shell composer-shell" {...layoutAttributes}>
         {isLayoutPreview && !isCompactLayoutPreview && <div className="layout-preview-banner" role="status">PRÉVIA DE COMPOSIÇÃO · {conteudo.previewContentMode==='fill'?'conteúdo real + exemplos':conteudo.previewContentMode==='example'?'conteúdo fictício':'meu conteúdo'} · não publicado</div>}
-        <FundoFantasma frames={conteudo.frames} />
+        {layout.page_schema.engine!=='modular'&&<FundoFantasma frames={conteudo.frames} />}
         <PageRenderer pages={layout.page_schema.pages} data={{...conteudo, sobre, layout}} preview={isLayoutPreview} renderCustomSection={(section,id)=><PortfolioCustomSections key={id} sections={[{...section,id}]} preview={isLayoutPreview} examples={conteudo.previewSectionExamples} contentMode={conteudo.previewContentMode}/>}/>
         {visualEditing&&isLayoutPreview&&<VisualEditor layout={layout} focusedCanvas={visualFocus}/>}
       </div>

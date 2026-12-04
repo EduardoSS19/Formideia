@@ -32,7 +32,7 @@ export function CmsPageComposer({value,onChange}) {
   const updateItem=(index,patch)=>patchSection(section.id,{items:sectionItems.map((item,itemIndex)=>itemIndex===index?{...item,...patch}:item)})
   const addItem=()=>patchSection(section.id,{items:[...sectionItems,{title:''}]})
   const removeItem=index=>patchSection(section.id,{items:sectionItems.filter((item,itemIndex)=>itemIndex!==index)})
-  const update=pages=>onChange({version:1,pages})
+  const update=pages=>onChange({...schema,version:1,pages})
   const patchPage=(id,patch)=>update(schema.pages.map(item=>item.id===id?{...item,...patch}:item))
   const patchSection=(id,patch)=>update(schema.pages.map(item=>item.id!==page.id?item:{...item,sections:item.sections.map(part=>part.id===id?{...part,...patch}:part)}))
   const patchSettings=(id,patch)=>patchSection(id,{settings:{...section.settings,...patch}})

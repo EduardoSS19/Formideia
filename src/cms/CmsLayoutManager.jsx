@@ -4,6 +4,7 @@ import { autoUpdate, flip, offset, shift, size, useFloating } from '@floating-ui
 import './CmsLayoutManager.css'
 import { SITE_BLOCKS, SITE_FAMILIES } from '../layout/siteLibrary.js'
 import { LAYOUT_PRESETS, buildPresetPageSchema } from '../layout/layoutPresets.js'
+import { mergeRecipe } from '../layout/modularRecipes.js'
 import { FIELDS, GALLERY_VIEW_OPTIONS, COLUMN_GALLERY_MODES, SIDE_CAPTION_MODES, VISUAL_SECTION_TYPES, LOCAL_FIELDS, patchSectionDesign, SECTION_TEMPLATES, SECTION_DESIGNS } from '../layout/visualDesignOptions.js'
 
 const DEFAULTS = {
@@ -87,7 +88,7 @@ function buildPresetSettings(base,preset){
     ...DEFAULTS,
     ...preset.settings,
     custom_sections:base.custom_sections||[],
-    page_schema:base.page_schema??buildPresetPageSchema(preset),
+    page_schema:mergeRecipe(base.page_schema,preset)??buildPresetPageSchema(preset),
     gallery_view_count:preset.settings.gallery_view_count==='2'?'2':'1',
     ...(preset.settings.gallery_view_count==='2'?{gallery_secondary_mode:preset.settings.gallery_secondary_mode||'lista'}:{}),
   }
@@ -397,7 +398,7 @@ export function CmsLayoutManager(){
     setIsComparingPreset(true)
     setPreviewFocus('page')
     closeOptionPreview()
-    setNotice('Personalize “'+preset.title+'” em qualquer aba. Nada é publicado até salvar.')
+    setNotice('Estrutura de “'+preset.title+'” aplicada ao rascunho. Textos, obras, páginas e seções existentes são preservados. Nada é publicado até salvar.')
   }
   const previewLayoutPreset=preset=>{
     startPresetExperiment(preset)

@@ -6,6 +6,8 @@ import { Contato } from '../components/Contato.jsx'
 import { Footer } from '../components/Footer.jsx'
 
 import { SITE_BLOCKS, BLOCK_EXAMPLES } from './siteLibrary.js'
+import { ModularHero, ModularGallery, ModularAbout, ModularReferences, ModularFooter } from './ModularBlocks.jsx'
+import './modular-site.css'
 const SECTION_TYPES = new Set([...Object.keys(SITE_BLOCKS),'hero','about','gallery','featured-work','rich-text','image','references','contact','tattoo-flash','custom'])
 const text = (value, fallback = '') => typeof value === 'string' ? value : fallback
 
@@ -37,6 +39,7 @@ function Section({ section, data, preview, galleryMode, onGalleryModeChange, ren
   if(settings.spacing)style.paddingBlock=({compact:'clamp(1rem,3vw,3rem)',comfortable:'clamp(3rem,7vw,7rem)',spacious:'clamp(5rem,12vw,12rem)'})[settings.spacing]
   if(section.type==='hero')style.alignItems=({left:'flex-start',center:'center',right:'flex-end'})[sectionAlignment]
   const sectionDesign={'data-section-layout':settings.layout||undefined,'data-visual-section':section.id,'data-section-artwork-ratio':settings.artwork_ratio,'data-section-artwork-fit':settings.artwork_fit}
+  const modular=data.layout?.page_schema?.engine==='modular'
   const title = text(settings.title, section.type === 'gallery' ? category?.titulo || 'Trabalhos' : '')
   if (!SECTION_TYPES.has(section.type)) return null
   if(SITE_BLOCKS[section.type]){
@@ -48,6 +51,9 @@ function Section({ section, data, preview, galleryMode, onGalleryModeChange, ren
     if(!preview&&!content.length&&!settings.body)return null
     return <section id={section.id} {...sectionDesign} className={'composer-section composer-business business-'+section.type+' layout-'+design} style={style}><header><h2>{settings.title||block.title}</h2>{settings.body&&<p>{settings.body}</p>}{sample&&content.length>0&&<small className="composer-example-label">Conteúdo de exemplo</small>}</header><div className="composer-business-items">{content.map((item,index)=>design==='accordion'?<details key={index}><summary>{item.title}</summary><p>{item.description}</p></details>:<article key={index}>{item.image_url&&<img src={item.image_url} alt="" loading="lazy"/>}<div>{item.period&&<small>{item.period}</small>}<h3>{item.title}</h3>{item.price&&<strong>{item.price}</strong>}{item.description&&<p>{item.description}</p>}{item.link_url&&<a href={item.link_url}>Saiba mais ↗</a>}</div></article>)}</div></section>
   }
+  if(modular&&section.type==='hero')return <ModularHero section={section} settings={settings} data={data} style={style} attributes={sectionDesign}/>
+  if(modular&&section.type==='about')return <ModularAbout section={section} settings={settings} data={data} style={style} attributes={sectionDesign}/>
+  if(modular&&section.type==='references'&&data.layout?.show_references!==false)return <ModularReferences section={section} settings={settings} items={items} data={data} style={style} attributes={sectionDesign}/>
   if (section.type === 'hero') return <section id={section.id} {...sectionDesign} className={"composer-section composer-hero hero-size-" + (data.layout?.hero_size || "large")} style={style}><span>{text(settings.eyebrow, data.sobre?.frase)}</span><h1>{text(settings.title, data.sobre?.nome)}</h1>{settings.show_description !== false && <p>{text(settings.body, data.sobre?.bio)}</p>}{settings.cta_label && <a className="composer-cta" href={text(settings.cta_url, '#contato')}>{settings.cta_label}</a>}</section>
   if (section.type === 'about') {
     const showImage=data.layout?.show_bio_image??(settings.show_image!==false)
@@ -64,6 +70,7 @@ function Section({ section, data, preview, galleryMode, onGalleryModeChange, ren
       editorial:'Editorial',lista:'Lista editorial',grade:'Grade visual',carousel:'Carrossel horizontal',immersive:'Imersivo',masonry:'Mosaico irregular',filmstrip:'Filme contínuo',timeline:'Linha do tempo',stack:'Cartas empilhadas',spotlight:'Obra em destaque',brutalist:'Brutalista',museum:'Museu contemporâneo',cinematic:'Cinematográfico',swiss:'Grid suíço','tattoo-book':'Catálogo de flashes',
     }[mode]||'Visualização')
     const viewMode=galleryMode||data.layout?.presentation_mode||'editorial'
+    if(modular)return <ModularGallery section={section} settings={settings} data={data} style={style} attributes={sectionDesign} categories={category?[category]:categories} mode={settings.gallery_mode||viewMode} alternate={hasAlternate&&!settings.gallery_mode?[data.layout.presentation_mode,secondaryMode]:null} onModeChange={onGalleryModeChange} label={modeLabel}/>
     const viewProps={modoVisualizacao:viewMode==='grade'?'grade':'lista',modoMosaico:false}
     return <section id={section.id} {...sectionDesign} className={`composer-section composer-gallery composer-gallery-${settings.layout||'editorial'}`} style={style}>
       <header>
@@ -123,10 +130,11 @@ export function PageRenderer({ pages = [], data, preview = false, renderCustomSe
   const activePage = publishedPages.find(page => page.slug === path) || (!path ? publishedPages.find(page => page.slug === 'inicio') || publishedPages[0] : null)
   if (!activePage) return <main className="composer-site composer-not-found"><h1>Esta página não existe.</h1><a href={preview?'/'+window.location.search:'/'}>Voltar ao início</a></main>
   const profile = data.sobre || {}
-  return <main className={"composer-site mode-"+activeGalleryMode+" nav-"+navigationMode+" spacing-"+(data.layout?.section_spacing||"comfortable")+" width-"+(data.layout?.content_width||"standard")} data-gallery-mode={activeGalleryMode} style={{"--composer-gallery-columns":data.layout?.gallery_columns||"3"}} id="topo">
+  const modular=data.layout?.page_schema?.engine==='modular'
+  return <main data-site-engine={modular?'modular':undefined} data-site-recipe={modular?data.layout.page_schema.recipe:undefined} className={(modular?'composer-site modular-site mode-':'composer-site mode-')+activeGalleryMode+" nav-"+navigationMode+" spacing-"+(data.layout?.section_spacing||"comfortable")+" width-"+(data.layout?.content_width||"standard")} data-gallery-mode={activeGalleryMode} style={{"--composer-gallery-columns":data.layout?.gallery_columns||"3"}} id="topo">
     <PortfolioNavigation pages={publishedPages} activePage={activePage} profile={profile} mode={navigationMode} preview={preview}/>
     {(activePage.sections || []).map(section=><Section key={section.id} section={section} data={data} preview={preview} galleryMode={activeGalleryMode} onGalleryModeChange={setActiveGalleryMode} renderCustomSection={renderCustomSection}/>)}
     {activePage.slug==='inicio'&&renderCustomSection&&(data.layout?.custom_sections||[]).filter(item=>!pages.some(page=>page.sections.some(section=>section.settings?.custom_section_id===item.id))).map(item=>renderCustomSection(item,item.id))}
-    <Footer nome={profile.nome} instagram={profile.instagram} email={profile.email} redes={data.redes || []}/>
+    {modular?<ModularFooter profile={profile} links={data.redes||[]}/>:<Footer nome={profile.nome} instagram={profile.instagram} email={profile.email} redes={data.redes || []}/>}
   </main>
 }

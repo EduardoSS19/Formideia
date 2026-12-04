@@ -1,4 +1,5 @@
 import { SITE_BLOCKS, SITE_MODELS } from './siteLibrary.js'
+import { recipeSchema } from './modularRecipes.js'
 
 export const LAYOUT_PRESETS = [
   {
@@ -75,6 +76,8 @@ export const LAYOUT_PRESETS = [
 ]
 
 export function buildPresetPageSchema(preset){
+  const independent=recipeSchema(preset)
+  if(independent)return independent
   // A primeira aplicação de um modelo cria uma estrutura de apresentação
   // editável; páginas já compostas pelo artista sempre têm precedência.
   const sections=[

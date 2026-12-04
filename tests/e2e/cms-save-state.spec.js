@@ -962,3 +962,27 @@ test('studio apresenta os modelos reais do CMS e a demonstração não carrega d
  await page.getByRole('button',{name:'Fechar demonstração'}).click()
  await expect(page.locator('.studio-demo-window')).toHaveCount(0)
 })
+
+test('modelos independentes reorganizam a estrutura e preservam conteúdo sem converter o site publicado',async({page})=>{
+ const original={version:1,pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'apresentacao',type:'hero',settings:{title:'Minha apresentação'}},{id:'obras',type:'gallery',settings:{}},{id:'contato',type:'contact',settings:{}},{id:'nota-autoral',type:'rich-text',settings:{title:'Minha história',body:'Texto que não pode desaparecer'}}]},{id:'sobre',slug:'sobre',title:'Sobre',published:true,sections:[{id:'biografia',type:'rich-text',settings:{body:'Outra página autoral'}}]}]}
+ let saved=null
+ await mockDashboard(page)
+ await page.route('**/api/cms/layout/',route=>{if(route.request().method()==='PATCH')saved=route.request().postDataJSON();return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:saved||{page_schema:original},permissions:{canChange:true}})})})
+ await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Luli Becker',bio:'Arte'},layout:{page_schema:original}})}))
+ await page.goto('/painel',{waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+ const frame=page.frameLocator('iframe[title^="Prévia completa do portfólio"]')
+ await expect(frame.locator('.composer-site')).toBeVisible()
+ await expect(frame.locator('[data-site-engine=modular]')).toHaveCount(0)
+ await page.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:'Modelos'}).click()
+ await page.locator('.cms-layout-preset-card').filter({hasText:'Produto / lançamento'}).getByRole('button',{name:/Visualizar modelo/}).click()
+ await expect(frame.locator('[data-site-engine=modular]')).toHaveAttribute('data-site-recipe','product-launch')
+ await expect(frame.locator('.modular-hero')).toHaveAttribute('data-hero-variant','product')
+ await expect(frame.locator('#nota-autoral')).toContainText('Texto que não pode desaparecer')
+ await expect(frame.locator('.business-pricing')).toHaveCount(1)
+ await expect(frame.locator('.modular-hero h1')).toHaveText('Minha apresentação')
+ expect(saved).toBeNull()
+ await page.getByRole('button',{name:'Voltar sem escolher'}).click()
+ await expect(frame.locator('[data-site-engine=modular]')).toHaveCount(0)
+ expect(saved).toBeNull()
+})

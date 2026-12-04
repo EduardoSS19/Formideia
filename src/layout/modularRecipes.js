@@ -1,0 +1,35 @@
+import {SITE_BLOCKS} from './siteLibrary.js'
+export const RECIPE_DEFINITIONS={"editorial-current":["masthead",["hero","rich-text","gallery","about","references","contact"]],"visual-artist":["split-media",["hero","gallery","featured-work","about","references","contact"]],"illustrator":["chapter",["hero","featured-work","gallery","rich-text","about","contact"]],"photographer":["image-cover",["hero","gallery","image","about","contact"]],"photo-filmstrip":["minimal",["hero","gallery","rich-text","image","contact"]],"designer":["split-media",["hero","features","gallery","featured-work","service-list","about","contact"]],"tattoo-artist":["split-media",["hero","gallery","service-list","faq","contact"]],"tattoo-flashbook":["catalog",["hero","gallery","tattoo-flash","faq","contact"]],"tattoo-studio":["image-cover",["hero","team","service-list","gallery","events","contact"]],"museum-gallery":["chapter",["hero","featured-work","gallery","references","rich-text","contact"]],"brutalist-type":["poster",["hero","gallery","rich-text","featured-work","contact"]],"architecture-journal":["split-media",["hero","featured-work","gallery","service-list","credentials","contact"]],"motion-screen":["image-cover",["hero","featured-work","gallery","articles","contact"]],"craft-object":["catalog",["hero","gallery","featured-work","rich-text","about","contact"]],"professional-profile":["profile",["hero","credentials","features","gallery","contact"]],"consulting-practice":["service",["hero","service-list","features","team","faq","contact"]],"local-business":["storefront",["hero","menu","service-list","image","faq","contact"]],"product-launch":["product",["hero","features","image","pricing","faq","cta","contact"]],"learning-hub":["chapter",["hero","service-list","events","team","faq","contact"]],"editorial-journal":["masthead",["hero","articles","events","credentials","contact"]],"community-center":["mission",["hero","rich-text","features","events","team","cta","contact"]]}
+export const HERO_VARIANTS=[['masthead','Editorial / manchete'],['split-media','Texto e imagem'],['chapter','Abertura de capítulo'],['image-cover','Imagem de capa'],['minimal','Minimalista'],['catalog','Índice de catálogo'],['poster','Cartaz tipográfico'],['profile','Perfil profissional'],['service','Serviços em destaque'],['storefront','Vitrine'],['product','Apresentação de produto'],['mission','Manifesto']]
+const stableIds={hero:'apresentacao',about:'sobre',gallery:'obras',references:'referencias',contact:'contato'}
+const titles={gallery:'Trabalhos',references:'Referências',contact:'Contato'}
+export function recipeSchema(preset){
+ const recipe=RECIPE_DEFINITIONS[preset?.id]
+ if(!recipe)return null
+ const [variant,types]=recipe
+ return {version:1,engine:'modular',recipe:preset.id,pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:types.map(type=>({
+  id:stableIds[type]||'block-'+type,type,settings:{...(type==='hero'?{variant,show_description:true}:SITE_BLOCKS[type]?{title:SITE_BLOCKS[type].title,layout:SITE_BLOCKS[type].layout}:titles[type]?{title:titles[type]}:{}),...(type==='about'?{layout:'image-left'}:{})}
+ }))}]}
+}
+// Existing pages, IDs, text and items are never discarded. A recipe reorders
+// existing blocks by type and supplies missing structural blocks without fake data.
+export function mergeRecipe(existing,preset){
+ const next=recipeSchema(preset)
+ if(!next)return existing
+ if(!existing?.pages?.length)return next
+ const home=existing.pages.find(page=>page.slug==='inicio')||existing.pages[0]
+ const used=new Set()
+ const sections=[]
+ const takeId=type=>{const base='block-'+type;let id=base,n=1;while(home.sections.some(s=>s.id===id)||sections.some(s=>s.id===id))id=base+'-'+n++;return id}
+ for(const block of next.pages[0].sections){
+  const previous=home.sections.find(s=>s.type===block.type&&!used.has(s.id))
+  if(previous){
+   used.add(previous.id)
+   // Recipe changes structural variants, but authored fields and content remain.
+   sections.push({...previous,settings:{...block.settings,...previous.settings,...(block.type==='hero'?{variant:block.settings.variant}:{})}})
+  }else if(home.sections.length+sections.filter(s=>!home.sections.some(old=>old.id===s.id)).length<40){
+   sections.push({...block,id:home.sections.some(s=>s.id===block.id)?takeId(block.type):block.id})
+  }
+ }
+ return {...existing,engine:'modular',recipe:preset.id,pages:existing.pages.map(page=>page.id===home.id?{...page,sections:[...sections,...home.sections.filter(s=>!used.has(s.id))]}:page)}
+}

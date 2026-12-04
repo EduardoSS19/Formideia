@@ -3,7 +3,9 @@ import re
 
 SITE_BLOCK_TYPES = {"service-list", "credentials", "team", "faq", "pricing", "events", "articles", "features", "menu", "cta"}
 PAGE_SECTION_TYPES = SITE_BLOCK_TYPES | {"hero", "about", "gallery", "featured-work", "rich-text", "image", "references", "contact", "tattoo-flash", "custom"}
-PAGE_SETTING_LIMITS = {"title":180,"eyebrow":100,"body":5000,"align":20,"width":20,"position":20,"spacing":20,"artwork_ratio":20,"artwork_fit":20,"layout":30,"category_key":50,"work_title":150,"show_description":None,"show_image":None,"show_bio":None,"cta_label":80,"cta_url":500,"image_url":500,"alt":180,"caption":300,"ratio":20,"custom_section_id":48}
+MODULAR_HERO_VARIANTS = {"masthead","split-media","chapter","image-cover","minimal","catalog","poster","profile","service","storefront","product","mission"}
+MODULAR_GALLERY_MODES = {"editorial","lista","grade","carousel","immersive","masonry","filmstrip","timeline","stack","spotlight","brutalist","museum","cinematic","swiss","tattoo-book"}
+PAGE_SETTING_LIMITS = {"variant":30,"gallery_mode":30,"title":180,"eyebrow":100,"body":5000,"align":20,"width":20,"position":20,"spacing":20,"artwork_ratio":20,"artwork_fit":20,"layout":30,"category_key":50,"work_title":150,"show_description":None,"show_image":None,"show_bio":None,"cta_label":80,"cta_url":500,"image_url":500,"alt":180,"caption":300,"ratio":20,"custom_section_id":48}
 PAGE_ITEM_FIELDS = {
     "tattoo-flash": {"size":80,"placement":120,"price":100,"status":120},
     "references": {"period":100,"venue":180,"location":180},
@@ -81,6 +83,10 @@ def normalize_page_schema(value):
                 if not isinstance(candidate, str):
                     continue
                 candidate = candidate.strip()
+                if key == "variant" and (section_type != "hero" or candidate not in MODULAR_HERO_VARIANTS):
+                    continue
+                if key == "gallery_mode" and (section_type != "gallery" or candidate not in MODULAR_GALLERY_MODES):
+                    continue
                 if key == "align" and candidate not in PAGE_ALIGNMENTS:
                     continue
                 if key == "width" and candidate not in PAGE_WIDTHS:
@@ -103,4 +109,12 @@ def normalize_page_schema(value):
                 normalized_section["items"] = normalize_page_items(section_type, section.get("items"))
             sections.append(normalized_section)
         pages.append({"id":page_id,"slug":slug,"title":title.strip()[:100],"published":page.get("published") is not False,"sections":sections})
-    return {"version":1,"pages":pages} if pages else None
+    if not pages:
+        return None
+    result = {"version":1,"pages":pages}
+    if value.get("engine") == "modular":
+        result["engine"] = "modular"
+        recipe = value.get("recipe")
+        if isinstance(recipe, str) and re.fullmatch(r"[a-z0-9-]{1,60}", recipe):
+            result["recipe"] = recipe
+    return result

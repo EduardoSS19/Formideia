@@ -48,6 +48,7 @@ export const FIELDS = [
 ]
 
 import { SITE_BLOCKS, BLOCK_LAYOUT_LABELS } from './siteLibrary.js'
+import { HERO_VARIANTS } from './modularRecipes.js'
 export const VISUAL_SECTION_TYPES={...Object.fromEntries(Object.entries(SITE_BLOCKS).map(([id,block])=>[id,block.title])),hero:'Apresentação',about:'Biografia',gallery:'Galeria',references:'Referências',contact:'Contato','rich-text':'Texto editorial',image:'Imagem','featured-work':'Obra em destaque','tattoo-flash':'Coleção de flashes',custom:'Seção adicional'}
 export const LOCAL_FIELDS=[
  {name:'position',title:'Posição desta seção',options:[['','Herdar do portfólio'],['left','À esquerda'],['center','Centralizada'],['right','À direita']]},
@@ -56,8 +57,9 @@ export const LOCAL_FIELDS=[
  {name:'spacing',title:'Espaçamento desta seção',options:[['','Herdar do portfólio'],['compact','Compacto'],['comfortable','Confortável'],['spacious','Generoso']]},
 ]
 export const TYPE_FIELDS={
+ hero:[{name:'variant',title:'Composição da abertura',options:HERO_VARIANTS}],
  ...Object.fromEntries(Object.entries(SITE_BLOCKS).map(([id,block])=>[id,[{name:'layout',title:'Formato da seção',options:block.layouts.map(value=>[value,BLOCK_LAYOUT_LABELS[value]])}]])),
- gallery:[{name:'artwork_ratio',title:'Proporção das obras desta seção',options:[['','Herdar'],['auto','Do modelo'],['landscape','Paisagem'],['square','Quadrada'],['portrait','Retrato'],['panorama','Panorâmica']]},{name:'artwork_fit',title:'Enquadramento desta seção',options:[['','Herdar'],['auto','Do modelo'],['contain','Imagem inteira'],['cover','Preencher']]}],
+ gallery:[{name:'gallery_mode',title:'Experiência desta galeria',options:[['','Herdar do site'],...GALLERY_VIEW_OPTIONS.map(([value,label])=>[value,label])]}, {name:'artwork_ratio',title:'Proporção das obras desta seção',options:[['','Herdar'],['auto','Do modelo'],['landscape','Paisagem'],['square','Quadrada'],['portrait','Retrato'],['panorama','Panorâmica']]},{name:'artwork_fit',title:'Enquadramento desta seção',options:[['','Herdar'],['auto','Do modelo'],['contain','Imagem inteira'],['cover','Preencher']]}],
  about:[{name:'layout',title:'Disposição da biografia',options:[['','Padrão'],['image-left','Imagem à esquerda'],['image-right','Imagem à direita'],['stacked','Imagem acima']]}],
  references:[{name:'layout',title:'Design das referências',options:[['','Padrão'],['list','Lista'],['cards','Cartões'],['timeline','Linha do tempo']]}],
  contact:[{name:'layout',title:'Design do contato',options:[['','Padrão'],['stacked','Centralizado'],['split','Título e formulário lado a lado']]}],
