@@ -1399,3 +1399,8 @@
 .cms-layout-page:not(.cms-layout-focus-mode) .cms-layout-workspace-nav{scroll-margin-top:140px}
 .cms-layout-page:not(.cms-layout-focus-mode) .cms-layout-workspace-nav button{scroll-margin-top:140px}
 @media(max-width:760px){.cms-layout-page .cms-layout-canvas-toolbar,.cms-layout-page.cms-layout-focus-mode .cms-layout-canvas-toolbar{right:6px;bottom:6px;max-width:calc(100% - 12px)}.cms-layout-page .cms-layout-canvas-toolbar.canvas-controls-open{max-width:min(290px,calc(100% - 12px))}.cms-layout-page .cms-layout-focus-actions .cms-primary-button .cms-save-label{display:none}.cms-layout-page .cms-layout-focus-actions .cms-primary-button{min-width:44px;width:44px;padding:0;justify-content:center}.cms-layout-page .cms-layout-workspace-nav:not(.cms-focus-rail){display:flex;overflow-x:auto;gap:4px}.cms-layout-page .cms-layout-workspace-nav:not(.cms-focus-rail)>button{flex:0 0 44px;width:44px;height:44px;padding:0;justify-content:center}.cms-layout-page .cms-layout-workspace-nav:not(.cms-focus-rail) .cms-workspace-nav-copy{display:none}}
+
+/* Keep the active control unmistakable without changing its footprint. */
+.cms-layout-page :is(.cms-layout-canvas-toolbar,.cms-layout-preview-devices,.cms-layout-workspace-nav,.cms-model-demo-controls) button:is([aria-pressed="true"],[aria-current="page"],.active){outline:2px solid #b5d897;outline-offset:-3px;box-shadow:inset 0 0 0 1px #20251f;background-color:#394a32;color:#f3f8ec}
+.cms-layout-page :is(.cms-layout-canvas-toolbar,.cms-layout-preview-devices,.cms-layout-workspace-nav,.cms-model-demo-controls) button:focus-visible{outline:2px dashed #e7f1dc;outline-offset:2px}
+.cms-layout-page .cms-layout-canvas-toolbar .cms-canvas-tools-toggle{order:100}
