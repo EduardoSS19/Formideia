@@ -18,12 +18,16 @@ function Section({ section, data, preview, galleryMode, onGalleryModeChange, ren
   const items = savedItems.length ? savedItems : custom?.items?.length ? custom.items : preview ? (data.previewSectionExamples?.[section.type] || []) : []
   const contentWidth=settings.width||data.layout?.content_width||'standard'
   const sectionAlignment=settings.align||(section.type==='hero'?data.layout?.hero_alignment:'left')||'left'
-  const style = { '--section-width': contentWidth === 'wide' ? 'min(100% - 3rem, 1600px)' : contentWidth === 'compact' || contentWidth === 'narrow' ? 'min(100% - 3rem, 760px)' : 'min(100% - 3rem, 1180px)', '--section-align': sectionAlignment === 'center' ? 'center' : sectionAlignment === 'right' ? 'right' : 'left' }
-  if(settings.width)style.width=style['--section-width']
+  const widths={compact:'760px',narrow:'760px',standard:'1180px',wide:'1600px',full:'100%',edge:'100%'}
+  const style = { '--section-max':widths[contentWidth]||widths.standard, '--section-align':sectionAlignment, '--section-gutter':contentWidth==='edge'?'0px':undefined }
+  const position=settings.position||data.layout?.content_position||'center'
+  style.marginInlineStart=position==='left'?'var(--resolved-section-gutter)': 'auto'
+  style.marginInlineEnd=position==='right'?'var(--resolved-section-gutter)': 'auto'
+  if(settings.width)style['--section-max']=widths[settings.width]||widths.standard
   if(settings.align)style.textAlign=sectionAlignment
   if(settings.spacing)style.paddingBlock=({compact:'clamp(1rem,3vw,3rem)',comfortable:'clamp(3rem,7vw,7rem)',spacious:'clamp(5rem,12vw,12rem)'})[settings.spacing]
-  if(section.type==='hero'&&settings.align)style.alignItems=({left:'flex-start',center:'center',right:'flex-end'})[settings.align]
-  const sectionDesign={'data-section-layout':settings.layout||undefined,'data-visual-section':section.id}
+  if(section.type==='hero')style.alignItems=({left:'flex-start',center:'center',right:'flex-end'})[sectionAlignment]
+  const sectionDesign={'data-section-layout':settings.layout||undefined,'data-visual-section':section.id,'data-section-artwork-ratio':settings.artwork_ratio,'data-section-artwork-fit':settings.artwork_fit}
   const title = text(settings.title, section.type === 'gallery' ? category?.titulo || 'Trabalhos' : '')
   if (!SECTION_TYPES.has(section.type)) return null
   if (section.type === 'hero') return <section id={section.id} {...sectionDesign} className={"composer-section composer-hero hero-size-" + (data.layout?.hero_size || "large")} style={style}><span>{text(settings.eyebrow, data.sobre?.frase)}</span><h1>{text(settings.title, data.sobre?.nome)}</h1>{settings.show_description !== false && <p>{text(settings.body, data.sobre?.bio)}</p>}{settings.cta_label && <a className="composer-cta" href={text(settings.cta_url, '#contato')}>{settings.cta_label}</a>}</section>
@@ -42,7 +46,7 @@ function Section({ section, data, preview, galleryMode, onGalleryModeChange, ren
       editorial:'Editorial',lista:'Lista editorial',grade:'Grade visual',carousel:'Carrossel horizontal',immersive:'Imersivo',masonry:'Mosaico irregular',filmstrip:'Filme contínuo',timeline:'Linha do tempo',stack:'Cartas empilhadas',spotlight:'Obra em destaque',brutalist:'Brutalista',museum:'Museu contemporâneo',cinematic:'Cinematográfico',swiss:'Grid suíço','tattoo-book':'Catálogo de flashes',
     }[mode]||'Visualização')
     const viewMode=galleryMode||data.layout?.presentation_mode||'editorial'
-    const viewProps={modoVisualizacao:viewMode==='grade'?'grade':'lista',modoMosaico:viewMode==='masonry'}
+    const viewProps={modoVisualizacao:viewMode==='grade'?'grade':'lista',modoMosaico:false}
     return <section id={section.id} {...sectionDesign} className={`composer-section composer-gallery composer-gallery-${settings.layout||'editorial'}`} style={style}>
       <header>
         <span>{text(settings.eyebrow,'PORTFÓLIO')}</span>

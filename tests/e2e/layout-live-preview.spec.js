@@ -725,3 +725,43 @@ test('prévia de hover foca a seção alterada sem capturar interação', async 
   })).toBe('ready')
   await expect.poll(() => frame.evaluate(element => getComputedStyle(element).pointerEvents)).toBe('none')
 })
+
+test('todos os modelos compostos mantêm títulos e obras no canvas em desktop, tablet e celular', async ({page})=>{
+ await openLiveLayoutPreview(page)
+ const models=[['editorial-current','editorial','curtain'],['visual-artist','masonry','rail'],['illustrator','stack','index'],['photographer','immersive','sidebar'],['photo-filmstrip','filmstrip','dock'],['designer','swiss','index'],['tattoo-artist','carousel','dropdown'],['tattoo-flashbook','tattoo-book','dropdown'],['tattoo-studio','spotlight','sidebar'],['museum-gallery','museum','rail'],['brutalist-type','brutalist','dropdown'],['architecture-journal','timeline','rail'],['motion-screen','cinematic','dock'],['craft-object','grade','dropdown']]
+ const schema={version:1,pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'apresentacao',type:'hero',settings:{title:'Um título de apresentação bastante longo para testar o limite do espaço disponível'}},{id:'obras',type:'gallery',settings:{}},{id:'contato',type:'contact',settings:{}}]}]}
+ test.setTimeout(120000)
+ for(const width of [1440,768,320]){
+  await page.setViewportSize({width,height:900})
+  for(const [id,mode,nav] of models){
+   await sendSettings(page,{page_schema:schema,presentation_mode:mode,navigation_mode:nav,content_width:'full',heading_scale:'large'},'page',mode,false,id)
+   await expect(page.locator('.composer-site')).toHaveAttribute('data-gallery-mode',mode)
+   const geometry=await page.evaluate(()=>{
+    const title=document.querySelector('.composer-hero h1'),section=document.querySelector('.composer-gallery'),card=document.querySelector('.composer-gallery .obra'),image=card?.querySelector('.obra-galeria')
+    const fits=element=>{if(!element)return false;const rect=element.getBoundingClientRect();return rect.left>=-2&&rect.right<=innerWidth+2&&rect.width>0}
+    return {title:fits(title),gallery:fits(section),textFits:title.scrollWidth<=title.clientWidth+2,card:fits(card),imageWidth:image?.getBoundingClientRect().width||0,pageFits:document.documentElement.scrollWidth<=innerWidth+2}
+   })
+   expect.soft(geometry.title,id+' title '+width).toBe(true)
+   expect.soft(geometry.gallery,id+' gallery '+width).toBe(true)
+   expect.soft(geometry.textFits,id+' text '+width).toBe(true)
+   expect.soft(geometry.card,id+' card '+width).toBe(true)
+   expect.soft(geometry.imageWidth,id+' image '+width).toBeGreaterThan(100)
+   expect.soft(geometry.pageFits,id+' page '+width).toBe(true)
+  }
+ }
+})
+test('largura, posição e enquadramento são alterações reais e não apenas atributos',async({page})=>{
+ await openLiveLayoutPreview(page)
+ await page.setViewportSize({width:1440,height:900})
+ const schema={version:1,pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'obras',type:'gallery',settings:{}}]}]}
+ await sendSettings(page,{page_schema:schema,presentation_mode:'lista',content_width:'compact',content_position:'left',artwork_fit:'contain'},'page','lista')
+ const section=page.locator('.composer-gallery')
+ await expect(section).toBeVisible()
+ const compact=await section.boundingBox()
+ await expect(page.locator('.composer-gallery .obra-imagem img').first()).toHaveCSS('object-fit','contain')
+ await sendSettings(page,{page_schema:schema,content_width:'full',content_position:'center',artwork_fit:'cover'},'page','lista')
+ await expect.poll(async()=>(await section.boundingBox()).width).toBeGreaterThan(compact.width+300)
+ await expect(page.locator('.composer-gallery .obra-imagem img').first()).toHaveCSS('object-fit','cover')
+ await sendSettings(page,{page_schema:schema,content_width:'compact',content_position:'right'},'page','lista')
+ await expect.poll(async()=>(await section.boundingBox()).x).toBeGreaterThan(compact.x+250)
+})

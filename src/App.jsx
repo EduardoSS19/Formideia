@@ -19,6 +19,7 @@ import { StudioManager } from './studio/StudioManager.jsx'
 import './layout/page-renderer.css'
 
 const DEFAULT_LAYOUT_SETTINGS = {
+  content_position:'center',page_gutter:'normal',heading_scale:'normal',body_scale:'normal',artwork_ratio:'auto',artwork_fit:'auto',artwork_scale:'normal',artwork_gap:'normal',caption_style:'auto',
   content_width: 'standard',
   hero_alignment: 'center',
   hero_size: 'large',
@@ -51,7 +52,16 @@ const DEFAULT_LAYOUT_SETTINGS = {
 }
 
 const LAYOUT_PREVIEW_CHOICES = {
-  content_width: ['compact', 'standard', 'wide'],
+  content_position: ["center","left","right"],
+  page_gutter: ["tight","normal","generous"],
+  heading_scale: ["small","normal","large"],
+  body_scale: ["small","normal","large"],
+  artwork_ratio: ["auto","landscape","square","portrait","panorama"],
+  artwork_fit: ["auto","contain","cover"],
+  artwork_scale: ["small","normal","large"],
+  artwork_gap: ["tight","normal","generous"],
+  caption_style: ["auto","below","side"],
+  content_width: ['compact', 'standard', 'wide', 'full', 'edge'],
   hero_alignment: ['center', 'left'],
   hero_size: ['compact', 'large'],
   section_spacing: ['compact', 'comfortable', 'spacious'],
@@ -97,7 +107,7 @@ function parseLayoutPreview(raw) {
         sections: page.sections.filter(section => section && typeof section.id === 'string' && /^[a-z0-9-]{1,48}$/.test(section.id) && allowedBlocks.includes(section.type)).slice(0, 40).map(section => {
           const source = section.settings && typeof section.settings === 'object' && !Array.isArray(section.settings) ? section.settings : {}
           const settings = {}
-          ;['title','eyebrow','body','align','width','spacing','layout','category_key','work_title','cta_label','cta_url','image_url','alt','caption','ratio','custom_section_id'].forEach(key => {
+          ;['title','eyebrow','body','align','width','position','spacing','artwork_ratio','artwork_fit','layout','category_key','work_title','cta_label','cta_url','image_url','alt','caption','ratio','custom_section_id'].forEach(key => {
             if (typeof source[key] === 'string' && source[key].length <= 5000 && (!['cta_url','image_url'].includes(key) || safeUrl(source[key]))) settings[key] = source[key]
           })
           ;['show_description','show_image','show_bio'].forEach(key => { if (typeof source[key] === 'boolean') settings[key] = source[key] })
@@ -180,8 +190,8 @@ function getLayoutPreviewDemo(layout = {}, previewPresetId = null) {
     .find(id => sections.some(section => String(section.id).includes('preset-' + id + '-')))
   const isTattoo = ['tattoo-artist','tattoo-flashbook','tattoo-studio'].includes(preset) || sectionTypes.includes('tattoo-flash') || sectionTypes.includes('tattoo-booking') || sectionTypes.includes('healed-work')
   const isStudio = preset === 'tattoo-studio' || sectionTypes.includes('studio-team')
-  const isPhoto = ['photographer','photo-filmstrip'].includes(preset) || (!preset && ['immersive','filmstrip'].includes(layout.presentation_mode))
-  const isDesign = ['designer','brutalist-type'].includes(preset) || (!preset && ['carousel','swiss','brutalist'].includes(layout.presentation_mode) && layout.default_theme === 'claro')
+  const isPhoto = ['photographer','photo-filmstrip','architecture-journal'].includes(preset) || (!preset && ['immersive','filmstrip'].includes(layout.presentation_mode))
+  const isDesign = ['designer','brutalist-type','motion-screen'].includes(preset) || (!preset && ['carousel','swiss','brutalist'].includes(layout.presentation_mode) && layout.default_theme === 'claro')
   const isIllustration = preset === 'illustrator' || (!preset && layout.presentation_mode === 'masonry' && layout.default_theme === 'claro')
 
   const profiles = {
@@ -309,9 +319,19 @@ function getLayoutPreviewDemo(layout = {}, previewPresetId = null) {
     ],
   }
 
-  const variant = isStudio ? 'studio' : isTattoo ? 'tattoo' : isPhoto ? 'photo' : isDesign ? 'design' : isIllustration ? 'illustration' : ['visual-artist','museum-gallery'].includes(preset) ? 'visual' : 'editorial'
-  const profile = profiles[variant]
-  const works = artwork[variant]
+  const variant = isStudio ? 'studio' : isTattoo ? 'tattoo' : isPhoto ? 'photo' : isDesign ? 'design' : isIllustration ? 'illustration' : ['visual-artist','museum-gallery','craft-object'].includes(preset) ? 'visual' : 'editorial'
+  const profilesByPreset={
+    'architecture-journal':{nome:'Estúdio Horizonte',frase:'Arquitetura · Espaços · Paisagem',bio:'Estúdio de arquitetura e interiores dedicado a espaços de convivência, materialidade e luz natural. Projetos demonstrativos de habitação, cultura e paisagismo.'},
+    'motion-screen':{nome:'Frame Aberto',frase:'Audiovisual · Motion · Experimentação',bio:'Coletivo de audiovisual e animação. Cria narrativas em movimento, estudos de ritmo e experiências visuais para projetos culturais.'},
+    'craft-object':{nome:'Ateliê Matéria',frase:'Cerâmica · Objetos · Design artesanal',bio:'Ateliê de objetos autorais em pequena série. Investiga o gesto manual, a textura dos materiais e a relação entre forma e uso.'}
+  }
+  const profile = {...profiles[variant],...(profilesByPreset[preset]||{})}
+  const worksByPreset={
+    'architecture-journal':[['Casa entre jardins','Residência · Estudo de luz e ventilação'],['Pavilhão aberto','Equipamento cultural · Estrutura e paisagem'],['Interiores em camadas','Interiores · Materialidade e circulação'],['Praça de encontros','Espaço público · Percursos e vegetação']],
+    'motion-screen':[['Cor em movimento','Motion design · Estudos de cor e ritmo'],['Entre quadros','Curta experimental · Direção de arte'],['Sinais','Animação · Linguagem gráfica'],['Frequência','Vídeo experimental · Montagem e textura']],
+    'craft-object':[['Vaso de terra','Cerâmica · Série de objetos utilitários'],['Superfícies táteis','Escultura · Estudos de textura'],['Forma em equilíbrio','Objeto · Produção artesanal'],['Pequeno inventário','Coleção · Peças de pequena escala']]
+  }
+  const works = artwork[variant].map((work,index)=>worksByPreset[preset]?.[index]?{...work,titulo:worksByPreset[preset][index][0],descricao:worksByPreset[preset][index][1],detalhe:'Projeto demonstrativo'}:work)
   const categoryNames = {
     editorial:['Pintura e experimentação','Fotografia e paisagem','Desenho e gravura'],
     visual:['Pintura e matéria','Escultura e instalação','Intervenções e projetos'],
@@ -321,7 +341,8 @@ function getLayoutPreviewDemo(layout = {}, previewPresetId = null) {
     tattoo:['Tatuagens autorais','Projetos personalizados','Detalhes e estudos'],
     studio:['Trabalhos do estúdio','Artistas residentes','Flash coletivo'],
   }[variant]
-  const categories = categoryNames.map((title,index) => ({
+  const audienceCategories=({'architecture-journal':['Residencial','Interiores','Espaços culturais'],'motion-screen':['Filmes e narrativas','Motion design','Experimentações'],'craft-object':['Cerâmica utilitária','Objetos escultóricos','Pequenas séries']})[preset]||categoryNames
+  const categories = audienceCategories.map((title,index) => ({
     titulo:title,
     chave:title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''),
     animacao:variant === 'photo' ? 'fotografia' : variant === 'illustration' ? 'desenho' : variant === 'tattoo' || variant === 'studio' ? 'obra' : index === 1 ? 'gravura' : 'obra',
@@ -982,6 +1003,15 @@ export default function App() {
     style: { ...layoutColors, background: effectiveColors.color_background, color: readableText },
     'data-layout-preview': isLayoutPreview ? 'true' : undefined,
     'data-layout-width': layout.content_width,
+    'data-layout-content-position': layout.content_position || DEFAULT_LAYOUT_SETTINGS.content_position,
+    'data-layout-page-gutter': layout.page_gutter || DEFAULT_LAYOUT_SETTINGS.page_gutter,
+    'data-layout-heading-scale': layout.heading_scale || DEFAULT_LAYOUT_SETTINGS.heading_scale,
+    'data-layout-body-scale': layout.body_scale || DEFAULT_LAYOUT_SETTINGS.body_scale,
+    'data-layout-artwork-ratio': layout.artwork_ratio || DEFAULT_LAYOUT_SETTINGS.artwork_ratio,
+    'data-layout-artwork-fit': layout.artwork_fit || DEFAULT_LAYOUT_SETTINGS.artwork_fit,
+    'data-layout-artwork-scale': layout.artwork_scale || DEFAULT_LAYOUT_SETTINGS.artwork_scale,
+    'data-layout-artwork-gap': layout.artwork_gap || DEFAULT_LAYOUT_SETTINGS.artwork_gap,
+    'data-layout-caption-style': layout.caption_style || DEFAULT_LAYOUT_SETTINGS.caption_style,
     'data-layout-hero-align': layout.hero_alignment,
     'data-layout-hero-size': layout.hero_size,
     'data-layout-spacing': layout.section_spacing,

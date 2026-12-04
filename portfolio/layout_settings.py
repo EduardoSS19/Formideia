@@ -3,6 +3,15 @@ from .page_schema import normalize_page_schema
 import re
 
 DEFAULT_LAYOUT_SETTINGS = {
+    "content_position": "center",
+    "page_gutter": "normal",
+    "heading_scale": "normal",
+    "body_scale": "normal",
+    "artwork_ratio": "auto",
+    "artwork_fit": "auto",
+    "artwork_scale": "normal",
+    "artwork_gap": "normal",
+    "caption_style": "auto",
     "content_width": "standard",
     "hero_alignment": "center",
     "hero_size": "large",
@@ -35,7 +44,16 @@ DEFAULT_LAYOUT_SETTINGS = {
     "page_schema": None,
 }
 LAYOUT_SETTING_CHOICES = {
-    "content_width": {"compact", "standard", "wide"},
+    "content_position": {"center", "left", "right"},
+    "page_gutter": {"tight", "normal", "generous"},
+    "heading_scale": {"small", "normal", "large"},
+    "body_scale": {"small", "normal", "large"},
+    "artwork_ratio": {"auto", "landscape", "square", "portrait", "panorama"},
+    "artwork_fit": {"auto", "contain", "cover"},
+    "artwork_scale": {"small", "normal", "large"},
+    "artwork_gap": {"tight", "normal", "generous"},
+    "caption_style": {"auto", "below", "side"},
+    "content_width": {"compact", "standard", "wide", "full", "edge"},
     "hero_alignment": {"center", "left"},
     "hero_size": {"compact", "large"},
     "section_spacing": {"compact", "comfortable", "spacious"},

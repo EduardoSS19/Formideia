@@ -18,7 +18,16 @@ export const GALLERY_VIEW_OPTIONS = [
 // Only modes whose public renderer consumes gallery_columns expose this field.
 export const COLUMN_GALLERY_MODES=new Set(['grade','masonry','brutalist'])
 export const FIELDS = [
-  {group:'composition',name:'content_width',title:'Largura do conteúdo',description:'Define quanto espaço o conteúdo ocupa em telas maiores.',options:[['compact','Enxuto','Mais foco e respiro lateral'],['standard','Equilibrado','Proporção atual'],['wide','Amplo','Mais espaço para imagens']]},
+  {"group":"composition","name":"content_position","title":"Posição do conteúdo na página","description":"Desloca a composição inteira, não apenas o texto.","options":[["center","Centralizado","Margens simétricas"],["left","Ancorado à esquerda","Espaço negativo à direita"],["right","Ancorado à direita","Espaço negativo à esquerda"]]},
+  {"group":"composition","name":"page_gutter","title":"Margens laterais","description":"Controle o respiro entre conteúdo e bordas.","options":[["tight","Mínimas","Aproveita mais a tela"],["normal","Equilibradas","Respiro confortável"],["generous","Generosas","Moldura editorial"]]},
+  {"group":"composition","name":"heading_scale","title":"Escala dos títulos","description":"Altera os títulos sem cortar palavras ou esconder texto.","options":[["small","Discreta","Prioriza a obra"],["normal","Equilibrada","Escala da direção artística"],["large","Expressiva","Tipografia em destaque"]]},
+  {"group":"composition","name":"body_scale","title":"Tamanho dos textos","description":"Ajusta descrições e biografia mantendo legibilidade.","options":[["small","Compacto","Textos de apoio"],["normal","Confortável","Leitura equilibrada"],["large","Ampliado","Mais presença para a narrativa"]]},
+  {"group":"composition","name":"artwork_ratio","title":"Proporção das imagens","description":"Escolha a moldura das obras; automático preserva as proporções do modelo.","options":[["auto","Do modelo","Composição original"],["landscape","Paisagem","16:10"],["square","Quadrada","1:1"],["portrait","Retrato","4:5"],["panorama","Panorâmica","21:9"]]},
+  {"group":"composition","name":"artwork_fit","title":"Enquadramento das imagens","description":"Decida se a imagem inteira deve aparecer ou preencher a moldura.","options":[["auto","Do modelo","Preserva a direção artística"],["contain","Imagem inteira","Sem recorte"],["cover","Preencher moldura","Recorte proporcional"]]},
+  {"group":"composition","name":"artwork_scale","title":"Presença das obras","description":"Ajusta a altura das imagens e a escala dos cartões.","options":[["small","Contida","Mais projetos visíveis"],["normal","Equilibrada","Escala do modelo"],["large","Monumental","Mais destaque à imagem"]]},
+  {"group":"composition","name":"artwork_gap","title":"Distância entre obras","description":"Independente do espaçamento entre seções.","options":[["tight","Próximas","Ritmo compacto"],["normal","Equilibradas","Respiro regular"],["generous","Separadas","Intervalos amplos"]]},
+  {"group":"composition","name":"caption_style","title":"Apresentação das informações","description":"Controle a disposição visual das legendas sem remover informações.","options":[["auto","Do modelo","Composição original"],["below","Abaixo da imagem","Leitura vertical"],["side","Ao lado da imagem","Leitura editorial em formatos amplos"]]},
+  {group:'composition',name:'content_width',title:'Largura do conteúdo',description:'Define quanto espaço o conteúdo ocupa em telas maiores.',options:[['compact','Enxuto','Mais foco e respiro lateral'],['standard','Equilibrado','Proporção atual'],['wide','Amplo','Mais espaço para imagens'],['full','Toda a largura','Ocupa a área disponível'],['edge','De borda a borda','Sem limite máximo']]},
   {group:'composition',name:'hero_alignment',title:'Alinhamento da apresentação',description:'Escolha como o nome e a frase aparecem no topo.',options:[['center','Centralizado','Composição simétrica'],['left','À esquerda','Composição editorial']]},
   {group:'composition',name:'hero_size',title:'Altura da apresentação',description:'Controla o espaço reservado ao cabeçalho inicial.',options:[['compact','Compacta','Chega mais rápido ao conteúdo'],['large','Expandida','Dá destaque à identidade']]},
   {group:'composition',name:'section_spacing',title:'Espaçamento entre seções',description:'Ajusta o ritmo vertical entre as partes do portfólio.',options:[['compact','Compacto','Mais conteúdo na tela'],['comfortable','Confortável','Equilíbrio e respiro'],['spacious','Generoso','Mais espaço entre projetos']]},
@@ -39,11 +48,13 @@ export const FIELDS = [
 
 export const VISUAL_SECTION_TYPES={hero:'Apresentação',about:'Biografia',gallery:'Galeria',references:'Referências',contact:'Contato','rich-text':'Texto editorial',image:'Imagem','featured-work':'Obra em destaque','tattoo-flash':'Coleção de flashes',custom:'Seção adicional'}
 export const LOCAL_FIELDS=[
- {name:'width',title:'Largura desta seção',options:[['','Herdar do portfólio'],['narrow','Enxuta'],['standard','Equilibrada'],['wide','Ampla']]},
+ {name:'position',title:'Posição desta seção',options:[['','Herdar do portfólio'],['left','À esquerda'],['center','Centralizada'],['right','À direita']]},
+ {name:'width',title:'Largura desta seção',options:[['','Herdar do portfólio'],['narrow','Enxuta'],['standard','Equilibrada'],['wide','Ampla'],['full','Toda a largura'],['edge','De borda a borda']]},
  {name:'align',title:'Alinhamento desta seção',options:[['','Herdar do portfólio'],['left','Esquerda'],['center','Centro'],['right','Direita']]},
  {name:'spacing',title:'Espaçamento desta seção',options:[['','Herdar do portfólio'],['compact','Compacto'],['comfortable','Confortável'],['spacious','Generoso']]},
 ]
 export const TYPE_FIELDS={
+ gallery:[{name:'artwork_ratio',title:'Proporção das obras desta seção',options:[['','Herdar'],['auto','Do modelo'],['landscape','Paisagem'],['square','Quadrada'],['portrait','Retrato'],['panorama','Panorâmica']]},{name:'artwork_fit',title:'Enquadramento desta seção',options:[['','Herdar'],['auto','Do modelo'],['contain','Imagem inteira'],['cover','Preencher']]}],
  about:[{name:'layout',title:'Disposição da biografia',options:[['','Padrão'],['image-left','Imagem à esquerda'],['image-right','Imagem à direita'],['stacked','Imagem acima']]}],
  references:[{name:'layout',title:'Design das referências',options:[['','Padrão'],['list','Lista'],['cards','Cartões'],['timeline','Linha do tempo']]}],
  contact:[{name:'layout',title:'Design do contato',options:[['','Padrão'],['stacked','Centralizado'],['split','Título e formulário lado a lado']]}],
@@ -52,9 +63,9 @@ export const TYPE_FIELDS={
  custom:[{name:'layout',title:'Design da coleção',options:[['','Padrão'],['cards','Cartões'],['list','Lista']]}],
 }
 export const GLOBAL_FIELDS_BY_SECTION={
- hero:['hero_alignment','hero_size','heading_font'],
- about:['show_bio_image','show_bio','body_font'],
- gallery:['presentation_mode','gallery_view_count','gallery_secondary_mode','gallery_columns','section_spacing'],
+ hero:['hero_alignment','hero_size','heading_font','heading_scale'],
+ about:['show_bio_image','show_bio','body_font','body_scale'],
+ gallery:['presentation_mode','gallery_view_count','gallery_secondary_mode','gallery_columns','section_spacing','artwork_scale','artwork_gap','caption_style'],
  references:['show_references'],
  contact:['show_contact'],
  navigation:['navigation_mode','navigation_font'],

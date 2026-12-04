@@ -2,7 +2,7 @@
 import re
 
 PAGE_SECTION_TYPES = {"hero", "about", "gallery", "featured-work", "rich-text", "image", "references", "contact", "tattoo-flash", "custom"}
-PAGE_SETTING_LIMITS = {"title":180,"eyebrow":100,"body":5000,"align":20,"width":20,"spacing":20,"layout":30,"category_key":50,"work_title":150,"show_description":None,"show_image":None,"show_bio":None,"cta_label":80,"cta_url":500,"image_url":500,"alt":180,"caption":300,"ratio":20,"custom_section_id":48}
+PAGE_SETTING_LIMITS = {"title":180,"eyebrow":100,"body":5000,"align":20,"width":20,"position":20,"spacing":20,"artwork_ratio":20,"artwork_fit":20,"layout":30,"category_key":50,"work_title":150,"show_description":None,"show_image":None,"show_bio":None,"cta_label":80,"cta_url":500,"image_url":500,"alt":180,"caption":300,"ratio":20,"custom_section_id":48}
 PAGE_ITEM_FIELDS = {
     "tattoo-flash": {"size":80,"placement":120,"price":100,"status":120},
     "references": {"period":100,"venue":180,"location":180},
@@ -33,7 +33,7 @@ def normalize_page_items(section_type, value):
     return items
 
 PAGE_ALIGNMENTS = {"left","center","right"}
-PAGE_WIDTHS = {"narrow","standard","wide"}
+PAGE_WIDTHS = {"narrow","standard","wide","full","edge"}
 PAGE_RATIOS = {"landscape","portrait","square"}
 
 
@@ -81,6 +81,12 @@ def normalize_page_schema(value):
                 if key == "align" and candidate not in PAGE_ALIGNMENTS:
                     continue
                 if key == "width" and candidate not in PAGE_WIDTHS:
+                    continue
+                if key == "position" and candidate not in PAGE_ALIGNMENTS:
+                    continue
+                if key == "artwork_ratio" and candidate not in {"auto","landscape","square","portrait","panorama"}:
+                    continue
+                if key == "artwork_fit" and candidate not in {"auto","contain","cover"}:
                     continue
                 if key == "spacing" and candidate not in {"compact", "comfortable", "spacious"}:
                     continue
