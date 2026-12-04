@@ -465,13 +465,10 @@ export function CmsLayoutManager(){
   const previewingPreset=LAYOUT_PRESETS.find(preset=>preset.id===previewingPresetId)||null
   const previewingPresetSettings=previewingPreset?buildPresetSettings(settings,previewingPreset):settings
   const previewRevisionRef=useRef(0)
-  previewRevisionRef.current+=1
-  const previewRevision=previewRevisionRef.current
-  const inlinePreviewPayload=previewingPreset?{settings:previewingPresetSettings,focus:'page',previewMode:previewingPreset.settings.presentation_mode,previewPresetId:previewingPreset.id,previewDemo:true,animatePreview:true,revision:previewRevision}:{settings,focus:previewFocus,previewMode,previewDemo:false,animatePreview:false,revision:previewRevision}
-  // O iframe inferior pode terminar de carregar depois das primeiras mensagens do CMS.
-  // Mantemos o payload mais recente e o reenviamos diretamente no evento load.
-  const inlinePreviewPayloadRef=useRef(inlinePreviewPayload)
-  inlinePreviewPayloadRef.current=inlinePreviewPayload
+  const inlinePreviewPayloadRef=useRef(null)
+  const inlinePreviewPayload=previewingPreset?{settings:previewingPresetSettings,focus:'page',previewMode:previewingPreset.settings.presentation_mode,previewPresetId:previewingPreset.id,previewDemo:true,animatePreview:true}:{settings,focus:previewFocus,previewMode,previewDemo:false,animatePreview:false}
+  // Mantém o último payload efetivamente publicado, com revisão atribuída
+  // somente após o commit do React (nunca durante uma renderização interrompida).
   const handleInlinePreviewFrameLoad=event=>sendPreviewUpdate(event.currentTarget.contentWindow,inlinePreviewPayloadRef.current)
   const inlinePreviewTheme=previewingPreset?.settings.default_theme||settings.default_theme||'escuro'
   const inlinePreviewThemeBackground=settings[`${inlinePreviewTheme==='claro'?'light':'dark'}_color_background`]||DEFAULTS.dark_color_background
@@ -508,11 +505,13 @@ export function CmsLayoutManager(){
   // Os dois previews persistentes recebem exatamente o mesmo estado editado.
   // O handshake cobre carregamentos normais; reenvios curtos cobrem a corrida
   // entre a montagem do iframe, a hidratação do React e as mudanças do CMS.
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const floatingWindow=previewIframeRef.current?.contentWindow
     const inlineWindow=inlinePreviewIframeRef.current?.contentWindow
-    const deliverFloatingPreview=()=>sendPreviewUpdate(floatingWindow,inlinePreviewPayload)
-    const deliverInlinePreview=()=>sendPreviewUpdate(inlineWindow,inlinePreviewPayload)
+    const payload={...inlinePreviewPayload,revision:++previewRevisionRef.current}
+    inlinePreviewPayloadRef.current=payload
+    const deliverFloatingPreview=()=>sendPreviewUpdate(floatingWindow,payload)
+    const deliverInlinePreview=()=>sendPreviewUpdate(inlineWindow,payload)
     const handlePreviewReady=event=>{
       if(event.origin!==window.location.origin||event.data?.type!=='cms-layout-preview:ready')return
       if(event.source===inlineWindow)deliverInlinePreview()
