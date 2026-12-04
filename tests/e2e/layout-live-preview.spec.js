@@ -472,6 +472,7 @@ test('prévia fixa reduz a largura do viewport lógico e mantém rolagem vertica
   await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
   const preview = page.locator('.cms-layout-inline-preview')
   await expect(preview).toBeVisible()
+  await preview.getByRole('button',{name:'Opções da prévia ···'}).click()
   await preview.getByRole('button',{name:'Completar com exemplos'}).click()
   // Mantém a área de teste dentro do viewport de cada projeto (desktop e iPhone),
   // mas limita a largura para exercitar a redução do viewport lógico nos dois.
@@ -563,7 +564,7 @@ test('Design do site não contém cadastro de conteúdo ou sessões de exemplo',
   await expect(page.locator('.cms-layout-presets')).toBeVisible()
   await expect(page.locator('.cms-layout-section-library')).toHaveCount(0)
   await expect(page.locator('.cms-layout-custom-section')).toHaveCount(0)
-  await expect(page.locator('.cms-nav').getByRole('button', { name: /Páginas/ })).toBeVisible()
+  await expect(workspaces.getByRole('button', { name: /Páginas e seções/ })).toBeVisible()
 })
 
 test('modal de hover representa o viewport desktop sem capturar interação', async ({ page }) => {
@@ -656,7 +657,7 @@ test('iframe completo mantém o menu limitado ao viewport do dispositivo', async
   expect(bounds.panelHeight).toBeLessThanOrEqual(bounds.height + 1)
 })
 
-test('o editor de conteúdo fica na área Páginas, separado do Layout', async ({ page }) => {
+test('o editor de conteúdo fica na área Páginas e seções integrada ao Layout', async ({ page }) => {
   await page.route('**/api/cms/**', async route => {
     const url = new URL(route.request().url())
     if (url.pathname.endsWith('/api/cms/layout/')) {
@@ -675,9 +676,11 @@ test('o editor de conteúdo fica na área Páginas, separado do Layout', async (
   await page.locator('.cms-nav').getByRole('button', { name: /Design do site/ }).click()
   await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
   await expect(page.locator('.cms-layout-section-library')).toHaveCount(0)
-  await page.locator('.cms-nav').getByRole('button', { name: /Páginas/ }).click()
+  await page.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:/Páginas e seções/}).click()
   await expect(page.locator('.cms-pages-workspace')).toBeVisible()
   await expect(page.locator('.cms-pages-tree-sections')).toContainText('Abertura')
+  await page.locator('.cms-pages-tree-section').first().getByRole('button').first().click()
+  await page.getByText('Editar conteúdo da seção',{exact:true}).click()
   await expect(page.locator('.cms-pages-editor-fields')).toBeVisible()
 })
 
@@ -710,7 +713,7 @@ test('prévia de hover foca a seção alterada sem capturar interação', async 
   await page.goto('/painel', { waitUntil: 'domcontentloaded' })
   await page.locator('.cms-nav').getByRole('button', { name: /Design do site/ }).click()
   await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
-  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /^Conteúdo/ }).click()
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Páginas e seções/ }).click()
   const contentGroup = page.locator('.cms-layout-field-group').first()
   const contactField = contentGroup.locator('fieldset').filter({ hasText: 'Seção de contato' })
   // Aguarda o sinal de prontidão da própria aplicação. O readyState "complete"
