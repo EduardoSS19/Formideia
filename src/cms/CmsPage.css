@@ -1819,3 +1819,5 @@
 .cms-future-tag{font-size:10px;font-weight:600;color:var(--cms-muted,#aaa99f);border:1px solid var(--cms-line,#393c34);border-radius:4px;padding:4px 6px}
 .cms-future-detail{margin-top:18px}.cms-future-detail>header{margin-bottom:18px}.cms-future-detail small{color:var(--cms-muted,#aaa99f);font-size:11px}
 @media(min-width:701px){.cms-sidebar .cms-nav{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}.cms-sidebar-bottom{flex-shrink:0}}
+
+.cms-editor-field:has(input[name="show_in_partners"]){display:flex;flex-direction:column;align-items:flex-start;gap:10px}.cms-editor-field input[name="show_in_partners"]{width:20px;height:20px;accent-color:var(--cms-accent,#c5d2a0)}
