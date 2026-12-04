@@ -1306,3 +1306,32 @@ test('edição visual de imagem atualiza fonte, descrição e legenda no rascunh
  await expect.poll(()=>saved?.page_schema?.pages[0]?.sections[0]?.settings?.alt).toBe('Nova descrição')
  expect(saved.page_schema.pages[0].sections[0].settings.image_url).toBe('/static/library.jpg')
 })
+
+test('inserção visual entre seções mantém a posição escolhida no rascunho',async({page})=>{
+ let saved=null
+ const settings={page_schema:{version:1,engine:'modular',pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'intro',type:'rich-text',settings:{title:'Introdução',body:'Texto inicial'}},{id:'contato',type:'contact',settings:{title:'Contato'}}]}]}}
+ await mockDashboard(page)
+ await page.route('**/api/cms/layout/',route=>{
+  if(route.request().method()==='PATCH')saved=route.request().postDataJSON()
+  return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:saved||settings,permissions:{canChange:true}})})
+ })
+ await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Pessoa'},layout:settings})}))
+ await page.goto('/painel',{waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+ const preview=page.locator('.cms-layout-inline-preview')
+ const frame=preview.frameLocator('iframe')
+ await frame.locator('#intro').evaluate(el=>window.scrollBy(0,el.getBoundingClientRect().bottom-window.innerHeight/2))
+ await frame.getByRole('button',{name:'Inserir seção após Introdução',exact:true}).click()
+ const panel=frame.getByRole('complementary',{name:'Design da seção'})
+ await panel.getByLabel('Finalidade da seção').selectOption('business')
+ await panel.getByLabel('Tipo de seção').selectOption('pricing')
+ await panel.getByRole('button',{name:'Lista',exact:true}).click()
+ await panel.getByRole('button',{name:'Adicionar ao rascunho'}).click()
+ await expect(frame.locator('#intro + .business-pricing')).toHaveCount(1)
+ expect(saved).toBeNull()
+ await preview.getByRole('button',{name:'Modo visitante'}).click()
+ await expect(frame.locator('.visual-insert-point')).toHaveCount(0)
+ await page.getByRole('button',{name:'Salvar design',exact:true}).click()
+ await expect.poll(()=>saved?.page_schema?.pages[0]?.sections.map(s=>s.type)).toEqual(['rich-text','pricing','contact'])
+ expect(saved.page_schema.pages[0].sections[1].settings.layout).toBe('list')
+})
