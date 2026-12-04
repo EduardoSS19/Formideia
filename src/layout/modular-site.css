@@ -201,3 +201,22 @@
 .modular-site .modular-hero[data-hero-backdrop]:not([data-hero-backdrop=none]) .modular-hero-copy{background:var(--azul-escuro);padding:clamp(12px,2.4cqi,32px);min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
 .modular-site .modular-hero[data-hero-backdrop]:not([data-hero-backdrop=none]) .signature-index{background:var(--azul-escuro);padding:8px}
 @container(max-width:700px){.modular-hero-backdrop:after{background:linear-gradient(0deg,var(--azul-escuro) 10%,transparent 100%)}.modular-site .modular-hero[data-hero-backdrop]:not([data-hero-backdrop=none]){min-height:0}}
+
+/* Experimental gallery recipes — scoped to modular sites. */
+.modular-site .experimental-book{perspective:1400px}
+.modular-site .experimental-page{transform-origin:left center;animation:folio-turn .65s ease-out both;background:var(--layout-surface);padding:clamp(.75rem,3vw,2rem);border-radius:4px;box-shadow:0 12px 35px #0002}
+@keyframes folio-turn{from{transform:rotateY(-75deg);opacity:.2}to{transform:rotateY(0);opacity:1}}
+.modular-site .experimental-book-controls{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}
+.modular-site .experimental-accordion details{border-bottom:1px solid currentColor;padding:.8rem}
+.modular-site .experimental-accordion summary{cursor:pointer;font-size:1.2rem}
+.modular-site .gallery-curtain-reveal .modular-work{position:relative;padding:1rem;background:var(--layout-surface)}
+@supports(animation-timeline:view()){.modular-site .gallery-curtain-reveal .modular-work .modular-media{animation:curtain-fall linear both;animation-timeline:view();animation-range:entry 0% entry 90%}}
+@keyframes curtain-fall{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0)}}
+.modular-site .gallery-scroll-layers .modular-work{position:sticky;top:clamp(3rem,12vh,8rem);background:var(--layout-surface);padding:clamp(.75rem,3vw,2rem);box-shadow:0 -8px 30px #0002;border-radius:12px;align-self:start}
+.modular-site .gallery-scroll-layers .modular-media img{max-height:45vh;object-fit:contain}
+.modular-site .gallery-scroll-layers .modular-works{gap:12vh!important}
+.modular-site .modular-gallery:is(.gallery-polaroid) .modular-works.obras-lista{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:clamp(1rem,4vw,3rem)!important}
+.modular-site .gallery-polaroid .modular-work{padding:1rem;background:var(--layout-surface);box-shadow:0 8px 20px #0003;transform:rotate(-2deg)}
+.modular-site .gallery-polaroid .modular-work:nth-child(even){transform:rotate(2deg);margin-top:2rem}
+@media(max-width:650px){.modular-site .modular-gallery:is(.gallery-polaroid) .modular-works.obras-lista{grid-template-columns:minmax(0,1fr)!important}.modular-site .gallery-polaroid .modular-work{transform:none!important}.modular-site .gallery-scroll-layers .modular-work{position:relative;top:auto}}
+@media(prefers-reduced-motion:reduce){.modular-site .experimental-page,.modular-site .gallery-curtain-reveal .modular-media{animation:none!important;clip-path:none!important}.modular-site .gallery-scroll-layers .modular-work{position:relative;top:auto}}
