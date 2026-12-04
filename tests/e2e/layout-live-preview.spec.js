@@ -470,6 +470,7 @@ test('prévia fixa reduz a largura do viewport lógico e mantém rolagem vertica
   await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
   const preview = page.locator('.cms-layout-inline-preview')
   await expect(preview).toBeVisible()
+  await preview.getByRole('button',{name:'Completar com exemplos'}).click()
   // Mantém a área de teste dentro do viewport de cada projeto (desktop e iPhone),
   // mas limita a largura para exercitar a redução do viewport lógico nos dois.
   await preview.evaluate(element => {

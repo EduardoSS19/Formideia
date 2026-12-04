@@ -961,7 +961,7 @@
 .cms-layout-focus-mode .cms-layout-workspace-nav button strong{font-size:11px}
 .cms-layout-focus-mode .cms-layout-field{padding:0 10px 8px;border-radius:9px}
 .cms-layout-focus-mode .cms-layout-field legend{width:100%;padding:0}
-.cms-layout-field-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;padding:8px 0;background:none;border:0;color:var(--cms-text,#f2f0e8);font:600 12px/1.4 inherit;text-align:left;cursor:pointer}
+.cms-layout-field-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;padding:8px 0;background:none;border:0;color:var(--cms-text,#f2f0e8);font-family:inherit;font-size:12px;font-weight:600;line-height:1.4;text-align:left;cursor:pointer}
 .cms-layout-field-toggle span:first-child{display:grid;gap:3px}
 .cms-layout-field-toggle small{font-weight:400;color:var(--cms-muted,#aaa99f);font-size:11px}
 .cms-layout-field-toggle:focus-visible{outline:2px solid var(--cms-focus,#b6c58d)}

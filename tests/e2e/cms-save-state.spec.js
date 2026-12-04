@@ -122,6 +122,7 @@ test('prévia contextual usa Floating UI, respeita a largura reduzida e fecha ao
   await page.locator('.cms-nav').getByRole('button', { name: /Design do site/ }).click()
   await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Layout')
+  await page.getByRole('group',{name:'Conteúdo da prévia'}).getByRole('button',{name:'Conteúdo de exemplo',exact:true}).click()
   await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Composição/ }).click()
 
   const compositionGroup = page.locator('.cms-layout-field-group').first()
@@ -741,6 +742,7 @@ test('hover navega até as obras reais nos dois estados e não rola o CMS', asyn
   await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
   await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
   await page.locator('.cms-layout-preset-card').filter({hasText:'Ateliê / obra em série'}).getByRole('button',{name:/Visualizar modelo/}).click()
+  await page.getByRole('group',{name:'Conteúdo da prévia'}).getByRole('button',{name:'Completar com exemplos'}).click()
   await page.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:/Experiência/}).click()
   const option=page.locator('.cms-layout-option').filter({hasText:'Carrossel horizontal'})
   await option.scrollIntoViewIfNeeded()

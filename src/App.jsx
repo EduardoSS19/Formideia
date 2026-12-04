@@ -572,7 +572,7 @@ export default function App() {
   conteudoAtualRef.current = conteudo
   const categorias = conteudo.categorias
   const referencias = conteudo.referencias
-  const sobre = conteudo.sobre ?? perfilInicial
+  const sobre = conteudo.sobre ?? (conteudo.previewContentMode==='real'&&new URLSearchParams(window.location.search).has('layout_preview')?{nome:'Seu portfólio',frase:'',bio:'',foto:''}:perfilInicial)
   const [modoGaleria, setModoGaleria] = useState(DEFAULT_LAYOUT_SETTINGS.default_gallery_view)
   // O portfólio sempre inicia no tema escuro; a escolha clara vale apenas para a sessão atual.
   const [tema, setTema] = useState(DEFAULT_LAYOUT_SETTINGS.default_theme)
