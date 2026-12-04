@@ -414,7 +414,13 @@ export function CmsLayoutManager(){
       previewDocumentObserversRef.current.set(frame,{resize,mutation})
     }
   }
-  const handlePreviewFrameLoad=event=>observePreviewDocument(event.currentTarget)
+  const handlePreviewFrameLoad=event=>{
+    observePreviewDocument(event.currentTarget)
+    // Assim como a prévia inferior, a janela flutuante recebe o estado atual
+    // também no load; não depende apenas de um handshake que pode ter ocorrido
+    // antes de o listener do portfólio estar pronto.
+    sendPreviewUpdate(event.currentTarget.contentWindow,inlinePreviewPayloadRef.current)
+  }
   useEffect(()=>{setPreviewDocumentHeight(previewHeight)},[previewDevice])
   useEffect(()=>()=>{previewDocumentObserversRef.current.forEach(observers=>{observers.resize?.disconnect();observers.mutation?.disconnect()});previewDocumentObserversRef.current.clear()},[])
   useLayoutEffect(()=>{
