@@ -181,7 +181,7 @@ export function CmsLayoutManager(){
   const previewResizeRef=useRef(null)
   const inlinePreviewIframeRef=useRef(null)
   const inlinePreviewViewportRef=useRef(null)
-  const [previewDevice,setPreviewDevice]=useState('desktop')
+  const [previewDevice,setPreviewDevice]=useState(()=>window.matchMedia('(max-width: 900px)').matches?'mobile':'desktop')
   const [previewCanvasBackground,setPreviewCanvasBackground]=useState(DEFAULTS.dark_color_background)
   const [previewFocus,setPreviewFocus]=useState('page')
   const [previewSecondary,setPreviewSecondary]=useState(false)
