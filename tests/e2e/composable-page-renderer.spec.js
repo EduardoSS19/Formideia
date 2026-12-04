@@ -285,3 +285,17 @@ test('os sete estilos de navegação preservam todos os destinos, marca e área 
   }
  }
 })
+
+test('seções adaptativas usam conteúdo real e respeitam finalidade, rodapé e celular',async({page})=>{
+ const schema={version:1,engine:'modular',pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'hero',type:'hero',settings:{title:'Meu negócio'}},{id:'sobre',type:'about',settings:{layout:'mission',body:'Nossa missão'}},{id:'contato',type:'contact',settings:{layout:'location',address:'Rua de exemplo',hours:'Segunda a sexta',mobile_align:'center'}},{id:'rodape',type:'footer',settings:{layout:'commercial',body:'Informações da empresa'}}]}]}
+ await page.route('**/api/portfolio/**',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Meu negócio',email:'contato@example.test'},layout:{page_schema:schema,navigation_mode:'topbar'}})}))
+ await page.goto('/',{waitUntil:'domcontentloaded'})
+ await expect(page.locator('.about-mission')).toContainText('Nossa missão')
+ await expect(page.locator('[data-contact-variant="location"]')).toContainText('Rua de exemplo')
+ await expect(page.locator('[data-contact-variant="location"] form')).toHaveCount(0)
+ await expect(page.locator('[data-footer-variant="commercial"]')).toContainText('Informações da empresa')
+ await expect(page.locator('.modular-footer')).toHaveCount(0)
+ await page.setViewportSize({width:320,height:740})
+ await expect(page.locator('#contato')).toHaveCSS('text-align','center')
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true)
+})

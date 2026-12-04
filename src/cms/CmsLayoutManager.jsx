@@ -1,12 +1,20 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { autoUpdate, flip, offset, shift, size, useFloating } from '@floating-ui/react'
 import './CmsLayoutManager.css'
 import { SITE_BLOCKS, SITE_FAMILIES } from '../layout/siteLibrary.js'
 import { LAYOUT_PRESETS, buildPresetPageSchema } from '../layout/layoutPresets.js'
 import { mergeRecipe } from '../layout/modularRecipes.js'
+import { ADAPTIVE_VARIANTS, GOALS, recommendModel, cleanContentField } from '../layout/adaptiveLibrary.js'
 import { FIELDS, GALLERY_VIEW_OPTIONS, COLUMN_GALLERY_MODES, SIDE_CAPTION_MODES, VISUAL_SECTION_TYPES, LOCAL_FIELDS, patchSectionDesign, SECTION_TEMPLATES, SECTION_DESIGNS } from '../layout/visualDesignOptions.js'
 
+function draftHistory(state,action){
+ if(action.type==='reset')return {present:action.value,past:[],future:[]}
+ if(action.type==='undo')return !state.past.length?state:{present:state.past.at(-1),past:state.past.slice(0,-1),future:[state.present,...state.future]}
+ if(action.type==='redo')return !state.future.length?state:{present:state.future[0],past:[...state.past,state.present],future:state.future.slice(1)}
+ const next=typeof action.value==='function'?action.value(state.present):action.value
+ return JSON.stringify(next)===JSON.stringify(state.present)?state:{present:next,past:[...state.past,state.present].slice(-40),future:[]}
+}
 const DEFAULTS = {
   content_position:'center',page_gutter:'normal',heading_scale:'normal',body_scale:'normal',artwork_ratio:'auto',artwork_fit:'auto',artwork_scale:'normal',artwork_gap:'normal',caption_style:'auto',
   content_width:'standard', hero_alignment:'center', hero_size:'large',
@@ -132,8 +140,11 @@ function accessibleColor(foreground,background,minimum=4.5){
 export function CmsLayoutManager(){
   const [activeWorkspace,setActiveWorkspace]=useState('models')
   const [modelFamily,setModelFamily]=useState('all')
+  const [goal,setGoal]=useState('all')
   const [modelSearch,setModelSearch]=useState('')
-  const [settings,setSettings]=useState(DEFAULTS),[saved,setSaved]=useState(DEFAULTS),[canChange,setCanChange]=useState(false)
+  const [history,dispatchHistory]=useReducer(draftHistory,{present:DEFAULTS,past:[],future:[]})
+  const settings=history.present,setSettings=value=>dispatchHistory({type:'edit',value})
+  const [saved,setSaved]=useState(DEFAULTS),[canChange,setCanChange]=useState(false)
   const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
   const [previewOpen,setPreviewOpen]=useState(false)
   const [visualEditing,setVisualEditing]=useState(true)
@@ -335,7 +346,7 @@ export function CmsLayoutManager(){
     let active=true
     fetch('/api/cms/layout/',{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'})
       .then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(response.status===403?'Sua conta não tem permissão para acessar o layout.':'Não foi possível carregar as opções de layout.');return data})
-      .then(data=>{if(!active)return;const next=normalizeLayoutSettings(data.settings||{});setSettings(next);setSaved(next);setPreviewingPresetId(next.page_schema?.recipe||null);setPreviewSecondary(false);setCanChange(Boolean(data.permissions?.canChange))})
+      .then(data=>{if(!active)return;const next=normalizeLayoutSettings(data.settings||{});dispatchHistory({type:'reset',value:next});setSaved(next);setPreviewingPresetId(next.page_schema?.recipe||null);setPreviewSecondary(false);setCanChange(Boolean(data.permissions?.canChange))})
       .catch(err=>{if(active)setError(err.message)}).finally(()=>{if(active)setLoading(false)})
     return()=>{active=false}
   },[])
@@ -358,7 +369,7 @@ export function CmsLayoutManager(){
     target?.postMessage({type:'cms-layout-preview:update',...payload,visualEditing:payload.visualEditing===true&&target===inlinePreviewIframeRef.current?.contentWindow,visualFocus:payload.visualFocus===true&&target===inlinePreviewIframeRef.current?.contentWindow,revision:payload.revision??previewRevisionRef.current,previewDemo:payload.previewDemo===true},window.location.origin)
   }
   const previewingPreset=LAYOUT_PRESETS.find(preset=>preset.id===previewingPresetId)||null
-  const visibleModels=LAYOUT_PRESETS.filter(model=>(modelFamily==='all'||(model.family||'creative')===modelFamily)&&[model.title,model.kind,model.description].join(' ').toLowerCase().includes(modelSearch.trim().toLowerCase()))
+  const visibleModels=LAYOUT_PRESETS.filter(model=>recommendModel(model,goal)&&(modelFamily==='all'||(model.family||'creative')===modelFamily)&&[model.title,model.kind,model.description].join(' ').toLowerCase().includes(modelSearch.trim().toLowerCase()))
   const addRecommendedSections=()=>{
     if(!previewingPreset?.order)return
     setSettings(current=>{const schema=current.page_schema||buildPresetPageSchema(previewingPreset);return {...current,page_schema:{...schema,pages:schema.pages.map((page,index)=>index!==0?page:{...page,sections:[...page.sections,...previewingPreset.order.filter(type=>SITE_BLOCKS[type]&&!page.sections.some(section=>section.type===type)).slice(0,Math.max(0,40-page.sections.length)).map(type=>({id:'section-'+crypto.randomUUID().replaceAll('-','').slice(0,24),type,settings:{title:SITE_BLOCKS[type].title,layout:SITE_BLOCKS[type].layout}}))]})}}})
@@ -683,7 +694,7 @@ export function CmsLayoutManager(){
       const response=await fetch('/api/cms/layout/',{method:'PATCH',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json','X-CSRFToken':readCookie('csrftoken')},body:JSON.stringify(settings)})
       const data=await response.json().catch(()=>({}))
       if(!response.ok)throw new Error(data.error==='layout_edit_permission_required'?'Sua conta não tem permissão para alterar o layout.':'Não foi possível salvar. Tente novamente.')
-      const next=normalizeLayoutSettings(data.settings||{});setSettings(next);setSaved(next);setPreviewingPresetId(next.page_schema?.recipe||null);setPreviewSecondary(false);presetExperimentRef.current=null;setIsComparingPreset(false);setContentMode('real');setNotice('Personalização salva. As configurações foram aplicadas ao portfólio.')
+      const next=normalizeLayoutSettings(data.settings||{});dispatchHistory({type:'reset',value:next});setSaved(next);setPreviewingPresetId(next.page_schema?.recipe||null);setPreviewSecondary(false);presetExperimentRef.current=null;setIsComparingPreset(false);setContentMode('real');setNotice('Personalização salva. As configurações foram aplicadas ao portfólio.')
     }catch(err){setError(err.message||'Não foi possível salvar.')}finally{setSaving(false)}
   }
   const discard=()=>{setSettings(saved);setPreviewSecondary(false);setPreviewingPresetId(saved.page_schema?.recipe||null);setContentMode('real');setIsComparingPreset(false);presetExperimentRef.current=null;setError('');setNotice('Alterações descartadas.')}
@@ -743,6 +754,10 @@ export function CmsLayoutManager(){
         setSettings(current=>({...current,custom_sections:current.custom_sections.map(item=>item.id===custom.id?{...item,design:{...item.design,[name]:value}}:item)}))
         closeOptionPreview();return
       }
+      if(action==='content'&&section){
+        const clean=cleanContentField(section.type,name,value);if(clean===null)return
+        setSettings(current=>({...current,page_schema:{...current.page_schema,pages:current.page_schema.pages.map(p=>p.id!==pageId?p:{...p,sections:p.sections.map(s=>s.id!==sectionId?s:{...s,settings:{...s.settings,[name]:clean}})})}}));return
+      }
       if(action==='section'&&section){
         setSettings(current=>({...current,page_schema:patchSectionDesign(current.page_schema,pageId,sectionId,name,value)}))
         closeOptionPreview();return
@@ -765,7 +780,7 @@ export function CmsLayoutManager(){
               if(customSections.length>=10)return item
               customSections.push({id:newId,type:template.type,title:template.title,intro:'',design:{layout:SECTION_DESIGNS[template.type]?.[0]?.[0]||'cards',columns:'2',image_ratio:'landscape',density:'comfortable'},items:[]})
               sections.splice(index<0?sections.length:index+1,0,{id:newId,type:'custom',settings:{custom_section_id:newId}})
-            }else sections.splice(index<0?sections.length:index+1,0,{id:newId,type:value,settings:initial})
+            }else sections.splice(index<0?sections.length:index+1,0,{id:newId,type:value,settings:{...initial,...(ADAPTIVE_VARIANTS[value]?.some(([id])=>id===message.variant)?{layout:message.variant}:{})}})
           }else if(action==='duplicate'&&index>=0&&sections.length<40){
             const copy={...structuredClone(sections[index]),id:newId}
             const original=customSections.find(item=>item.id===copy.settings?.custom_section_id)
@@ -794,7 +809,7 @@ export function CmsLayoutManager(){
   const workspaceNavigation=<nav className={'cms-layout-workspace-nav'+(focusMode?' cms-focus-rail':'')} aria-label="Seções de aparência">{workspaceNames.map(([id,label,description,symbol])=><button key={id} type="button" className={activeWorkspace===id&&(!focusMode||focusSidebarOpen)?'active':''} aria-current={activeWorkspace===id?'page':undefined} aria-expanded={focusMode?activeWorkspace===id&&focusSidebarOpen:undefined} title={label} onClick={()=>{if(focusMode)setFocusSidebarOpen(current=>activeWorkspace!==id||!current);setActiveWorkspace(id);closeOptionPreview()}}>{focusMode&&<span className="cms-focus-rail-symbol" aria-hidden="true">{symbol}</span>}<strong>{label}</strong><small>{description}</small></button>)}</nav>
   if(loading)return <div className="cms-loading">Carregando opções de layout…</div>
   return <section className={"cms-layout-page"+(focusMode?" cms-layout-focus-mode":"")+(focusMode&&!focusSidebarOpen?" cms-layout-focus-collapsed":"")} role={focusMode?"dialog":undefined} aria-modal={focusMode?true:undefined} aria-label={focusMode?"Editor em foco":undefined}>
-    {focusMode&&<header className="cms-layout-focus-header"><div className="cms-layout-focus-title"><button type="button" ref={focusExitRef} className="cms-secondary-link" onClick={exitFocus}>← Voltar ao dashboard</button><div><strong>Editor em foco</strong><small>{hasChanges?"Alterações não salvas":"Tudo salvo"}</small></div></div><div className="cms-layout-focus-actions"><button type="button" className="cms-secondary-link" aria-controls="cms-layout-focus-sidebar" aria-expanded={focusSidebarOpen} onClick={()=>{closeOptionPreview();setFocusSidebarOpen(value=>!value)}}>{focusSidebarOpen?"Recolher menu":"Mostrar menu"}</button><button type="button" className="cms-primary-button" disabled={!canChange||saving||!hasChanges} onClick={save}>{saving?"Salvando…":"Salvar design"}</button></div></header>}
+    {focusMode&&<header className="cms-layout-focus-header"><div className="cms-layout-focus-title"><button type="button" ref={focusExitRef} className="cms-secondary-link" onClick={exitFocus}>← Voltar ao dashboard</button><div><strong>Editor em foco</strong><small>{hasChanges?"Alterações não salvas":"Tudo salvo"}</small></div></div><div className="cms-layout-focus-actions"><button type="button" className="cms-secondary-link" aria-label="Desfazer alteração" disabled={!canChange||saving||!history.past.length} onClick={()=>dispatchHistory({type:'undo'})}>↶</button><button type="button" className="cms-secondary-link" aria-label="Refazer alteração" disabled={!canChange||saving||!history.future.length} onClick={()=>dispatchHistory({type:'redo'})}>↷</button><button type="button" className="cms-secondary-link" aria-controls="cms-layout-focus-sidebar" aria-expanded={focusSidebarOpen} onClick={()=>{closeOptionPreview();setFocusSidebarOpen(value=>!value)}}>{focusSidebarOpen?"Recolher menu":"Mostrar menu"}</button><button type="button" className="cms-primary-button" disabled={!canChange||saving||!hasChanges} onClick={save}>{saving?"Salvando…":"Salvar design"}</button></div></header>}
     {focusMode&&workspaceNavigation}
     <header className="cms-library-heading"><div><p className="cms-eyebrow">APARÊNCIA DO PORTFÓLIO</p><h1>Layout<span>.</span></h1><p>Personalize a composição e as cores vendo o resultado antes de salvar.</p></div>
       <div className="cms-layout-heading-actions"><button type="button" className="cms-primary-button" onClick={enterFocus}>⛶ Modo foco</button><button type="button" className="cms-secondary-link cms-layout-preview-toggle" onClick={()=>setPreviewOpen(value=>!value)}>{previewOpen?'Ocultar janela flutuante':'◉ Abrir janela flutuante'}</button><a className="cms-secondary-link" href="/" target="_blank" rel="noreferrer">Site publicado ↗</a></div>
@@ -810,7 +825,7 @@ export function CmsLayoutManager(){
           <div className="cms-layout-section-heading"><div><p className="cms-eyebrow">PONTO DE PARTIDA</p><h2>Modelos de site</h2></div><span className="cms-layout-preset-count">{LAYOUT_PRESETS.length} modelos · {GALLERY_VIEW_OPTIONS.length} formas de galeria · 6 navegações</span></div>
           <p className="cms-layout-help">Cada modelo parte de uma direção artística própria: composição, tipografia, ritmo, galeria e navegação. Escolha o ponto de partida e personalize o restante. Nada é publicado até salvar.</p>
           {!saved.page_schema&&<div className="cms-layout-help"><strong>Design original do seu site</strong><p>Seu site publicado permanece na estrutura original até você salvar um novo modelo.</p>{settings.page_schema&&<button type="button" className="cms-secondary-link" onClick={()=>{if(window.confirm('Voltar ao design original e descartar alterações ainda não salvas?'))discard()}}>Voltar ao design original</button>}</div>}
-          <div className="cms-model-filters"><label>Tipo de site<select value={modelFamily} onChange={event=>setModelFamily(event.target.value)}>{SITE_FAMILIES.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><label>Buscar modelos<input value={modelSearch} onChange={event=>setModelSearch(event.target.value)} placeholder="Ex.: consultoria, fotografia"/></label></div>
+          <div className="cms-model-filters"><label>O que você quer alcançar?<select value={goal} onChange={event=>{setGoal(event.target.value);setModelFamily('all')}}>{GOALS.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><label>Tipo de site<select value={modelFamily} onChange={event=>setModelFamily(event.target.value)}>{SITE_FAMILIES.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><label>Buscar modelos<input value={modelSearch} onChange={event=>setModelSearch(event.target.value)} placeholder="Ex.: consultoria, fotografia"/></label></div>
           {previewingPreset?.order&&<button type="button" className="cms-secondary-link" onClick={addRecommendedSections} disabled={!canChange||saving}>Adicionar seções recomendadas</button>}
           {!visibleModels.length&&<p>Nenhum modelo encontrado. Experimente outra busca.</p>}
           <div className="cms-layout-preset-grid">

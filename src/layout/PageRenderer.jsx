@@ -7,8 +7,9 @@ import { Footer } from '../components/Footer.jsx'
 
 import { SITE_BLOCKS, BLOCK_EXAMPLES } from './siteLibrary.js'
 import { SiteNavigation } from './SiteNavigation.jsx'
+import { AdaptiveContact, AdaptiveFooter } from './AdaptiveSections.jsx'
 import { ModularHero, ModularGallery, ModularAbout, ModularReferences, ModularFooter } from './ModularBlocks.jsx'
-const SECTION_TYPES = new Set([...Object.keys(SITE_BLOCKS),'hero','about','gallery','featured-work','rich-text','image','references','contact','tattoo-flash','custom'])
+const SECTION_TYPES = new Set([...Object.keys(SITE_BLOCKS),'hero','about','gallery','featured-work','rich-text','image','references','contact','footer','tattoo-flash','custom'])
 const text = (value, fallback = '') => typeof value === 'string' ? value : fallback
 
 function Section({ section, data, preview, galleryMode, onGalleryModeChange, renderCustomSection }) {
@@ -38,7 +39,7 @@ function Section({ section, data, preview, galleryMode, onGalleryModeChange, ren
   if(settings.align)style.textAlign=sectionAlignment
   if(settings.spacing)style.paddingBlock=({compact:'clamp(1rem,3vw,3rem)',comfortable:'clamp(3rem,7vw,7rem)',spacious:'clamp(5rem,12vw,12rem)'})[settings.spacing]
   if(section.type==='hero')style.alignItems=({left:'flex-start',center:'center',right:'flex-end'})[sectionAlignment]
-  const sectionDesign={'data-section-layout':settings.layout||undefined,'data-visual-section':section.id,'data-section-artwork-ratio':settings.artwork_ratio,'data-section-artwork-fit':settings.artwork_fit}
+  const sectionDesign={'data-mobile-align':settings.mobile_align,'data-mobile-spacing':settings.mobile_spacing,'data-section-layout':settings.layout||undefined,'data-visual-section':section.id,'data-section-artwork-ratio':settings.artwork_ratio,'data-section-artwork-fit':settings.artwork_fit}
   const modular=data.layout?.page_schema?.engine==='modular'
   const title = text(settings.title, section.type === 'gallery' ? category?.titulo || 'Trabalhos' : '')
   if (!SECTION_TYPES.has(section.type)) return null
@@ -86,10 +87,12 @@ function Section({ section, data, preview, galleryMode, onGalleryModeChange, ren
         : categories.map((item,index)=><SecaoCategoria key={item.chave||index} titulo={item.titulo} chave={item.chave} animacao={item.animacao} obras={item.obras||[]} indice={index} {...viewProps}/>)}
     </section>
   }
-  if (section.type === 'featured-work') { const work = works.find(item => item.titulo === settings.work_title) || works[0]; if (!work) return null; return <section id={section.id} {...sectionDesign} className="composer-section composer-featured" style={style}><span>{text(settings.eyebrow, 'EM DESTAQUE')}</span><h2>{text(settings.title, work.titulo)}</h2><p>{text(settings.body, work.descricao)}</p><div className="composer-featured-image">{work.imagem && <img src={work.imagem} alt={work.titulo}/>}</div></section> }
-  if (section.type === 'rich-text') return <section id={section.id} {...sectionDesign} className="composer-section composer-rich-text" style={style}><span>{text(settings.eyebrow, 'NOTAS')}</span>{title && <h2>{title}</h2>}<div>{text(settings.body).split('\n').map((line,index)=><p key={index}>{line}</p>)}</div></section>
-  if (section.type === 'image') return <figure id={section.id} {...sectionDesign} className={`composer-section composer-image composer-image-${settings.ratio || 'landscape'}`} style={style}>{settings.image_url && <img src={settings.image_url} alt={text(settings.alt, title)}/ >}{settings.caption && <figcaption>{settings.caption}</figcaption>}</figure>
+  if (section.type === 'featured-work') { const work = works.find(item => item.titulo === settings.work_title) || works[0]; if (!work) return null; return <section id={section.id} {...sectionDesign} className={"composer-section composer-featured"+(modular?" adaptive-featured layout-"+(settings.layout||"cover"):"")} style={style}><span>{text(settings.eyebrow, 'EM DESTAQUE')}</span><h2>{text(settings.title, work.titulo)}</h2><p>{text(settings.body, work.descricao)}</p><div className="composer-featured-image">{work.imagem && <img src={work.imagem} alt={work.titulo}/>}</div></section> }
+  if (section.type === 'rich-text') return <section id={section.id} {...sectionDesign} className={"composer-section composer-rich-text"+(modular?" adaptive-text layout-"+(settings.layout||"editorial"):"")} style={style}><span>{text(settings.eyebrow, 'NOTAS')}</span>{title && <h2>{title}</h2>}<div>{text(settings.body).split('\n').map((line,index)=><p key={index}>{line}</p>)}</div></section>
+  if (section.type === 'image') return <figure id={section.id} {...sectionDesign} className={`composer-section composer-image composer-image-${settings.ratio || 'landscape'}${modular?" adaptive-image layout-"+(settings.layout||"plain"):""}`} style={style}>{settings.image_url && <img src={settings.image_url} alt={text(settings.alt, title)}/ >}{settings.caption && <figcaption>{settings.caption}</figcaption>}</figure>
   if (section.type === 'references') return <section id={section.id} {...sectionDesign} className="composer-section composer-references" style={style}><header><span>{text(settings.eyebrow,'TRAJETÓRIA')}</span><h2>{text(settings.title,'Referências')}</h2>{settings.body&&<p>{settings.body}</p>}</header>{items.length?<div className="composer-custom-grid">{items.map((item,index)=><article key={item.title+index}>{item.image_url&&<img src={item.image_url} alt={item.title}/>}<h3>{item.title}</h3>{item.period&&<small>{item.period}</small>}{item.venue&&<small>{item.venue}</small>}{item.location&&<small>{item.location}</small>}{item.description&&<p>{item.description}</p>}{item.link_url&&<a href={item.link_url} target="_blank" rel="noreferrer">Saiba mais ↗</a>}</article>)}</div>:<Referencias referencias={data.referencias || []}/>}</section>
+  if(modular&&section.type==='contact')return <AdaptiveContact section={section} settings={settings} data={data} preview={preview} attributes={sectionDesign} style={style}/>
+  if(section.type==='footer')return <AdaptiveFooter section={section} settings={settings} data={data} preview={preview} attributes={sectionDesign} style={style}/>
   if (section.type === 'contact') return <section id={section.id} {...sectionDesign} className="composer-section composer-contact" style={style}><Contato endpoint={data.sobre?.formulario} email={data.sobre?.email} demoMode={preview}/></section>
   if(section.type==='custom'&&custom&&renderCustomSection)return <section id={section.id} {...sectionDesign} className="composer-section composer-specialist" style={style}>{renderCustomSection(custom,section.id+'-content')}</section>
   if (section.type === 'tattoo-flash' || section.type === 'custom') return <section id={section.id} {...sectionDesign} className="composer-section composer-custom" style={style}><span>{text(settings.eyebrow, 'COLEÇÃO')}</span><h2>{text(settings.title, custom?.title || 'Coleção')}</h2>{text(settings.body, custom?.intro) && <p>{text(settings.body, custom?.intro)}</p>}<div className="composer-custom-grid">{items.map((item,index)=><article key={item.title + index}>{(item.image_url||item.image)&&<img src={item.image_url||item.image} alt={item.title}/>}<h3>{item.title}</h3>{item.description&&<p>{item.description}</p>}{item.size&&<small>{item.size}</small>}{item.placement&&<small>{item.placement}</small>}{item.status&&<small>{item.status}</small>}{item.price&&<small>{item.price}</small>}{(item.link_url||item.url)&&<a href={item.link_url||item.url} target="_blank" rel="noreferrer">Consultar disponibilidade ↗</a>}</article>)}</div></section>
@@ -111,6 +114,6 @@ export function PageRenderer({ pages = [], data, preview = false, renderCustomSe
     <SiteNavigation pages={publishedPages} activePage={activePage} profile={profile} mode={navigationMode} preview={preview} data={data}/>
     {(activePage.sections || []).map(section=><Section key={section.id} section={section} data={data} preview={preview} galleryMode={activeGalleryMode} onGalleryModeChange={setActiveGalleryMode} renderCustomSection={renderCustomSection}/>)}
     {activePage.slug==='inicio'&&renderCustomSection&&(data.layout?.custom_sections||[]).filter(item=>!pages.some(page=>page.sections.some(section=>section.settings?.custom_section_id===item.id))).map(item=>renderCustomSection(item,item.id))}
-    {modular?<ModularFooter profile={profile} links={data.redes||[]}/>:<Footer nome={profile.nome} instagram={profile.instagram} email={profile.email} redes={data.redes || []}/>}
+    {!(activePage.sections||[]).some(section=>section.type==='footer')&&(modular?<ModularFooter profile={profile} links={data.redes||[]}/>:<Footer nome={profile.nome} instagram={profile.instagram} email={profile.email} redes={data.redes || []}/>)}
   </main>
 }

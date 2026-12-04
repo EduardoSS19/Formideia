@@ -21,6 +21,7 @@ import { StudioManager } from './studio/StudioManager.jsx'
 import './layout/page-renderer.css'
 import './layout/modular-site.css'
 import './layout/site-navigation.css'
+import './layout/adaptive-sections.css'
 
 const DEFAULT_LAYOUT_SETTINGS = {
   content_position:'center',page_gutter:'normal',heading_scale:'normal',body_scale:'normal',artwork_ratio:'auto',artwork_fit:'auto',artwork_scale:'normal',artwork_gap:'normal',caption_style:'auto',
@@ -104,15 +105,15 @@ function parseLayoutPreview(raw) {
     if (Array.isArray(candidate.custom_sections)) safe.custom_sections = candidate.custom_sections.filter(section => section && typeof section.id === 'string' && typeof section.title === 'string' && Array.isArray(section.items)).slice(0, 10)
     if (candidate.page_schema === null) safe.page_schema = null
     if (candidate.page_schema?.version === 1 && Array.isArray(candidate.page_schema.pages) && candidate.page_schema.pages.length <= 12) {
-      const allowedBlocks = [...Object.keys(SITE_BLOCKS),'hero','about','gallery','featured-work','rich-text','image','references','contact','tattoo-flash','custom']
+      const allowedBlocks = [...Object.keys(SITE_BLOCKS),'hero','about','gallery','featured-work','rich-text','image','references','contact','footer','tattoo-flash','custom']
       const safeUrl = value => typeof value === 'string' && (!value || /^(https?:\/\/|\/|#)/i.test(value))
       const pages = candidate.page_schema.pages.filter(page => page && typeof page.id === 'string' && /^[a-z0-9-]{1,48}$/.test(page.id) && typeof page.slug === 'string' && /^[a-z0-9-]{1,48}$/.test(page.slug) && typeof page.title === 'string' && Array.isArray(page.sections)).slice(0, 12).map(page => ({
         id: page.id, slug: page.slug, title: page.title.slice(0, 100), published: page.published !== false,
         sections: page.sections.filter(section => section && typeof section.id === 'string' && /^[a-z0-9-]{1,48}$/.test(section.id) && allowedBlocks.includes(section.type)).slice(0, 40).map(section => {
           const source = section.settings && typeof section.settings === 'object' && !Array.isArray(section.settings) ? section.settings : {}
           const settings = {}
-          ;['variant','gallery_mode','gallery_columns','title','eyebrow','body','align','width','position','spacing','artwork_ratio','artwork_fit','layout','category_key','work_title','cta_label','cta_url','image_url','alt','caption','ratio','custom_section_id'].forEach(key => {
-            if (typeof source[key] === 'string' && source[key].length <= 5000 && (!['cta_url','image_url'].includes(key) || safeUrl(source[key]))) settings[key] = source[key]
+          ;['email','phone','address','hours','booking_url','map_url','mobile_align','mobile_spacing','variant','gallery_mode','gallery_columns','title','eyebrow','body','align','width','position','spacing','artwork_ratio','artwork_fit','layout','category_key','work_title','cta_label','cta_url','image_url','alt','caption','ratio','custom_section_id'].forEach(key => {
+            if (typeof source[key] === 'string' && source[key].length <= 5000 && (!['cta_url','image_url','booking_url','map_url'].includes(key) || safeUrl(source[key]))) settings[key] = source[key]
           })
           ;['show_description','show_image','show_bio'].forEach(key => { if (typeof source[key] === 'boolean') settings[key] = source[key] })
           const items = Array.isArray(section.items) ? section.items.slice(0,30).filter(item => item && typeof item.title === 'string' && item.title.trim()).map(item => {

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import './StudioHome.css'
 import { LAYOUT_PRESETS, studioDemoUrl } from '../layout/layoutPresets.js'
 import { SITE_FAMILIES, SITE_BLOCKS } from '../layout/siteLibrary.js'
+import { ADAPTIVE_VARIANTS } from '../layout/adaptiveLibrary.js'
 
 const experiences=LAYOUT_PRESETS.map((model,index)=>({id:model.id,number:String(index+1).padStart(2,'0'),name:model.title,kind:model.kind,family:model.family||'creative',description:model.description,tags:[],shape:model.settings.presentation_mode==='tattoo-book'?'tattoo':model.settings.presentation_mode,demo:studioDemoUrl(model.id)}))
 
@@ -95,6 +96,7 @@ export function StudioHome() {
 
     {demo&&<div className="studio-demo-overlay" role="presentation" onClick={event=>{if(event.target===event.currentTarget)setDemo(null)}}><section className="studio-demo-window" role="dialog" aria-modal="true" aria-label={'Demonstração: '+demo.name}><header><div><strong>{demo.name}</strong><small>Exemplo fictício · nenhuma alteração será salva</small></div><a href={demo.demo} target="_blank" rel="noreferrer">Abrir site ↗</a><button type="button" autoFocus aria-label="Fechar demonstração" onClick={()=>setDemo(null)}>×</button></header><iframe title={'Demonstração de '+demo.name} src={demo.demo}/></section></div>}
     <section className="studio-projects" id="projetos"><p className="studio-section-label">PROJETOS / PESSOAS REAIS</p><div className="studio-project-content"><div><h2>É sobre o que as pessoas <em>constroem.</em></h2><p>O portfólio de Luli Becker é o primeiro projeto que dá forma a essa ideia: um espaço autoral, com identidade e autonomia.</p><a href="/">Conheça o portfólio ↗</a></div><div className="studio-project-label"><span>01 / MODELO ORIGINAL · PROJETO PUBLICADO</span><strong>Luli Becker</strong><small>Artes visuais · Portfólio digital</small></div></div></section>
+    <section className="studio-principles studio-component-library" id="componentes"><p className="studio-section-label">COMPONENTES / LIBERDADE</p><h2>Uma seção, muitas experiências.</h2><p>Combine os formatos dentro do mesmo site, sem precisar trocar de modelo.</p><div className="studio-component-grid">{Object.entries(ADAPTIVE_VARIANTS).map(([type,variants])=><article key={type}><h3>{{about:'Sobre',contact:'Contato',footer:'Rodapé',references:'Referências','rich-text':'Texto','featured-work':'Destaque',image:'Imagem'}[type]}</h3>{variants.map(([id,label],i)=><div key={id} className="studio-component-choice"><span className={'visual-variant-thumb shape-'+i} aria-hidden="true"><i/><i/><i/></span><span>{label}</span></div>)}</article>)}</div></section>
     <section className="studio-principles" id="construcao">
       <p className="studio-section-label">03 / COMO PENSAMOS</p>
       <div className="studio-principles-heading"><h2>Liberdade criativa precisa de uma boa <em>estrutura.</em></h2><p>Por trás de uma experiência simples de usar existe um sistema que precisa ser consistente, seguro e preparado para crescer.</p></div>

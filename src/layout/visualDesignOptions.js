@@ -49,8 +49,11 @@ export const FIELDS = [
 
 import { SITE_BLOCKS, BLOCK_LAYOUT_LABELS } from './siteLibrary.js'
 import { HERO_VARIANTS } from './modularRecipes.js'
-export const VISUAL_SECTION_TYPES={...Object.fromEntries(Object.entries(SITE_BLOCKS).map(([id,block])=>[id,block.title])),hero:'Apresentação',about:'Biografia',gallery:'Galeria',references:'Referências',contact:'Contato','rich-text':'Texto editorial',image:'Imagem','featured-work':'Obra em destaque','tattoo-flash':'Coleção de flashes',custom:'Seção adicional'}
+import { ADAPTIVE_VARIANTS } from './adaptiveLibrary.js'
+export const VISUAL_SECTION_TYPES={...Object.fromEntries(Object.entries(SITE_BLOCKS).map(([id,block])=>[id,block.title])),hero:'Apresentação',about:'Biografia',gallery:'Galeria',references:'Referências',contact:'Contato',footer:'Rodapé','rich-text':'Texto editorial',image:'Imagem','featured-work':'Obra em destaque','tattoo-flash':'Coleção de flashes',custom:'Seção adicional'}
 export const LOCAL_FIELDS=[
+ {name:'mobile_align',title:'Alinhamento no celular',options:[['','Herdar'],['left','Esquerda'],['center','Centro'],['right','Direita']]},
+ {name:'mobile_spacing',title:'Espaçamento no celular',options:[['','Herdar'],['compact','Compacto'],['comfortable','Confortável'],['spacious','Generoso']]},
  {name:'position',title:'Posição desta seção',options:[['','Herdar do portfólio'],['left','À esquerda'],['center','Centralizada'],['right','À direita']]},
  {name:'width',title:'Largura desta seção',options:[['','Herdar do portfólio'],['narrow','Enxuta'],['standard','Equilibrada'],['wide','Ampla'],['full','Toda a largura'],['edge','De borda a borda']]},
  {name:'align',title:'Alinhamento desta seção',options:[['','Herdar do portfólio'],['left','Esquerda'],['center','Centro'],['right','Direita']]},
@@ -60,10 +63,13 @@ export const TYPE_FIELDS={
  hero:[{name:'variant',title:'Composição da abertura',options:HERO_VARIANTS}],
  ...Object.fromEntries(Object.entries(SITE_BLOCKS).map(([id,block])=>[id,[{name:'layout',title:'Formato da seção',options:block.layouts.map(value=>[value,BLOCK_LAYOUT_LABELS[value]])}]])),
  gallery:[{name:'gallery_columns',title:'Colunas desta galeria',options:[['','Herdar do site'],['2','Duas'],['3','Três'],['4','Quatro']]},{name:'gallery_mode',title:'Experiência desta galeria',options:[['','Herdar do site'],...GALLERY_VIEW_OPTIONS.map(([value,label])=>[value,label])]}, {name:'artwork_ratio',title:'Proporção das obras desta seção',options:[['','Herdar'],['auto','Do modelo'],['landscape','Paisagem'],['square','Quadrada'],['portrait','Retrato'],['panorama','Panorâmica']]},{name:'artwork_fit',title:'Enquadramento desta seção',options:[['','Herdar'],['auto','Do modelo'],['contain','Imagem inteira'],['cover','Preencher']]}],
- about:[{name:'layout',title:'Disposição da biografia',options:[['','Padrão'],['image-left','Imagem à esquerda'],['image-right','Imagem à direita'],['stacked','Imagem acima']]}],
- references:[{name:'layout',title:'Design das referências',options:[['','Padrão'],['list','Lista'],['cards','Cartões'],['timeline','Linha do tempo']]}],
- contact:[{name:'layout',title:'Design do contato',options:[['','Padrão'],['stacked','Centralizado'],['split','Título e formulário lado a lado']]}],
- image:[{name:'ratio',title:'Formato da imagem',options:[['landscape','Horizontal'],['portrait','Vertical'],['square','Quadrado']]}],
+ about:[{name:'layout',title:'Formato da apresentação',options:[['','Padrão'],...ADAPTIVE_VARIANTS.about]}],
+ references:[{name:'layout',title:'Design das referências',options:[['','Padrão'],...ADAPTIVE_VARIANTS.references]}],
+ contact:[{name:'layout',title:'Finalidade do contato',options:[['','Padrão'],...ADAPTIVE_VARIANTS.contact]}],
+ footer:[{name:'layout',title:'Formato do rodapé',options:ADAPTIVE_VARIANTS.footer}],
+ 'rich-text':[{name:'layout',title:'Formato do texto',options:ADAPTIVE_VARIANTS['rich-text']}],
+ 'featured-work':[{name:'layout',title:'Formato do destaque',options:ADAPTIVE_VARIANTS['featured-work']}],
+ image:[{name:'layout',title:'Apresentação da imagem',options:ADAPTIVE_VARIANTS.image},{name:'ratio',title:'Formato da imagem',options:[['landscape','Horizontal'],['portrait','Vertical'],['square','Quadrado']]}],
  'tattoo-flash':[{name:'layout',title:'Design da coleção',options:[['','Padrão'],['cards','Cartões'],['list','Lista']]}],
  custom:[{name:'layout',title:'Design da coleção',options:[['','Padrão'],['cards','Cartões'],['list','Lista']]}],
 }
