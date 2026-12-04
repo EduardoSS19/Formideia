@@ -22,9 +22,9 @@ export function SiteNavigation({pages,activePage,profile,mode,preview,data}){
  const [open,setOpen]=useState(false),[narrow,setNarrow]=useState(()=>window.innerWidth<=1024)
  const [activeAnchor,setActiveAnchor]=useState(currentHash)
  const compact=preview&&new URLSearchParams(window.location.search).get('layout_preview_compact')==='1'
- const pageHref=slug=>{const path=slug==='inicio'?'/':'/'+slug;return preview?path+window.location.search:path}
+ const pageHref=slug=>{const path=slug==='inicio'?'/':'/'+slug;if(!preview)return path;const params=new URLSearchParams(window.location.search);const target=pages.find(page=>page.slug===slug);if(target){params.set('layout_preview_page',target.id);return '/?'+params.toString()}return path+window.location.search}
  const entries=pages.map(page=>({key:'page-'+page.id,label:page.title,href:pageHref(page.slug),current:page.id===activePage.id}))
- if(pages.length===1)for(const section of activePage.sections||[]){
+ for(const section of activePage.sections||[]){
   if(visibleSection(section,data,preview))entries.push({key:'section-'+section.id,label:section.settings?.title||SECTION_LABELS[section.type]||SITE_BLOCKS[section.type]?.title||'Seção',href:'#'+section.id,anchor:section.id})
  }
  const collapsible=['curtain','dropdown','sidebar','index'].includes(mode)||mode==='topbar'&&(narrow||entries.length>6)
