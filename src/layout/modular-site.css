@@ -422,3 +422,38 @@
 .carousel-experience .carousel-experience-thumbs{overscroll-behavior-inline:contain;touch-action:pan-x pan-y}
 .carousel-experience .carousel-experience-controls>button:disabled{opacity:.35;cursor:default}
 @media(max-width:650px){.carousel-experience .coverflow-stage{grid-template-columns:minmax(0,.18fr) minmax(0,1fr) minmax(0,.18fr)}.carousel-experience .carousel-experience-controls{gap:4px}.carousel-experience .carousel-experience-thumbs button{flex-basis:42px;height:36px}.carousel-reel{padding:8px}.carousel-experience .reel-stage .modular-work{grid-template-columns:minmax(0,1fr)}}
+
+/* Gesture surface and gallery-specific navigation language. */
+.gallery-drag-surface{touch-action:pan-y;cursor:grab;user-select:none}
+.gallery-drag-surface img{user-select:none;-webkit-user-drag:none}
+.gallery-drag-surface[data-dragging=true]{cursor:grabbing}
+.gallery-drag-surface[data-dragging=true] > :is(.modular-work,.coverflow-center,.coverflow-side){translate:var(--drag-x,0px) 0;transition:none!important}
+.gallery-drag-surface :is(button,a,summary,input,select){cursor:pointer}
+.carousel-experience .coverflow-pagination{display:flex;justify-content:center;align-items:center;gap:14px;margin:24px 0}
+.coverflow-pagination>span{font-size:1.5rem;opacity:.6}
+.coverflow-pagination>div{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap}
+.composer-site.modular-site .coverflow-pagination button{width:24px;height:32px;padding:0;border:0;background:none;position:relative}
+.coverflow-pagination button:after{content:'';position:absolute;inset:12px 5px;background:currentColor;opacity:.3;border-radius:20px;transition:inset .2s,opacity .2s}
+.coverflow-pagination button[aria-pressed=true]:after{inset:10px 0;opacity:1;background:var(--cor-destaque,currentColor)}
+.reel-transport{border-top:1px solid currentColor;margin-top:12px;padding-top:10px;display:grid;gap:10px}
+.reel-transport-buttons{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.reel-frame-label{font:600 .72rem var(--portfolio-navigation-font);letter-spacing:.14em}
+.reel-transport .carousel-experience-thumbs{padding:10px 4px;background:repeating-linear-gradient(90deg,transparent 0 9px,currentColor 9px 11px,transparent 11px 18px);background-size:100% 2px;background-repeat:no-repeat}
+.composer-site.modular-site .reel-transport-buttons button{border:0;padding:8px 14px;min-height:44px;font-size:1.2rem;border-radius:0}
+.shelf-navigation{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-top:16px;font:500 .8rem var(--portfolio-navigation-font)}
+.shelf-navigation label{display:grid;gap:8px;flex:1;min-width:0}
+.shelf-navigation input{width:100%;accent-color:var(--cor-destaque);cursor:ew-resize}
+.shelf-navigation>span{white-space:nowrap}
+.folio-pagination{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--linha);padding-top:18px;flex-wrap:wrap}
+.composer-site.modular-site .folio-pagination button{border:0;border-radius:0;border-bottom:1px solid currentColor;font:inherit;min-height:44px}
+.folio-page-select{display:flex;align-items:center;gap:8px;font-size:.8rem}
+.folio-page-select select{background:var(--azul-medio);color:var(--layout-surface-text);border:1px solid var(--linha);padding:8px;font:inherit}
+.act-program{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px}
+.act-program-label{grid-column:1/-1;font:600 .75rem var(--portfolio-navigation-font);letter-spacing:.2em}
+.act-ticket-strip{display:flex;overflow-x:auto;gap:8px;min-width:0}
+.composer-site.modular-site .act-ticket-strip button{display:grid;gap:5px;text-align:left;flex:0 0 130px;border:1px dashed currentColor;border-radius:0;min-height:70px;padding:10px;background:var(--azul-medio);color:var(--layout-surface-text)}
+.composer-site.modular-site .act-ticket-strip button[aria-pressed=true]{background:var(--cor-destaque);color:var(--layout-text-on-accent)}
+.composer-site.modular-site .act-next{border:0;border-radius:0;background:var(--cor-destaque);color:var(--layout-text-on-accent);font-weight:700}
+.experience-navigation button:disabled,.reel-transport button:disabled{opacity:.35;cursor:default}
+@media(max-width:650px){.act-program{grid-template-columns:minmax(0,1fr)}.folio-pagination{justify-content:center}.folio-page-select{order:-1;width:100%;justify-content:center}.folio-pagination button{font-size:.8rem}}
+@media(prefers-reduced-motion:reduce){.coverflow-pagination button:after{transition:none}}
