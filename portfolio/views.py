@@ -16,6 +16,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
 from .models import ArtistProfile, BackgroundFrame, Category, Reference, SocialLink, Work
+from .tenant_content import legacy_cms_allowed, legacy_profile, legacy_queryset
 
 
 from .layout_settings import normalize_layout_settings
@@ -60,13 +61,14 @@ def _work_data(work):
         media.append((-1, 0, {
             "tipo": "imagem",
             "src": _image_url(work.image, work.image_url),
+            "alt": work.image_alt,
         }))
 
     media.extend(
         (
             image.position,
             image.pk,
-            {"tipo": "imagem", "src": _otimizada(image.image.url, 1400)},
+            {"tipo": "imagem", "src": _otimizada(image.image.url, 1400), "alt": image.alt_text},
         )
         for image in work.gallery_images.all()
     )
@@ -86,6 +88,7 @@ def _work_data(work):
 
     return {
         "titulo": work.title,
+        "image_alt": work.image_alt,
         "imagem": images[0] if images else "",
         "imagens": images,
         "midias": [item[2] for item in sorted(media, key=lambda item: (item[0], item[1]))],
@@ -130,8 +133,8 @@ def portfolio_data(request):
                 salt="portfolio.category-order-preview",
                 max_age=600,
             )
-            preview_category = Category.objects.get(pk=category_preview.get("category"), is_active=True)
-            current_ids = set(Work.objects.filter(category=preview_category).values_list("pk", flat=True))
+            preview_category = legacy_queryset(Category).get(pk=category_preview.get("category"), is_active=True)
+            current_ids = set(legacy_queryset(Work).filter(category=preview_category).values_list("pk", flat=True))
             preview_ids = category_preview.get("work_ids")
             if not isinstance(preview_ids, list) or set(preview_ids) != current_ids or len(preview_ids) != len(current_ids):
                 raise ValueError("invalid category order")
@@ -140,7 +143,7 @@ def portfolio_data(request):
 
     preview_token = request.GET.get("preview_token")
     if preview_token:
-        if not request.user.is_authenticated or not request.user.is_staff:
+        if not legacy_cms_allowed(request.user):
             return JsonResponse({"erro": "Prévia disponível apenas para a equipe."}, status=403)
         try:
             preview_payload = signing.loads(
@@ -152,21 +155,21 @@ def portfolio_data(request):
             return JsonResponse({"erro": "Este link de prévia expirou. Gere outro pelo painel."}, status=403)
         if preview_payload.get("user") != request.user.pk:
             return JsonResponse({"erro": "Este link de prévia pertence a outro usuário."}, status=403)
-        preview_work = Work.objects.filter(pk=preview_payload.get("work")).first()
+        preview_work = legacy_queryset(Work).filter(pk=preview_payload.get("work")).first()
         if not preview_work:
             return JsonResponse({"erro": "A obra desta prévia não existe mais."}, status=404)
 
-    works_queryset = Work.objects.filter(is_active=True)
-    categories_queryset = Category.objects.filter(is_active=True, works__is_active=True).distinct()
+    works_queryset = legacy_queryset(Work).filter(is_active=True)
+    categories_queryset = legacy_queryset(Category).filter(is_active=True, works__is_active=True).distinct()
     if preview_work:
         # A prévia do CMS é uma página isolada: não mistura a obra selecionada
         # com outras obras da categoria nem com o restante do portfólio.
-        works_queryset = Work.objects.filter(pk=preview_work.pk)
-        categories_queryset = Category.objects.filter(pk=preview_work.category_id)
+        works_queryset = legacy_queryset(Work).filter(pk=preview_work.pk)
+        categories_queryset = legacy_queryset(Category).filter(pk=preview_work.category_id)
     elif preview_category:
         # A prévia de ordenação deve mostrar somente a categoria reorganizada,
         # e não a página inteira do portfólio.
-        categories_queryset = Category.objects.filter(pk=preview_category.pk)
+        categories_queryset = legacy_queryset(Category).filter(pk=preview_category.pk)
 
     categories = categories_queryset.prefetch_related(
         Prefetch(
@@ -174,10 +177,10 @@ def portfolio_data(request):
             queryset=works_queryset.prefetch_related("gallery_images", "youtube_videos"),
         )
     )
-    references = Reference.objects.filter(is_active=True).prefetch_related("links")
-    profile = ArtistProfile.objects.first()
-    frames = BackgroundFrame.objects.filter(is_active=True)
-    social_links = SocialLink.objects.filter(is_active=True)
+    references = legacy_queryset(Reference).filter(is_active=True).prefetch_related("links")
+    profile = legacy_profile()
+    frames = legacy_queryset(BackgroundFrame).filter(is_active=True)
+    social_links = legacy_queryset(SocialLink).filter(is_active=True)
 
     payload = {
             "sobre": (
@@ -270,7 +273,7 @@ def contact(request):
     if not mensagem or len(mensagem) > 10000:
         return JsonResponse({"erro": "A mensagem deve ter entre 1 e 10.000 caracteres."}, status=400)
 
-    profile = ArtistProfile.objects.first()
+    profile = legacy_profile()
     if not profile or not profile.contact_email:
         logger.warning("Contato não enviado: e-mail de destino não configurado no perfil.")
         return JsonResponse({"erro": "O contato está temporariamente indisponível."}, status=503)
@@ -323,9 +326,9 @@ def frontend(request):
     if not index_file.is_file():
         raise Http404("Frontend ainda não compilado.")
     html = index_file.read_text(encoding="utf-8")
-    profile = ArtistProfile.objects.first()
+    profile = legacy_profile()
     obra_destaque = (
-        Work.objects.filter(
+        legacy_queryset(Work).filter(
             is_share_image=True,
             is_active=True,
             category__is_active=True,
@@ -342,6 +345,19 @@ def frontend(request):
         imagem = _image_url(obra_destaque.image, obra_destaque.image_url, 1200)
     if not imagem and profile:
         imagem = _image_url(profile.photo, profile.photo_url, 1200)
+    # Only published pages may contribute social metadata. Leave the legacy
+    # homepage defaults unchanged until the owner explicitly edits them.
+    schema = profile.layout_settings.get("page_schema") if profile and isinstance(profile.layout_settings, dict) else None
+    pages = schema.get("pages", []) if isinstance(schema, dict) else []
+    slug = request.path.strip("/")
+    page = next((item for index, item in enumerate(pages)
+                 if item.get("published", True) and (item.get("slug") == slug or (not slug and index == 0))), None)
+    seo = (page.get("seo") or {}) if page else {}
+    if not slug and profile and isinstance(profile.layout_settings, dict):
+        seo = {**(profile.layout_settings.get("home_seo") or {}), **seo}
+    titulo = seo.get("title") or titulo
+    descricao = seo.get("description") or descricao
+    imagem = seo.get("image_url") or imagem
     if imagem:
         imagem = request.build_absolute_uri(imagem)
 

@@ -38,7 +38,21 @@ class ArtistProfile(models.Model):
         return self.name
 
 
+class LayoutRevision(models.Model):
+    """A superseded published layout, scoped to one portfolio."""
+    portfolio = models.ForeignKey(ArtistProfile, on_delete=models.CASCADE, related_name="layout_revisions")
+    settings = models.JSONField()
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-recorded_at", "-pk")
+
+
 class SocialLink(models.Model):
+    portfolio = models.ForeignKey(
+        ArtistProfile, on_delete=models.PROTECT, related_name="social_links",
+        null=True, blank=True, editable=False, verbose_name="portfólio responsável",
+    )
     title = models.CharField("rede social", max_length=40)
     url = models.URLField("URL", max_length=500)
     position = models.PositiveIntegerField("ordem", default=0)
@@ -54,6 +68,10 @@ class SocialLink(models.Model):
 
 
 class BackgroundFrame(models.Model):
+    portfolio = models.ForeignKey(
+        ArtistProfile, on_delete=models.PROTECT, related_name="background_frames",
+        null=True, blank=True, editable=False, verbose_name="portfólio responsável",
+    )
     image = models.ImageField(
         "imagem enviada",
         upload_to="fundos/%Y/%m/",
@@ -72,6 +90,10 @@ class BackgroundFrame(models.Model):
 
 
 class Category(models.Model):
+    portfolio = models.ForeignKey(
+        ArtistProfile, on_delete=models.PROTECT, related_name="categories",
+        null=True, blank=True, editable=False, verbose_name="portfólio responsável",
+    )
     ANIMATION_CHOICES = (
         ("obra", "Entrada editorial"),
         ("ceramica", "Modelagem no torno"),
@@ -122,6 +144,7 @@ class Work(models.Model):
         validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp"])],
     )
     image_url = models.CharField("URL alternativa da imagem", max_length=500, blank=True)
+    image_alt = models.CharField("descrição alternativa da capa", max_length=250, blank=True)
     description = models.TextField("descrição", blank=True)
     detail = models.TextField("observações adicionais", blank=True)
     technique = models.CharField("técnica", max_length=160, blank=True)
@@ -163,6 +186,7 @@ class Work(models.Model):
 
 
 class WorkImage(models.Model):
+    alt_text = models.CharField("descrição alternativa", max_length=250, blank=True)
     work = models.ForeignKey(
         Work,
         on_delete=models.CASCADE,
@@ -212,6 +236,10 @@ class WorkVideo(models.Model):
 
 
 class Reference(models.Model):
+    portfolio = models.ForeignKey(
+        ArtistProfile, on_delete=models.PROTECT, related_name="references",
+        null=True, blank=True, editable=False, verbose_name="portfólio responsável",
+    )
     title = models.CharField("título", max_length=255)
     period = models.CharField("período", max_length=100, blank=True)
     position = models.PositiveIntegerField("ordem", default=0)

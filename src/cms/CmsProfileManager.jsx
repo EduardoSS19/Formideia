@@ -1,3 +1,4 @@
+import { useCmsDraftGuard } from './useCmsDraftGuard.js'
 import { useEffect, useState } from 'react'
 
 function readCookie(name) {
@@ -154,14 +155,16 @@ export function CmsProfileManager() {
     }
   }
 
+  const currentValues = Object.fromEntries(FIELDS.map(field => [field.name, profile?.[field.name] ?? (field.type === 'checkbox' ? true : '')]))
+  const hasChanges = savedValues !== null && JSON.stringify(currentValues) !== JSON.stringify(savedValues)
+  useCmsDraftGuard(hasChanges || Boolean(photoFile || brandFile), saving || uploadingPhoto || uploadingBrand)
+
   if (loading) return <div className="cms-loading">Carregando perfil…</div>
   if (error && !profile) return <div className="cms-error" role="alert">{error}</div>
   if (!profile) return null
 
   const canSave = profile.id ? permissions.canChange : permissions.canAdd
   const photo = profile.photo || profile.photo_url
-  const currentValues = Object.fromEntries(FIELDS.map(field => [field.name, profile[field.name] ?? (field.type === 'checkbox' ? true : '')]))
-  const hasChanges = savedValues !== null && JSON.stringify(currentValues) !== JSON.stringify(savedValues)
   const discardChanges = () => {
     setProfile(current => ({ ...current, ...savedValues }))
     setError('')
@@ -180,19 +183,19 @@ export function CmsProfileManager() {
           <div className="cms-profile-photo-controls"><strong>Imagem da marca</strong><p>Uma única imagem será usada no ícone da aba do navegador e na identidade visual do painel. Prefira uma imagem quadrada; JPG, PNG ou WebP, até 15 MB.</p><div><input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Escolher imagem da marca" onChange={event => setBrandFile(event.target.files?.[0] || null)} /><button className="cms-cover-upload" type="button" disabled={!brandFile || uploadingBrand || !permissions.canChange} onClick={uploadBrandImage}>{uploadingBrand ? 'Enviando…' : 'Atualizar imagem da marca'}</button></div></div>
         </div>
         <div className="cms-profile-preview">
-          {photo ? <img src={photo} alt="Prévia da foto do perfil" /> : <div className="cms-no-image"><span>LB</span><small>SEM FOTO</small></div>}
+          {photo ? <img src={photo} alt="Prévia da foto do perfil" /> : <div className="cms-no-image"><span aria-hidden="true">✳</span><small>SEM FOTO</small></div>}
           <div className="cms-profile-photo-controls"><strong>Foto do perfil</strong><p>Envie uma imagem JPG, PNG ou WebP de até 15 MB. A foto anterior só é substituída quando o novo arquivo é validado e salvo.</p><div><input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Escolher foto do perfil" onChange={event => setPhotoFile(event.target.files?.[0] || null)} /><button className="cms-cover-upload" type="button" disabled={!photoFile || uploadingPhoto || !permissions.canChange} onClick={uploadPhoto}>{uploadingPhoto ? 'Enviando…' : 'Atualizar foto'}</button></div></div>
         </div>
         <div className="cms-editor-fields">
           {FIELDS.map(field => (
             <label className={'cms-editor-field' + (field.wide ? ' wide' : '')} key={field.name}>
-              <span>{field.label}{field.required ? ' *' : ''}</span>
+              <span id={'cms-profile-label-'+field.name}>{field.label}{field.required && <span aria-hidden="true"> *</span>}</span>
               {field.type === 'checkbox'
-                ? <input name={field.name} type="checkbox" checked={profile[field.name] ?? true} onChange={event => change(field.name, event.target.checked)} />
+                ? <input aria-label={field.label} aria-describedby={field.help ? 'cms-profile-help-'+field.name : undefined} name={field.name} type="checkbox" checked={profile[field.name] ?? true} onChange={event => change(field.name, event.target.checked)} />
                 : field.type === 'textarea'
-                ? <textarea rows={7} required={field.required} value={profile[field.name] ?? (field.type === 'checkbox' ? true : '')} placeholder={field.placeholder || ''} onChange={event => change(field.name, event.target.value)} />
-                : <input type={field.type || 'text'} required={field.required} value={profile[field.name] ?? (field.type === 'checkbox' ? true : '')} placeholder={field.placeholder || ''} onChange={event => change(field.name, event.target.value)} />}
-              {field.help && <small className="cms-field-help">{field.help}</small>}
+                ? <textarea aria-label={field.label} aria-describedby={field.help ? 'cms-profile-help-'+field.name : undefined} rows={7} required={field.required} value={profile[field.name] ?? (field.type === 'checkbox' ? true : '')} placeholder={field.placeholder || ''} onChange={event => change(field.name, event.target.value)} />
+                : <input aria-label={field.label} aria-describedby={field.help ? 'cms-profile-help-'+field.name : undefined} type={field.type || 'text'} required={field.required} value={profile[field.name] ?? (field.type === 'checkbox' ? true : '')} placeholder={field.placeholder || ''} onChange={event => change(field.name, event.target.value)} />}
+              {field.help && <small className="cms-field-help" id={'cms-profile-help-'+field.name}>{field.help}</small>}
             </label>
           ))}
         </div>

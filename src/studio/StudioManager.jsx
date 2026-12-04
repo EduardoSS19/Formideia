@@ -39,13 +39,16 @@ export function StudioManager() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [needsLogin, setNeedsLogin] = useState(false)
 
   async function load() {
     setLoading(true)
     setError('')
+    setNeedsLogin(false)
     try {
       const response = await fetch('/api/studio/manage/templates/', { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
       const data = await response.json().catch(() => ({}))
+      if (response.status === 401) setNeedsLogin(true)
       if (!response.ok) throw new Error(response.status === 401 ? 'Entre com sua conta de equipe para continuar.' : response.status === 403 ? 'Sua conta não tem permissão para administrar os modelos do estúdio.' : 'Não foi possível carregar o catálogo.')
       setItems(data.results || [])
       setPermissions(data.permissions || {})
@@ -94,9 +97,10 @@ export function StudioManager() {
   return <main className="studio-manager">
     <header className="studio-manager-header">
       <div><p className="studio-manager-eyebrow">ESTÚDIO / ADMINISTRAÇÃO</p><h1>Modelos<span>.</span></h1><p>Organize as experiências que aparecem na casa dos modelos.</p></div>
-      <a href="/studio">Ver estúdio ↗</a>
+      <div className="studio-manager-actions"><a href="/gestao/">Gestão da plataforma</a><a href="/studio">Ver estúdio ↗</a></div>
     </header>
     {error && <p className="studio-manager-error" role="alert">{error}</p>}
+    {needsLogin && <a href="/entrar/?next=/studio/painel/">Entrar na administração →</a>}
     {loading ? <p className="studio-manager-muted">Carregando catálogo…</p> : <>
       <div className="studio-manager-toolbar"><span>{items.length} modelos cadastrados</span>{permissions.canAdd && <button type="button" onClick={() => setForm({ ...emptyTemplate })}>Adicionar modelo +</button>}</div>
       <div className="studio-manager-list">

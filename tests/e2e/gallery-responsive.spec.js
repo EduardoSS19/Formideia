@@ -231,6 +231,9 @@ test('fotos reais ocupam o card inteiro no grid mobile sem quebrar vídeo ou gli
     for (const chave of ['ceramica', 'gravura', 'desenhos', 'fotografia', 'outras']) {
       const card = page.locator(`.galeria-grade-global .obra.categoria-${chave}`)
       await card.scrollIntoViewIfNeeded()
+      // O IntersectionObserver é assíncrono no WebKit. Sem esperar a classe
+      // de revelação, getAnimations() pode retornar vazio ou apenas a entrada genérica.
+      await expect(card).toHaveClass(/\bvisivel\b/)
       // Aguarda a animação artística inicial terminar antes de medir a caixa renderizada:
       // alguns keyframes (ex.: cerâmica no torno) aplicam scale/clip-path durante a entrada.
       await expect.poll(() => card.locator('.obra-zoom-trigger img').evaluate(image =>
@@ -342,29 +345,48 @@ test('na lista desktop, o texto do carrossel fica centralizado verticalmente', a
 test('fechar o foco durante o zoom de abertura reverte a partir do quadro atual e limpa a animação', async ({ page }) => {
   // A navegação inicial pode redefinir a emulação de mídia em WebKit.
   // Defina-a depois do carregamento para garantir que a animação esteja habilitada.
-  await abrirPortfolio(page)
   await page.setViewportSize({ width: 390, height: 844 })
+  await abrirPortfolio(page)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
   await expect.poll(() => page.evaluate(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false)
 
   const card = page.locator('.galeria-grade-global .obra').first()
-  await card.locator('.obra-zoom-trigger').click()
   const dialog = page.getByLabel('Visualização ampliada de Ruído cromático')
-  await expect(dialog).toHaveAttribute('open', '')
   const imagem = dialog.locator('.obra-focus-imagem')
-  await expect.poll(() => imagem.evaluate(element => element.complete && element.naturalWidth > 0), { timeout: 5000 }).toBe(true)
 
-  const transformacaoInicial = await imagem.evaluate(element => getComputedStyle(element).transform)
-  await expect.poll(() => imagem.evaluate(element => getComputedStyle(element).transform))
-    .not.toBe(transformacaoInicial)
+  // Observe a WAAPI no próprio browser para não perder os 640ms de abertura
+  // quando o worker WebKit estiver ocupado. A animação real deve existir,
+  // evoluir por dois quadros e então ser interrompida pelo botão real.
+  await page.evaluate(() => {
+    window.__focusOpeningProbe = null
+    const original = Element.prototype.animate
+    Element.prototype.animate = function (frames, options) {
+      const animation = original.call(this, frames, options)
+      if (this.matches('.obra-focus-imagem') && options?.duration === 640 && !window.__focusOpeningProbe) {
+        const element = this
+        window.__focusOpeningProbe = { started: true, sampled: false }
+        Element.prototype.animate = original
+        animation.pause()
+        animation.currentTime = 120
+        const first = getComputedStyle(element).transform
+        animation.currentTime = 300
+        const second = getComputedStyle(element).transform
+        window.__focusOpeningProbe = { started: true, sampled: true, first, second }
+        // Keep the animation at the interrupted frame; the actual close handler
+        // must cancel it, reverse from this transform and clean up the dialog.
+        queueMicrotask(() => element.closest('dialog').querySelector('.obra-focus-fechar').click())
+      }
+      return animation
+    }
+  })
+  await card.locator('.obra-zoom-trigger').click()
+  await expect.poll(() => page.evaluate(() => window.__focusOpeningProbe?.sampled === true), { timeout: 6000 }).toBe(true)
+  const sample = await page.evaluate(() => window.__focusOpeningProbe)
+  expect(sample.first).not.toBe('none')
+  expect(sample.second).not.toBe('none')
+  expect(sample.second).not.toBe(sample.first)
 
-  // Confirma que o quadro continua evoluindo antes de interromper a abertura.
-  const transformacaoIntermediaria = await imagem.evaluate(element => getComputedStyle(element).transform)
-  await page.waitForTimeout(120)
-  await expect.poll(() => imagem.evaluate(element => getComputedStyle(element).transform))
-    .not.toBe(transformacaoIntermediaria)
-
-  await dialog.getByRole('button', { name: 'Fechar visualização' }).click()
   await expect(dialog).not.toHaveAttribute('open', '')
   await expect.poll(() => imagem.evaluate(element => getComputedStyle(element).transform)).toBe('none')
   await expect(card.locator('.obra-zoom-trigger')).toBeVisible()

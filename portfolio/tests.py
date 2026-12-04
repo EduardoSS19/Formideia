@@ -34,6 +34,10 @@ class PortfolioApiTests(TestCase):
     def setUp(self):
         Category.objects.all().delete()
         Reference.objects.all().delete()
+        # These legacy fixtures intentionally replace the current profile; detach
+        # existing test-only content without deleting its editorial records.
+        for model in (Category, Reference, BackgroundFrame, SocialLink):
+            model.objects.update(portfolio=None)
         ArtistProfile.objects.all().delete()
         BackgroundFrame.objects.all().delete()
 
@@ -83,9 +87,10 @@ class PortfolioApiTests(TestCase):
                 "animacao": "desenho",
                 "obras": [{
                     "titulo": "Gaiola",
+                    "image_alt": "",
                     "imagem": "/static/gaiola.jpg",
                     "imagens": ["/static/gaiola.jpg"],
-                    "midias": [{"tipo": "imagem", "src": "/static/gaiola.jpg"}],
+                    "midias": [{"tipo": "imagem", "src": "/static/gaiola.jpg", "alt": ""}],
                     "descricao": "Grafite",
                     "detalhe": "A3",
                     "fichaTecnica": {
@@ -398,10 +403,12 @@ class PortfolioApiTests(TestCase):
             category=category,
             title="Processo",
             image_url="/capa.jpg",
+            image_alt="Capa do processo",
         )
         WorkImage.objects.create(
             work=work,
             image="obras/detalhe.webp",
+            alt_text="Detalhe da obra",
             position=1,
         )
         WorkVideo.objects.create(
@@ -418,14 +425,14 @@ class PortfolioApiTests(TestCase):
         self.assertEqual(
             response.json()["categorias"][0]["obras"][0]["midias"],
             [
-                {"tipo": "imagem", "src": "/static/capa.jpg"},
+                {"tipo": "imagem", "src": "/static/capa.jpg", "alt": "Capa do processo"},
                 {
                     "tipo": "youtube",
                     "videoId": "AbCdEf01234",
                     "titulo": "Processo em vídeo",
                     "miniatura": "https://i.ytimg.com/vi/AbCdEf01234/hqdefault.jpg",
                 },
-                {"tipo": "imagem", "src": "/media/obras/detalhe.webp"},
+                {"tipo": "imagem", "src": "/media/obras/detalhe.webp", "alt": "Detalhe da obra"},
             ],
         )
 
@@ -746,6 +753,10 @@ class EditorialWorkflowTests(TestCase):
 
 class SocialPreviewMetadataTests(TestCase):
     def setUp(self):
+        # These legacy fixtures intentionally replace the current profile; detach
+        # existing test-only content without deleting its editorial records.
+        for model in (Category, Reference, BackgroundFrame, SocialLink):
+            model.objects.update(portfolio=None)
         ArtistProfile.objects.all().delete()
 
     def test_homepage_uses_selected_published_work_for_social_preview(self):
@@ -2011,6 +2022,10 @@ class CmsCategoryManagementApiTests(TestCase):
 class CmsArtistProfileApiTests(TestCase):
     def setUp(self):
         from django.contrib.auth.models import Permission
+        # These legacy fixtures intentionally replace the current profile; detach
+        # existing test-only content without deleting its editorial records.
+        for model in (Category, Reference, BackgroundFrame, SocialLink):
+            model.objects.update(portfolio=None)
         ArtistProfile.objects.all().delete()
         self.editor = get_user_model().objects.create_user(
             username="cms-profile-editor", is_staff=True

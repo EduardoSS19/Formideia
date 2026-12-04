@@ -26,3 +26,10 @@
 .cms-analytics.compact .cms-analytics-heading h2{font-size:18px}
 .cms-analytics.compact .cms-analytics-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
 @media(max-width:850px){.cms-analytics-breakdown{grid-template-columns:1fr}.cms-analytics.compact .cms-analytics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Keep historical reports readable without truncating long work names. */
+.cms-analytics-metric>span,.cms-analytics-metric small,.cms-analytics-footnote,.cms-analytics-row,.cms-analytics-row strong{font-size:12px;line-height:1.5;color:var(--cms-muted)}
+.cms-analytics-row strong{color:var(--cms-text);flex-shrink:1;text-align:right;overflow-wrap:anywhere}
+.cms-analytics-state{font-size:13px;line-height:1.6}
+.cms-analytics-state button{border:1px solid var(--cms-line);border-radius:6px;color:var(--cms-accent);background:transparent;padding:8px 12px;cursor:pointer;min-height:44px}
+.cms-analytics-grid,.cms-analytics.compact .cms-analytics-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr))}

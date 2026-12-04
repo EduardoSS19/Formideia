@@ -41,7 +41,14 @@ export function useCmsConfirm() {
     if (!options) return
     // Foca o diálogo sem provocar scroll automático até um botão fora da área
     // visível. O usuário escolhe explicitamente cancelar ou confirmar.
+    const background=[]
+    for(let node=dialogRef.current;node?.parentElement&&node!==document.body;node=node.parentElement){
+      for(const sibling of node.parentElement.children){
+        if(sibling!==node&&sibling instanceof HTMLElement){background.push([sibling,sibling.inert]);sibling.inert=true}
+      }
+    }
     dialogRef.current?.focus({ preventScroll: true })
+    return()=>background.forEach(([node,wasInert])=>{node.inert=wasInert})
   }, [options])
 
   const handleKeyDown = event => {

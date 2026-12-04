@@ -168,7 +168,7 @@ class ArtistProfileDataMigrationTests(TransactionTestCase):
         ("tenancy", "0001_initial"),
     ]
     migrate_to = [
-        ("portfolio", "0021_multi_artist_account"),
+        ("portfolio", "0023_content_portfolio_ownership"),
         ("tenancy", "0004_primary_domain_constraint"),
     ]
 
@@ -211,6 +211,9 @@ class ArtistProfileDataMigrationTests(TransactionTestCase):
             image="obras/2025/01/obra.jpg",
             position=7,
         )
+        self.reference_pk = old_apps.get_model("portfolio", "Reference").objects.create(title="Referência preservada").pk
+        self.social_pk = old_apps.get_model("portfolio", "SocialLink").objects.create(title="Rede", url="https://example.com/").pk
+        self.frame_pk = old_apps.get_model("portfolio", "BackgroundFrame").objects.create(image="fundos/legacy.jpg").pk
         self.profile_pk = profile.pk
         self.category_pk = category.pk
         self.work_pk = work.pk
@@ -256,6 +259,10 @@ class ArtistProfileDataMigrationTests(TransactionTestCase):
         )
         self.assertGreater(next_profile.pk, profile.pk)
 
+        for model, pk in (("Reference", self.reference_pk), ("SocialLink", self.social_pk), ("BackgroundFrame", self.frame_pk)):
+            record = self.apps_after_migration.get_model("portfolio", model).objects.get(pk=pk)
+            self.assertEqual(record.portfolio_id, profile.pk)
+        self.assertEqual(category.portfolio_id, profile.pk)
         self.assertEqual(category.title, "Pintura")
         self.assertEqual(category.key, "pintura")
         self.assertEqual(category.position, 3)

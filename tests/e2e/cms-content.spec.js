@@ -137,5 +137,6 @@ test('biblioteca central lista e transfere mídias entre obras', async ({ page }
   const transferDialog = page.getByRole('alertdialog')
   await expect(transferDialog.getByRole('heading', { name: 'Transferir mídia?' })).toBeVisible()
   await transferDialog.getByRole('button', { name: 'Transferir mídia' }).click()
-  await expect(page.getByRole('status')).toContainText('Mídia transferida para "Obra destino"')
+  await expect(page.getByRole('status').filter({ hasText: 'Mídia transferida para "Obra destino"' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Carregando biblioteca de mídias' })).toHaveCount(0)
 })

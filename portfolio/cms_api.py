@@ -20,6 +20,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from django.db.models import Max
 
 from .models import ArtistProfile, Category, Reference, Work, WorkImage, WorkVideo
+from .tenant_content import legacy_profile, legacy_queryset
 from .youtube import YouTubeMetadataError, fetch_youtube_video_metadata
 
 
@@ -50,14 +51,14 @@ def cms_overview(request):
     """Small editorial summary for the CMS home screen."""
     return JsonResponse({
         "works": {
-            "total": Work.objects.count(),
-            "published": Work.objects.filter(is_active=True).count(),
-            "drafts": Work.objects.filter(is_active=False).count(),
+            "total": legacy_queryset(Work).count(),
+            "published": legacy_queryset(Work).filter(is_active=True).count(),
+            "drafts": legacy_queryset(Work).filter(is_active=False).count(),
         },
-        "categories": Category.objects.count(),
-        "categoryOptions": list(Category.objects.order_by("position", "pk").values("id", "key", "title")),
-        "references": Reference.objects.count(),
-        "videos": WorkVideo.objects.count(),
+        "categories": legacy_queryset(Category).count(),
+        "categoryOptions": list(legacy_queryset(Category).order_by("position", "pk").values("id", "key", "title")),
+        "references": legacy_queryset(Reference).count(),
+        "videos": legacy_queryset(WorkVideo).count(),
         "permissions": {
             "canCreateWork": request.user.has_perm("portfolio.add_work"),
             "canEditWork": request.user.has_perm("portfolio.change_work"),
@@ -85,7 +86,7 @@ class CmsArtistProfileForm(forms.ModelForm):
 @_staff_required
 def cms_profile(request):
     """Read and update the artist profile without exposing it publicly to editors."""
-    profile = ArtistProfile.objects.order_by("pk").first()
+    profile = legacy_profile()
     if request.method == "GET":
         if not profile:
             return JsonResponse({
@@ -175,7 +176,7 @@ def cms_profile_photo_upload(request):
         return JsonResponse({"error": "staff_required"}, status=403)
     if not request.user.has_perm("portfolio.change_artistprofile"):
         return JsonResponse({"error": "profile_edit_permission_required"}, status=403)
-    profile = ArtistProfile.objects.order_by("pk").first()
+    profile = legacy_profile()
     if not profile:
         return JsonResponse({"error": "profile_not_found"}, status=404)
     if not request.content_type.startswith("multipart/form-data"):
@@ -238,7 +239,7 @@ def cms_profile_brand_image_upload(request):
         return JsonResponse({"error": "staff_required"}, status=403)
     if not request.user.has_perm("portfolio.change_artistprofile"):
         return JsonResponse({"error": "profile_edit_permission_required"}, status=403)
-    profile = ArtistProfile.objects.order_by("pk").first()
+    profile = legacy_profile()
     if not profile:
         return JsonResponse({"error": "profile_not_found"}, status=404)
     if not request.content_type.startswith("multipart/form-data"):
@@ -308,18 +309,18 @@ def cms_works(request):
         return JsonResponse({"error": "invalid_pagination"}, status=400)
 
     limit = min(limit, 50)
-    queryset = Work.objects.select_related("category").annotate(
+    queryset = legacy_queryset(Work).select_related("category").annotate(
         gallery_count=Count("gallery_images", distinct=True),
         video_count=Count("youtube_videos", distinct=True),
     ).prefetch_related(
         Prefetch(
             "gallery_images",
-            queryset=WorkImage.objects.only("id", "work_id", "image", "position").order_by("position", "pk"),
+            queryset=legacy_queryset(WorkImage).only("id", "work_id", "image", "position").order_by("position", "pk"),
             to_attr="cms_gallery_images",
         ),
         Prefetch(
             "youtube_videos",
-            queryset=WorkVideo.objects.only("id", "work_id", "thumbnail_url", "position").order_by("position", "pk"),
+            queryset=legacy_queryset(WorkVideo).only("id", "work_id", "thumbnail_url", "position").order_by("position", "pk"),
             to_attr="cms_videos",
         ),
     )
@@ -403,8 +404,12 @@ class CmsWorkEditForm(forms.ModelForm):
             "category", "title", "description", "detail", "technique", "material",
             "support", "year", "height", "width", "depth", "dimension_unit",
             "price", "currency", "availability", "series", "edition", "print_run",
-            "signed", "creation_location", "condition", "exhibitions", "position", "image_url", "is_share_image",
+            "signed", "creation_location", "condition", "exhibitions", "position", "image_url", "is_share_image", "image_alt",
         )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["category"].queryset = legacy_queryset(Category)
 
     def clean(self):
         cleaned = super().clean()
@@ -425,7 +430,7 @@ def cms_work_update(request, work_id):
         return JsonResponse({"error": "staff_required"}, status=403)
 
     try:
-        work = Work.objects.select_related("category").get(pk=work_id)
+        work = legacy_queryset(Work).select_related("category").get(pk=work_id)
     except Work.DoesNotExist:
         return JsonResponse({"error": "work_not_found"}, status=404)
 
@@ -442,6 +447,7 @@ def cms_work_update(request, work_id):
             "id": work.pk,
             "image": cover_url,
             "image_url": work.image_url,
+            "image_alt": work.image_alt,
             "is_share_image": work.is_share_image,
             "category": work.category_id,
             "title": work.title,
@@ -494,7 +500,7 @@ def cms_work_update(request, work_id):
 
     with transaction.atomic():
         try:
-            work = Work.objects.select_for_update().select_related("category").get(pk=work_id)
+            work = legacy_queryset(Work).select_for_update().select_related("category").get(pk=work_id)
         except Work.DoesNotExist:
             return JsonResponse({"error": "work_not_found"}, status=404)
 
@@ -509,7 +515,7 @@ def cms_work_update(request, work_id):
 
         work = form.save()
         if work.is_share_image:
-            Work.objects.exclude(pk=work.pk).filter(is_share_image=True).update(is_share_image=False)
+            legacy_queryset(Work).exclude(pk=work.pk).filter(is_share_image=True).update(is_share_image=False)
 
     return JsonResponse({
         "id": work.pk,
@@ -542,6 +548,7 @@ def cms_work_update(request, work_id):
         "position": work.position,
         "published": work.is_active,
         "image_url": work.image_url,
+            "image_alt": work.image_alt,
         "is_share_image": work.is_share_image,
     }, encoder=DjangoJSONEncoder)
 
@@ -590,7 +597,7 @@ def cms_work_create(request):
         work.is_active = False
         work.save()
         if work.is_share_image:
-            Work.objects.exclude(pk=work.pk).filter(is_share_image=True).update(is_share_image=False)
+            legacy_queryset(Work).exclude(pk=work.pk).filter(is_share_image=True).update(is_share_image=False)
 
     return JsonResponse({
         "id": work.pk,
@@ -623,6 +630,7 @@ def cms_work_create(request):
         "position": work.position,
         "published": work.is_active,
         "image_url": work.image_url,
+            "image_alt": work.image_alt,
         "is_share_image": work.is_share_image,
     }, status=201, encoder=DjangoJSONEncoder)
 
@@ -640,7 +648,7 @@ def cms_work_cover_upload(request, work_id):
         return JsonResponse({"error": "work_edit_permission_required"}, status=403)
 
     try:
-        work = Work.objects.get(pk=work_id)
+        work = legacy_queryset(Work).get(pk=work_id)
     except Work.DoesNotExist:
         return JsonResponse({"error": "work_not_found"}, status=404)
 
@@ -750,7 +758,7 @@ def cms_work_gallery(request, work_id):
         return JsonResponse({"error": "work_edit_permission_required"}, status=403)
 
     try:
-        work = Work.objects.get(pk=work_id)
+        work = legacy_queryset(Work).get(pk=work_id)
     except Work.DoesNotExist:
         return JsonResponse({"error": "work_not_found"}, status=404)
 
@@ -758,6 +766,7 @@ def cms_work_gallery(request, work_id):
         images = [{
             "id": item.pk,
             "url": _cms_image_url(item.image),
+            "alt_text": item.alt_text,
             "position": item.position,
         } for item in work.gallery_images.all().order_by("position", "pk")]
         return JsonResponse({"results": images, "total": len(images)})
@@ -781,7 +790,7 @@ def cms_work_gallery(request, work_id):
         stored_name = ""
         try:
             stored_name = default_storage.save(filename, uploaded)
-            gallery_image = WorkImage.objects.create(work=work, image=stored_name, position=position)
+            gallery_image = legacy_queryset(WorkImage).create(work=work, image=stored_name, position=position)
         except Exception:
             if stored_name:
                 try:
@@ -794,6 +803,7 @@ def cms_work_gallery(request, work_id):
         return JsonResponse({
             "id": gallery_image.pk,
             "url": _cms_image_url(gallery_image.image),
+            "alt_text": gallery_image.alt_text,
             "position": gallery_image.position,
         }, status=201)
 
@@ -812,16 +822,17 @@ def cms_work_gallery(request, work_id):
         return JsonResponse({"error": "duplicate_image_ids"}, status=400)
 
     with transaction.atomic():
-        locked_work = Work.objects.select_for_update().get(pk=work_id)
-        existing_ids = list(WorkImage.objects.filter(work=locked_work).values_list("pk", flat=True))
+        locked_work = legacy_queryset(Work).select_for_update().get(pk=work_id)
+        existing_ids = list(legacy_queryset(WorkImage).filter(work=locked_work).values_list("pk", flat=True))
         if set(image_ids) != set(existing_ids) or len(image_ids) != len(existing_ids):
             return JsonResponse({"error": "image_order_mismatch"}, status=400)
         for position, image_id in enumerate(image_ids):
-            WorkImage.objects.filter(pk=image_id, work=locked_work).update(position=position)
+            legacy_queryset(WorkImage).filter(pk=image_id, work=locked_work).update(position=position)
 
     images = [{
         "id": item.pk,
         "url": _cms_image_url(item.image),
+            "alt_text": item.alt_text,
         "position": item.position,
     } for item in work.gallery_images.all().order_by("position", "pk")]
     return JsonResponse({"results": images, "total": len(images)})
@@ -839,9 +850,21 @@ def cms_work_gallery_item(request, work_id, image_id):
     if not request.user.has_perm("portfolio.change_work"):
         return JsonResponse({"error": "work_edit_permission_required"}, status=403)
     try:
-        item = WorkImage.objects.select_related("work").get(pk=image_id, work_id=work_id)
+        item = legacy_queryset(WorkImage).select_related("work").get(pk=image_id, work_id=work_id)
     except WorkImage.DoesNotExist:
         return JsonResponse({"error": "gallery_image_not_found"}, status=404)
+    if request.content_type == "application/json":
+        if len(request.body) > 4096:
+            return JsonResponse({"error": "payload_too_large"}, status=413)
+        try:
+            payload = json.loads(request.body)
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return JsonResponse({"error": "invalid_json"}, status=400)
+        if not isinstance(payload, dict) or set(payload) != {"alt_text"} or not isinstance(payload["alt_text"], str) or len(payload["alt_text"]) > 250:
+            return JsonResponse({"error": "invalid_alt_text"}, status=400)
+        item.alt_text = payload["alt_text"].strip()
+        item.save(update_fields=["alt_text"])
+        return JsonResponse({"id": item.pk, "url": _cms_image_url(item.image), "position": item.position, "alt_text": item.alt_text})
     if not request.content_type.startswith("multipart/form-data"):
         return JsonResponse({"error": "multipart_form_data_required"}, status=415)
     if set(request.FILES.keys()) != {"image"} or len(request.FILES.getlist("image")) != 1:
@@ -872,7 +895,7 @@ def cms_work_gallery_item(request, work_id, image_id):
             default_storage.delete(old_name)
         except Exception:
             logger.exception("Could not delete replaced gallery image %s", old_name)
-    return JsonResponse({"id": item.pk, "url": _cms_image_url(item.image), "position": item.position})
+    return JsonResponse({"id": item.pk, "url": _cms_image_url(item.image), "position": item.position, "alt_text": item.alt_text})
 
 
 @require_POST
@@ -888,7 +911,7 @@ def cms_work_gallery_delete(request, work_id, image_id):
         return JsonResponse({"error": "work_edit_permission_required"}, status=403)
 
     try:
-        image = WorkImage.objects.get(pk=image_id, work_id=work_id)
+        image = legacy_queryset(WorkImage).get(pk=image_id, work_id=work_id)
     except WorkImage.DoesNotExist:
         return JsonResponse({"error": "gallery_image_not_found"}, status=404)
 
@@ -928,7 +951,7 @@ def cms_work_videos(request, work_id):
         return JsonResponse({"error": "work_edit_permission_required"}, status=403)
 
     try:
-        work = Work.objects.get(pk=work_id)
+        work = legacy_queryset(Work).get(pk=work_id)
     except Work.DoesNotExist:
         return JsonResponse({"error": "work_not_found"}, status=404)
 
@@ -956,11 +979,11 @@ def cms_work_videos(request, work_id):
             return JsonResponse({"error": "youtube_metadata_error", "message": str(error)}, status=400)
 
         with transaction.atomic():
-            locked_work = Work.objects.select_for_update().get(pk=work_id)
-            if WorkVideo.objects.filter(work=locked_work, video_id=metadata["video_id"]).exists():
+            locked_work = legacy_queryset(Work).select_for_update().get(pk=work_id)
+            if legacy_queryset(WorkVideo).filter(work=locked_work, video_id=metadata["video_id"]).exists():
                 return JsonResponse({"error": "video_already_attached"}, status=409)
             last_position = locked_work.youtube_videos.aggregate(value=Max("position"))["value"]
-            video = WorkVideo.objects.create(
+            video = legacy_queryset(WorkVideo).create(
                 work=locked_work,
                 youtube_url=youtube_url.strip(),
                 video_id=metadata["video_id"],
@@ -985,12 +1008,12 @@ def cms_work_videos(request, work_id):
         return JsonResponse({"error": "duplicate_video_ids"}, status=400)
 
     with transaction.atomic():
-        locked_work = Work.objects.select_for_update().get(pk=work_id)
-        existing_ids = list(WorkVideo.objects.filter(work=locked_work).values_list("pk", flat=True))
+        locked_work = legacy_queryset(Work).select_for_update().get(pk=work_id)
+        existing_ids = list(legacy_queryset(WorkVideo).filter(work=locked_work).values_list("pk", flat=True))
         if set(video_ids) != set(existing_ids) or len(video_ids) != len(existing_ids):
             return JsonResponse({"error": "video_order_mismatch"}, status=400)
         for position, video_id in enumerate(video_ids):
-            WorkVideo.objects.filter(pk=video_id, work=locked_work).update(position=position)
+            legacy_queryset(WorkVideo).filter(pk=video_id, work=locked_work).update(position=position)
 
     videos = work.youtube_videos.all().order_by("position", "pk")
     return JsonResponse({"results": [_cms_video_payload(item) for item in videos], "total": videos.count()})
@@ -1008,7 +1031,7 @@ def cms_work_video_update(request, work_id, video_id):
     if not request.user.has_perm("portfolio.change_work"):
         return JsonResponse({"error": "work_edit_permission_required"}, status=403)
     try:
-        video = WorkVideo.objects.get(pk=video_id, work_id=work_id)
+        video = legacy_queryset(WorkVideo).get(pk=video_id, work_id=work_id)
     except WorkVideo.DoesNotExist:
         return JsonResponse({"error": "video_not_found"}, status=404)
     if request.content_type != "application/json" or len(request.body) > 8192:
@@ -1024,7 +1047,7 @@ def cms_work_video_update(request, work_id, video_id):
         metadata = fetch_youtube_video_metadata(youtube_url.strip())
     except YouTubeMetadataError as error:
         return JsonResponse({"error": "youtube_metadata_error", "message": str(error)}, status=400)
-    if WorkVideo.objects.filter(work_id=work_id, video_id=metadata["video_id"]).exclude(pk=video.pk).exists():
+    if legacy_queryset(WorkVideo).filter(work_id=work_id, video_id=metadata["video_id"]).exclude(pk=video.pk).exists():
         return JsonResponse({"error": "video_already_attached"}, status=409)
     video.youtube_url = youtube_url.strip()
     video.video_id = metadata["video_id"]
@@ -1046,7 +1069,7 @@ def cms_work_video_delete(request, work_id, video_id):
     if not request.user.has_perm("portfolio.change_work"):
         return JsonResponse({"error": "work_edit_permission_required"}, status=403)
     try:
-        video = WorkVideo.objects.get(pk=video_id, work_id=work_id)
+        video = legacy_queryset(WorkVideo).get(pk=video_id, work_id=work_id)
     except WorkVideo.DoesNotExist:
         return JsonResponse({"error": "video_not_found"}, status=404)
     video.delete()
@@ -1066,7 +1089,7 @@ def cms_work_preview(request, work_id):
         return JsonResponse({"error": "work_view_permission_required"}, status=403)
 
     try:
-        work = Work.objects.get(pk=work_id)
+        work = legacy_queryset(Work).get(pk=work_id)
     except Work.DoesNotExist:
         return JsonResponse({"error": "work_not_found"}, status=404)
 
@@ -1092,7 +1115,7 @@ def cms_work_delete(request, work_id):
     if not request.user.has_perm("portfolio.delete_work"):
         return JsonResponse({"error": "work_delete_permission_required"}, status=403)
     try:
-        work = Work.objects.get(pk=work_id)
+        work = legacy_queryset(Work).get(pk=work_id)
     except Work.DoesNotExist:
         return JsonResponse({"error": "work_not_found"}, status=404)
     stored_names = []
@@ -1132,7 +1155,7 @@ def cms_work_bulk_publish(request):
         return JsonResponse({"error": "invalid_work_selection"}, status=400)
     if len(ids) != len(set(ids)) or type(published) is not bool:
         return JsonResponse({"error": "invalid_bulk_publication"}, status=400)
-    queryset = Work.objects.filter(pk__in=ids)
+    queryset = legacy_queryset(Work).filter(pk__in=ids)
     if queryset.count() != len(ids):
         return JsonResponse({"error": "work_selection_mismatch"}, status=400)
     updated = queryset.update(is_active=published)
@@ -1161,7 +1184,7 @@ def cms_work_publish(request, work_id):
     if not isinstance(payload, dict) or set(payload) != {"published"} or not isinstance(payload["published"], bool):
         return JsonResponse({"error": "invalid_publication_state"}, status=400)
     try:
-        work = Work.objects.get(pk=work_id)
+        work = legacy_queryset(Work).get(pk=work_id)
     except Work.DoesNotExist:
         return JsonResponse({"error": "work_not_found"}, status=404)
     work.is_active = payload["published"]
@@ -1179,7 +1202,7 @@ def cms_categories(request):
     if not request.user.is_staff:
         return JsonResponse({"error": "staff_required"}, status=403)
     if request.method == "GET":
-        items = Category.objects.annotate(work_count=Count("works")).order_by("position", "pk")
+        items = legacy_queryset(Category).annotate(work_count=Count("works")).order_by("position", "pk")
         return JsonResponse({"results": [{"id": x.pk, "title": x.title, "key": x.key, "animation": x.animation, "position": x.position, "active": x.is_active, "workCount": x.work_count} for x in items]})
     if request.method == "PATCH":
         if not request.user.has_perm("portfolio.change_category"):
@@ -1194,12 +1217,12 @@ def cms_categories(request):
         if not isinstance(ids, list) or any(type(value) is not int for value in ids) or len(ids) != len(set(ids)):
             return JsonResponse({"error": "invalid_category_order"}, status=400)
         with transaction.atomic():
-            current = list(Category.objects.select_for_update().values_list("pk", flat=True))
+            current = list(legacy_queryset(Category).select_for_update().values_list("pk", flat=True))
             if set(ids) != set(current) or len(ids) != len(current):
                 return JsonResponse({"error": "category_order_mismatch"}, status=400)
             for position, item_id in enumerate(ids):
-                Category.objects.filter(pk=item_id).update(position=position)
-        items = Category.objects.annotate(work_count=Count("works")).order_by("position", "pk")
+                legacy_queryset(Category).filter(pk=item_id).update(position=position)
+        items = legacy_queryset(Category).annotate(work_count=Count("works")).order_by("position", "pk")
         return JsonResponse({"results": [{"id": x.pk, "title": x.title, "key": x.key, "animation": x.animation, "position": x.position, "active": x.is_active, "workCount": x.work_count} for x in items]})
     if not request.user.has_perm("portfolio.add_category"):
         return JsonResponse({"error": "category_add_permission_required"}, status=403)
@@ -1224,8 +1247,8 @@ def cms_categories(request):
         return JsonResponse({"error": "invalid_category_key"}, status=400)
     if Category.objects.filter(key=key).exists():
         return JsonResponse({"error": "category_key_conflict"}, status=409)
-    last = Category.objects.aggregate(value=Max("position"))["value"]
-    item = Category.objects.create(title=title.strip(), key=key, animation=animation, position=0 if last is None else last + 1)
+    last = legacy_queryset(Category).aggregate(value=Max("position"))["value"]
+    item = Category.objects.create(portfolio=legacy_profile(), title=title.strip(), key=key, animation=animation, position=0 if last is None else last + 1)
     return JsonResponse({"id": item.pk, "title": item.title, "key": item.key, "animation": item.animation, "position": item.position, "active": item.is_active, "workCount": 0}, status=201)
 
 
@@ -1251,17 +1274,17 @@ def cms_category_work_order(request, category_id):
         return JsonResponse({"error": "invalid_work_order"}, status=400)
     try:
         with transaction.atomic():
-            category = Category.objects.select_for_update().get(pk=category_id)
-            current = list(Work.objects.select_for_update().filter(category=category).order_by("position", "pk").values_list("pk", flat=True))
+            category = legacy_queryset(Category).select_for_update().get(pk=category_id)
+            current = list(legacy_queryset(Work).select_for_update().filter(category=category).order_by("position", "pk").values_list("pk", flat=True))
             if len(work_ids) != len(current) or set(work_ids) != set(current):
                 return JsonResponse({"error": "work_order_mismatch"}, status=400)
             for position, work_id in enumerate(work_ids):
-                Work.objects.filter(pk=work_id, category=category).update(position=position)
+                legacy_queryset(Work).filter(pk=work_id, category=category).update(position=position)
     except Category.DoesNotExist:
         return JsonResponse({"error": "category_not_found"}, status=404)
-    works = Work.objects.filter(category_id=category_id).select_related("category").prefetch_related(
-        Prefetch("gallery_images", queryset=WorkImage.objects.only("id", "work_id", "image", "position").order_by("position", "pk"), to_attr="cms_gallery_images"),
-        Prefetch("youtube_videos", queryset=WorkVideo.objects.only("id", "work_id", "thumbnail_url", "position").order_by("position", "pk"), to_attr="cms_videos"),
+    works = legacy_queryset(Work).filter(category_id=category_id).select_related("category").prefetch_related(
+        Prefetch("gallery_images", queryset=legacy_queryset(WorkImage).only("id", "work_id", "image", "position").order_by("position", "pk"), to_attr="cms_gallery_images"),
+        Prefetch("youtube_videos", queryset=legacy_queryset(WorkVideo).only("id", "work_id", "thumbnail_url", "position").order_by("position", "pk"), to_attr="cms_videos"),
     ).order_by("position", "pk")
     results = []
     for item in works:
@@ -1300,10 +1323,10 @@ def cms_category_work_order_preview(request, category_id):
     if not isinstance(work_ids, list) or any(type(value) is not int for value in work_ids) or len(work_ids) != len(set(work_ids)):
         return JsonResponse({"error": "invalid_work_order"}, status=400)
     try:
-        category = Category.objects.get(pk=category_id, is_active=True)
+        category = legacy_queryset(Category).get(pk=category_id, is_active=True)
     except Category.DoesNotExist:
         return JsonResponse({"error": "category_not_found"}, status=404)
-    current_ids = list(Work.objects.filter(category=category).order_by("position", "pk").values_list("pk", flat=True))
+    current_ids = list(legacy_queryset(Work).filter(category=category).order_by("position", "pk").values_list("pk", flat=True))
     if len(work_ids) != len(current_ids) or set(work_ids) != set(current_ids):
         return JsonResponse({"error": "work_order_mismatch"}, status=400)
     token = signing.dumps({"category": category.pk, "work_ids": work_ids}, salt="portfolio.category-order-preview")
@@ -1322,7 +1345,7 @@ def cms_category_update(request, category_id):
         if not request.user.has_perm("portfolio.delete_category"):
             return JsonResponse({"error": "category_delete_permission_required"}, status=403)
         try:
-            item = Category.objects.get(pk=category_id)
+            item = legacy_queryset(Category).get(pk=category_id)
         except Category.DoesNotExist:
             return JsonResponse({"error": "category_not_found"}, status=404)
         deleted_works = item.works.count()
@@ -1340,7 +1363,7 @@ def cms_category_update(request, category_id):
     if not isinstance(data, dict) or not data or set(data) - allowed:
         return JsonResponse({"error": "invalid_category_payload"}, status=400)
     try:
-        item = Category.objects.get(pk=category_id)
+        item = legacy_queryset(Category).get(pk=category_id)
     except Category.DoesNotExist:
         return JsonResponse({"error": "category_not_found"}, status=404)
     if "title" in data:
