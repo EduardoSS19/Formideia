@@ -16,7 +16,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
 from .models import ArtistProfile, BackgroundFrame, Category, Reference, SocialLink, Work
-from .tenant_content import legacy_profile, legacy_queryset
+from .tenant_content import legacy_cms_allowed, legacy_profile, legacy_queryset
 
 
 from .layout_settings import normalize_layout_settings
@@ -141,7 +141,7 @@ def portfolio_data(request):
 
     preview_token = request.GET.get("preview_token")
     if preview_token:
-        if not request.user.is_authenticated or not request.user.is_staff:
+        if not legacy_cms_allowed(request.user):
             return JsonResponse({"erro": "Prévia disponível apenas para a equipe."}, status=403)
         try:
             preview_payload = signing.loads(
