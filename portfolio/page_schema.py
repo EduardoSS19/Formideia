@@ -100,9 +100,9 @@ def normalize_page_schema(value):
                 candidate = candidate.strip()
                 if key == "variant" and (section_type != "hero" or candidate not in MODULAR_HERO_VARIANTS):
                     continue
-                if key == "gallery_columns" and (section_type != "gallery" or candidate not in {"2","3","4"}):
+                if key == "gallery_columns" and (section_type not in {"gallery","tattoo-flash"} or candidate not in {"2","3","4"}):
                     continue
-                if key == "gallery_mode" and (section_type != "gallery" or candidate not in MODULAR_GALLERY_MODES):
+                if key == "gallery_mode" and (section_type not in {"gallery","tattoo-flash"} or candidate not in MODULAR_GALLERY_MODES):
                     continue
                 if key == "layout" and section_type in ADAPTIVE_LAYOUTS and candidate not in ADAPTIVE_LAYOUTS[section_type]:
                     continue

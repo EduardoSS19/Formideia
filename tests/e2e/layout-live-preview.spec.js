@@ -1,3 +1,5 @@
+import { LAYOUT_PRESETS, buildPresetPageSchema } from '../../src/layout/layoutPresets.js'
+import { GALLERY_VIEW_OPTIONS } from '../../src/layout/visualDesignOptions.js'
 import { test, expect } from '@playwright/test'
 
 const image = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 80 100%22%3E%3Crect width=%2280%22 height=%22100%22 fill=%22%231e6688%22/%3E%3C/svg%3E'
@@ -772,4 +774,29 @@ test('largura, posição e enquadramento são alterações reais e não apenas a
  await expect(page.locator('.composer-gallery .obra-imagem img').first()).toHaveCSS('object-fit','cover')
  await sendSettings(page,{page_schema:schema,content_width:'compact',content_position:'right'},'page','lista')
  await expect.poll(async()=>(await section.boundingBox()).x).toBeGreaterThan(compact.x+250)
+})
+
+test('explorações renderizam os blocos reais de todos os modelos com coleção',async({page})=>{
+ test.setTimeout(120000)
+ await openLiveLayoutPreview(page)
+ await page.setViewportSize({width:1440,height:900})
+ const horizontal=new Set(['carousel','filmstrip','cinematic'])
+ for(const preset of LAYOUT_PRESETS){
+  const schema=buildPresetPageSchema(preset)
+  const sections=schema.pages[0].sections.filter(section=>['gallery','tattoo-flash'].includes(section.type))
+  if(!sections.length)continue
+  for(const [mode] of GALLERY_VIEW_OPTIONS){
+   await sendSettings(page,{...preset.settings,page_schema:schema,presentation_mode:mode,gallery_view_count:'1'},'page',mode,false,preset.id)
+   for(const section of sections){
+    const gallery=page.locator('#'+section.id)
+    await expect(gallery).toHaveAttribute('data-gallery-experience',mode)
+    const works=gallery.locator('.modular-works').first()
+    await expect(works).toBeVisible()
+    await expect(works).toHaveCSS('display',horizontal.has(mode)?'flex':'grid')
+    if(mode==='spotlight')await expect(gallery.locator('.modular-spotlight-index button').first()).toBeVisible()
+    if(horizontal.has(mode))await expect(gallery.getByRole('button',{name:'Próximos itens'}).first()).toBeVisible()
+    expect(await gallery.locator('.modular-work').count(),preset.id+' '+mode).toBeGreaterThan(0)
+   }
+  }
+ }
 })

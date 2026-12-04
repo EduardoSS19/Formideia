@@ -64,14 +64,18 @@ function Section({ section, data, preview, galleryMode, onGalleryModeChange, ren
   }
   if(section.type==='references'&&data.layout?.show_references===false)return null
   if(section.type==='contact'&&data.layout?.show_contact===false)return null
-  if (section.type === 'gallery') {
+  if (section.type === 'gallery' || (modular&&section.type==='tattoo-flash')) {
     const secondaryMode=data.layout?.gallery_secondary_mode
     const hasAlternate=data.layout?.gallery_view_count==='2'&&secondaryMode&&secondaryMode!==data.layout?.presentation_mode
     const modeLabel=mode=>({
       editorial:'Editorial',lista:'Lista editorial',grade:'Grade visual',carousel:'Carrossel horizontal',immersive:'Imersivo',masonry:'Mosaico irregular',filmstrip:'Filme contínuo',timeline:'Linha do tempo',stack:'Cartas empilhadas',spotlight:'Obra em destaque',brutalist:'Brutalista',museum:'Museu contemporâneo',cinematic:'Cinematográfico',swiss:'Grid suíço','tattoo-book':'Catálogo de flashes',
     }[mode]||'Visualização')
     const viewMode=galleryMode||data.layout?.presentation_mode||'editorial'
-    if(modular)return <ModularGallery section={section} settings={settings} data={data} style={style} attributes={sectionDesign} categories={category?[category]:categories} mode={settings.gallery_mode||viewMode} alternate={hasAlternate&&!settings.gallery_mode?[data.layout.presentation_mode,secondaryMode]:null} onModeChange={onGalleryModeChange} label={modeLabel}/>
+    if(modular){
+      const flashes=section.type==='tattoo-flash'
+      const collection=flashes?[{chave:section.id,titulo:settings.title||custom?.title||'Flashes disponíveis',obras:items.map((item,index)=>({id:section.id+'-'+index,titulo:item.title,descricao:item.description,imagem:item.image_url||item.image,link_url:item.link_url||item.url,galleryMeta:[item.size,item.placement,item.status,item.price].filter(Boolean)}))}]:category?[category]:categories
+      return <ModularGallery section={section} settings={flashes?{...settings,title:settings.title||custom?.title||'Flashes disponíveis'}:settings} data={data} style={style} attributes={sectionDesign} categories={collection} mode={settings.gallery_mode||viewMode} alternate={hasAlternate&&!settings.gallery_mode?[data.layout.presentation_mode,secondaryMode]:null} onModeChange={onGalleryModeChange} label={modeLabel} preview={preview}/>
+    }
     const viewProps={modoVisualizacao:viewMode==='grade'?'grade':'lista',modoMosaico:false}
     return <section id={section.id} {...sectionDesign} className={`composer-section composer-gallery composer-gallery-${settings.layout||'editorial'}`} style={style}>
       <header>

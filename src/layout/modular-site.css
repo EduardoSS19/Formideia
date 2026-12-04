@@ -132,3 +132,12 @@
  .composer-site.modular-site .variant-image-cover.has-media{min-height:55svh}
  .composer-site.modular-site .modular-hero.variant-poster h1{font-size:clamp(2rem,11cqi,4rem)}
 }
+
+/* Gallery behavior follows the actual section mode, not the outer site mode. */
+.composer-site.modular-site .modular-gallery:not(:is(.gallery-carousel,.gallery-filmstrip,.gallery-cinematic)) .modular-works.obras-lista{overflow:visible!important;scroll-snap-type:none}
+.composer-site.modular-site .modular-gallery .modular-works.obras-lista>.modular-work{width:auto;min-width:0;min-height:0;top:auto}
+.composer-site.modular-site .modular-gallery:is(.gallery-carousel,.gallery-filmstrip,.gallery-cinematic) .modular-works.obras-lista{display:flex!important;overflow-x:auto!important;overflow-y:hidden!important;grid-template-columns:none!important;scroll-snap-type:x mandatory}
+.composer-site.modular-site .modular-gallery .modular-work-meta{display:flex;gap:6px;flex-wrap:wrap;margin-block:8px}
+.composer-site.modular-site .modular-gallery .modular-work-meta small{padding:4px 7px;border:1px solid var(--linha);border-radius:4px;color:var(--layout-muted)}
+@container(min-width:700px){.composer-site.modular-site .modular-gallery.gallery-stack .modular-work{position:sticky;top:clamp(12px,10vh,100px);margin-bottom:clamp(2rem,12vh,8rem)}}
+@container(max-width:699px){.composer-site.modular-site .modular-gallery.gallery-stack .modular-work{position:relative;top:auto}}
