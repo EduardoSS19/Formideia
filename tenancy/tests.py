@@ -168,7 +168,7 @@ class ArtistProfileDataMigrationTests(TransactionTestCase):
         ("tenancy", "0001_initial"),
     ]
     migrate_to = [
-        ("portfolio", "0021_multi_artist_account"),
+        ("portfolio", "0023_content_portfolio_ownership"),
         ("tenancy", "0004_primary_domain_constraint"),
     ]
 
@@ -256,6 +256,7 @@ class ArtistProfileDataMigrationTests(TransactionTestCase):
         )
         self.assertGreater(next_profile.pk, profile.pk)
 
+        self.assertEqual(category.portfolio_id, profile.pk)
         self.assertEqual(category.title, "Pintura")
         self.assertEqual(category.key, "pintura")
         self.assertEqual(category.position, 3)
