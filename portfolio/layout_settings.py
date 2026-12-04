@@ -1,5 +1,5 @@
 """Safe, allow-listed visual settings for the public portfolio."""
-from .page_schema import normalize_page_schema
+from .page_schema import normalize_page_schema, normalize_seo
 import re
 
 DEFAULT_LAYOUT_SETTINGS = {
@@ -42,6 +42,7 @@ DEFAULT_LAYOUT_SETTINGS = {
     "show_contact": True,
     "custom_sections": [],
     "page_schema": None,
+    "home_seo": {},
 }
 LAYOUT_SETTING_CHOICES = {
     "content_position": {"center", "left", "right"},
@@ -186,6 +187,7 @@ def normalize_layout_settings(value, legacy_profile=False):
         normalized[key] = source.get(key) if isinstance(source.get(key), bool) else DEFAULT_LAYOUT_SETTINGS[key]
     normalized["custom_sections"] = normalize_custom_sections(source.get("custom_sections", []))
     normalized["page_schema"] = normalize_page_schema(source.get("page_schema"))
+    normalized["home_seo"] = normalize_seo(source.get("home_seo"))
     for theme in ("dark", "light"):
         for key in ("color_background", "color_surface", "color_text", "color_muted", "color_accent"):
             setting_key = f"{theme}_{key}"
@@ -205,6 +207,8 @@ def is_valid_layout_setting(key, value):
         return isinstance(value, str) and bool(HEX_COLOR_RE.fullmatch(value))
     if key in BOOLEAN_SETTING_KEYS:
         return isinstance(value, bool)
+    if key == "home_seo":
+        return isinstance(value, dict) and normalize_seo(value) == value
     if key == "page_schema":
         return value is None or (isinstance(value, dict) and normalize_page_schema(value) == value)
     if key == "custom_sections":
