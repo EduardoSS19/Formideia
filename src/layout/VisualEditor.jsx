@@ -35,7 +35,7 @@ export function VisualEditor({layout,focusedCanvas=false,contentMode='real'}){
  const availableSections=[...Object.entries(VISUAL_SECTION_TYPES).filter(([type])=>type!=='custom'&&(modular||type!=='footer')).map(([type,title])=>({type,title,description:SITE_BLOCKS[type]?.description||''})),...SECTION_TEMPLATES.filter(item=>item.type!=='tattoo-flash').map(item=>({type:item.type,title:item.title,description:item.intro}))].filter(item=>(libraryGroup==='all'||LIBRARY_GROUPS.find(([id])=>id===libraryGroup)?.[2].includes(item.type))&&[item.title,item.description].join(' ').toLocaleLowerCase().includes(sectionSearch.toLocaleLowerCase()))
  const libraryType=availableSections.some(item=>item.type===newType)?newType:availableSections[0]?.type||''
  const libraryVariants=modular?(ADAPTIVE_VARIANTS[libraryType]||SITE_BLOCKS[libraryType]?.layouts.map(id=>[id,BLOCK_LAYOUT_LABELS[id]])||[]):[]
- const openLibrary=(target=null)=>{setInsertTarget(target);setAdding(true);setSectionSearch('');setLibraryGroup('all');setNewVariant('');if(target){setSelected(null);setSelectedField(null);setRemoveConfirm(null)}send('close-hover')}
+ const openLibrary=(target=null)=>{setInsertTarget(target);setAdding(true);setSectionSearch('');setLibraryGroup('all');setNewVariant('');if(target){setSelected(null);setSelectedField(null);setRemoveConfirm(null)}send('canvas-select')}
  useEffect(()=>{
   if(!page||page.sections.length>=40){setInsertionPoints([]);return}
   let frame=0
@@ -65,7 +65,7 @@ export function VisualEditor({layout,focusedCanvas=false,contentMode='real'}){
   document.addEventListener('dblclick',edit)
   return()=>{document.removeEventListener('dblclick',edit);if(editingText.current)editingText.current.blur()}
  },[modular,page,contentMode])
- const select=id=>{setInsertTarget(null);setSelectedField(null);setSelected(id);setAdding(false);setRemoveConfirm(null);const section=sections.find(item=>item.id===id),element=targetFor(section);if(element&&element.getClientRects().length){const rect=element.getBoundingClientRect();if(rect.top<60||rect.top>window.innerHeight*.65)window.scrollTo({top:Math.max(0,window.scrollY+rect.top-95),behavior:'instant'})}}
+ const select=id=>{send('canvas-select');setInsertTarget(null);setSelectedField(null);setSelected(id);setAdding(false);setRemoveConfirm(null);const section=sections.find(item=>item.id===id),element=targetFor(section);if(element&&element.getClientRects().length){const rect=element.getBoundingClientRect();if(rect.top<60||rect.top>window.innerHeight*.65)window.scrollTo({top:Math.max(0,window.scrollY+rect.top-95),behavior:'instant'})}}
  // Select the actual section on a canvas click, including touch. Keep native
  // controls, links, media and inline text editing usable inside the preview.
  useEffect(()=>{
@@ -78,17 +78,17 @@ export function VisualEditor({layout,focusedCanvas=false,contentMode='real'}){
     const hit=sections.find(section=>targetFor(section)?.contains(actionLink))
     const field=actionLink.dataset.visualField
     if(hit&&['cta_label','booking_url','map_url'].includes(field)&&SECTION_CONTENT_FIELDS[hit.type]?.includes(field)){
-     event.preventDefault();setSelectedField(field);setSelected(hit.id);setAdding(false);setRemoveConfirm(null);send('close-hover');return
+     event.preventDefault();setSelectedField(field);setSelected(hit.id);setAdding(false);setRemoveConfirm(null);send('canvas-select');return
     }
    }
    if(target.closest('a,button,input,textarea,select,label,video,audio,iframe,[contenteditable],[role="button"],[role="link"]'))return
    if(window.getSelection()?.toString())return
    const hit=sections.find(section=>targetFor(section)?.contains(target))
-   if(!hit)return
+   if(!hit){setSelected(null);setSelectedField(null);setAdding(false);send('canvas-select');return}
    const root=targetFor(hit)
    const heading=target.closest('h1,h2')
    const field=modular&&contentMode==='real'&&hit.type==='image'?'image_url':modular&&contentMode==='real'&&hit.type!=='custom'&&heading&&root?.querySelector('h1,h2')===heading?'title':null
-   setSelectedField(field);setSelected(hit.id);setAdding(false);setRemoveConfirm(null);send('close-hover')
+   setSelectedField(field);setSelected(hit.id);setAdding(false);setRemoveConfirm(null);send('canvas-select')
   }
   document.addEventListener('click',pick)
   return()=>document.removeEventListener('click',pick)
@@ -130,6 +130,7 @@ export function VisualEditor({layout,focusedCanvas=false,contentMode='real'}){
   {geometry&&geometry.height>16&&geometry.width>16&&focused&&<div className="visual-editor-outline" style={geometry}><button type="button" onClick={()=>select(focused.id)}>Editar {titleFor(focused)} ✎</button></div>}
   {!adding&&page&&insertionPoints.map(point=><button type="button" key={point.id+point.position} className="visual-insert-point" style={{left:point.x,top:point.y}} aria-label={point.label} title={point.label} onClick={()=>openLibrary({id:point.id,position:point.position,label:point.label})}>＋</button>)}
   {(active||adding)&&<aside className="visual-editor-panel" aria-label="Design da seção"><header><div><small>{['cta_label','booking_url','map_url'].includes(selectedField)?'BOTÃO SELECIONADO':selectedField==='image_url'?'IMAGEM SELECIONADA':selectedField==='title'?'TÍTULO SELECIONADO':'SEÇÃO SELECIONADA'}</small><h2>{adding&&insertTarget?'Adicionar seção':titleFor(active)}</h2></div><button type="button" aria-label="Fechar edição" onClick={()=>{setSelected(null);setSelectedField(null);setAdding(false);send('close-hover')}}>×</button></header>
+   {!adding&&selectedField&&<p className="visual-context-hint">{selectedField==='image_url'?'Escolha uma imagem ou ajuste sua descrição.':selectedField==='title'?'Edite aqui ou dê dois cliques no título do site.':'Edite o texto e o destino do botão nesta seção.'}</p>}
    {page&&<div className="visual-editor-structure-actions">   {active&&active.type!=='navigation'&&<div className="visual-editor-actions"><button type="button" disabled={page.sections.length>=40} onClick={()=>sectionCommand('duplicate')}>Duplicar seção</button><button type="button" onClick={()=>setRemoveConfirm(active.id)}>Remover seção</button>{removeConfirm===active.id&&<><span>Remover esta seção do rascunho?</span><button type="button" onClick={()=>{sectionCommand('remove');setRemoveConfirm(null);setSelected(null)}}>Confirmar remoção</button><button type="button" onClick={()=>setRemoveConfirm(null)}>Cancelar</button></>}</div>}
    <button type="button" disabled={page.sections.length>=40} onClick={()=>{if(adding){setAdding(false);setInsertTarget(null)}else openLibrary()}}>＋ Adicionar seção</button>
    {adding&&<div className="visual-editor-actions visual-section-library">{insertTarget&&<p role="status">{insertTarget.label}</p>}<label>Finalidade<select aria-label="Finalidade da seção" value={libraryGroup} onChange={e=>{setLibraryGroup(e.target.value);setNewVariant('')}}>{LIBRARY_GROUPS.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><input aria-label="Buscar seção" placeholder="Buscar seção…" value={sectionSearch} onChange={e=>{setSectionSearch(e.target.value);setNewVariant('')}}/><select aria-label="Tipo de seção" value={libraryType} onChange={event=>{setNewType(event.target.value);setNewVariant('')}}>{availableSections.map(item=><option key={item.type} value={item.type}>{item.title}</option>)}</select>{!libraryType?<p>Nenhuma seção encontrada.</p>:<p>{availableSections.find(item=>item.type===libraryType)?.description}</p>}{libraryVariants.length>0&&<div className="visual-variant-library">{libraryVariants.map(([id,label],i)=><button key={id} type="button" aria-pressed={newVariant===id} onClick={()=>setNewVariant(id)}><span aria-hidden="true" className={'visual-variant-thumb shape-'+i}><i/><i/><i/></span>{label}</button>)}</div>}<button type="button" disabled={!libraryType||page.sections.length>=40} onClick={()=>{sectionCommand('add',{value:libraryType,variant:libraryVariants.some(([id])=>id===newVariant)?newVariant:undefined,...(insertTarget?{sectionId:insertTarget.id,position:insertTarget.position}:{})});setAdding(false);setInsertTarget(null)}}>Adicionar ao rascunho</button></div>}</div>}
