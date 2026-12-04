@@ -7,7 +7,6 @@ import { Footer } from '../components/Footer.jsx'
 
 import { SITE_BLOCKS, BLOCK_EXAMPLES } from './siteLibrary.js'
 import { ModularHero, ModularGallery, ModularAbout, ModularReferences, ModularFooter } from './ModularBlocks.jsx'
-import './modular-site.css'
 const SECTION_TYPES = new Set([...Object.keys(SITE_BLOCKS),'hero','about','gallery','featured-work','rich-text','image','references','contact','tattoo-flash','custom'])
 const text = (value, fallback = '') => typeof value === 'string' ? value : fallback
 

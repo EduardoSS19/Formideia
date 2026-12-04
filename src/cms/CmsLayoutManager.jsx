@@ -335,7 +335,7 @@ export function CmsLayoutManager(){
     let active=true
     fetch('/api/cms/layout/',{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'})
       .then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(response.status===403?'Sua conta não tem permissão para acessar o layout.':'Não foi possível carregar as opções de layout.');return data})
-      .then(data=>{if(!active)return;const next=normalizeLayoutSettings(data.settings||{});setSettings(next);setSaved(next);setPreviewSecondary(false);setCanChange(Boolean(data.permissions?.canChange))})
+      .then(data=>{if(!active)return;const next=normalizeLayoutSettings(data.settings||{});setSettings(next);setSaved(next);setPreviewingPresetId(next.page_schema?.recipe||null);setPreviewSecondary(false);setCanChange(Boolean(data.permissions?.canChange))})
       .catch(err=>{if(active)setError(err.message)}).finally(()=>{if(active)setLoading(false)})
     return()=>{active=false}
   },[])
@@ -683,10 +683,10 @@ export function CmsLayoutManager(){
       const response=await fetch('/api/cms/layout/',{method:'PATCH',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json','X-CSRFToken':readCookie('csrftoken')},body:JSON.stringify(settings)})
       const data=await response.json().catch(()=>({}))
       if(!response.ok)throw new Error(data.error==='layout_edit_permission_required'?'Sua conta não tem permissão para alterar o layout.':'Não foi possível salvar. Tente novamente.')
-      const next=normalizeLayoutSettings(data.settings||{});setSettings(next);setSaved(next);setPreviewSecondary(false);presetExperimentRef.current=null;setIsComparingPreset(false);setContentMode('real');setNotice('Personalização salva. As configurações foram aplicadas ao portfólio.')
+      const next=normalizeLayoutSettings(data.settings||{});setSettings(next);setSaved(next);setPreviewingPresetId(next.page_schema?.recipe||null);setPreviewSecondary(false);presetExperimentRef.current=null;setIsComparingPreset(false);setContentMode('real');setNotice('Personalização salva. As configurações foram aplicadas ao portfólio.')
     }catch(err){setError(err.message||'Não foi possível salvar.')}finally{setSaving(false)}
   }
-  const discard=()=>{setSettings(saved);setPreviewSecondary(false);setPreviewingPresetId(null);setContentMode('real');setIsComparingPreset(false);presetExperimentRef.current=null;setError('');setNotice('Alterações descartadas.')}
+  const discard=()=>{setSettings(saved);setPreviewSecondary(false);setPreviewingPresetId(saved.page_schema?.recipe||null);setContentMode('real');setIsComparingPreset(false);presetExperimentRef.current=null;setError('');setNotice('Alterações descartadas.')}
   const reset=()=>{setSettings(current=>({...DEFAULTS,custom_sections:current.custom_sections,page_schema:current.page_schema}));setPreviewSecondary(false);setError('');setNotice('')}
 
   // Only the actual full preview iframe may request edits. No direct API
@@ -809,6 +809,7 @@ export function CmsLayoutManager(){
         {activeWorkspace === 'models' && <section className="cms-layout-presets" ref={presetSectionRef}>
           <div className="cms-layout-section-heading"><div><p className="cms-eyebrow">PONTO DE PARTIDA</p><h2>Modelos de site</h2></div><span className="cms-layout-preset-count">{LAYOUT_PRESETS.length} modelos · {GALLERY_VIEW_OPTIONS.length} formas de galeria · 6 navegações</span></div>
           <p className="cms-layout-help">Cada modelo parte de uma direção artística própria: composição, tipografia, ritmo, galeria e navegação. Escolha o ponto de partida e personalize o restante. Nada é publicado até salvar.</p>
+          {!saved.page_schema&&<div className="cms-layout-help"><strong>Design original do seu site</strong><p>Seu site publicado permanece na estrutura original até você salvar um novo modelo.</p>{settings.page_schema&&<button type="button" className="cms-secondary-link" onClick={()=>{if(window.confirm('Voltar ao design original e descartar alterações ainda não salvas?'))discard()}}>Voltar ao design original</button>}</div>}
           <div className="cms-model-filters"><label>Tipo de site<select value={modelFamily} onChange={event=>setModelFamily(event.target.value)}>{SITE_FAMILIES.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><label>Buscar modelos<input value={modelSearch} onChange={event=>setModelSearch(event.target.value)} placeholder="Ex.: consultoria, fotografia"/></label></div>
           {previewingPreset?.order&&<button type="button" className="cms-secondary-link" onClick={addRecommendedSections} disabled={!canChange||saving}>Adicionar seções recomendadas</button>}
           {!visibleModels.length&&<p>Nenhum modelo encontrado. Experimente outra busca.</p>}

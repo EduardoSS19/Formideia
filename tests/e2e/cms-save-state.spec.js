@@ -986,3 +986,23 @@ test('modelos independentes reorganizam a estrutura e preservam conteúdo sem co
  await expect(frame.locator('[data-site-engine=modular]')).toHaveCount(0)
  expect(saved).toBeNull()
 })
+
+test('as 21 experiências públicas têm receitas independentes e não usam cartões da versão original',async({page})=>{
+ const {LAYOUT_PRESETS}=await import('../../src/layout/layoutPresets.js')
+ const signatures=new Set()
+ test.setTimeout(120000)
+ await page.setViewportSize({width:1280,height:900})
+ for(const model of LAYOUT_PRESETS){
+  await page.goto('/?layout_preview=1&studio_demo='+model.id,{waitUntil:'domcontentloaded'})
+  const engine=page.locator('[data-site-engine="modular"]')
+  await expect(engine).toHaveAttribute('data-site-recipe',model.id)
+  await expect(engine.locator('.modular-hero')).toBeVisible()
+  const signature=await engine.evaluate(el=>[el.querySelector('.modular-hero')?.dataset.heroVariant,...Array.from(el.querySelectorAll(':scope > [data-visual-section]')).map(section=>section.id)].join('|'))
+  signatures.add(signature)
+  await expect(engine.locator('.obra')).toHaveCount(0)
+  await page.setViewportSize({width:320,height:720})
+  await expect.poll(()=>engine.evaluate(el=>document.documentElement.scrollWidth<=innerWidth+2&&el.getBoundingClientRect().right<=innerWidth+2)).toBe(true)
+  await page.setViewportSize({width:1280,height:900})
+ }
+ expect(signatures.size).toBe(LAYOUT_PRESETS.length)
+})

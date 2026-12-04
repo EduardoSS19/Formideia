@@ -8,7 +8,7 @@ export function recipeSchema(preset){
  if(!recipe)return null
  const [variant,types]=recipe
  return {version:1,engine:'modular',recipe:preset.id,pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:types.map(type=>({
-  id:stableIds[type]||'block-'+type,type,settings:{...(type==='hero'?{variant,show_description:true}:SITE_BLOCKS[type]?{title:SITE_BLOCKS[type].title,layout:SITE_BLOCKS[type].layout}:titles[type]?{title:titles[type]}:{}),...(type==='about'?{layout:'image-left'}:{})}
+  id:stableIds[type]||'block-'+type,type,seeded:true,settings:{...(type==='hero'?{variant,show_description:true}:SITE_BLOCKS[type]?{title:SITE_BLOCKS[type].title,layout:SITE_BLOCKS[type].layout}:titles[type]?{title:titles[type]}:{}),...(type==='about'?{layout:'image-left'}:{})}
  }))}]}
 }
 // Existing pages, IDs, text and items are never discarded. A recipe reorders
@@ -20,6 +20,11 @@ export function mergeRecipe(existing,preset){
  const home=existing.pages.find(page=>page.slug==='inicio')||existing.pages[0]
  const used=new Set()
  const sections=[]
+ const oldRecipe=recipeSchema({id:existing.recipe})
+ const sameSettings=(a,b)=>Object.keys(a||{}).length===Object.keys(b||{}).length&&Object.keys(a||{}).every(key=>a[key]===b?.[key])
+ const isUntouchedScaffold=section=>section.seeded===true&&!section.items?.length&&oldRecipe?.pages[0].sections.some(block=>block.type===section.type&&sameSettings(block.settings,section.settings))
+ const requiredTypes=new Set(next.pages[0].sections.map(block=>block.type))
+ const retained=home.sections.filter(section=>requiredTypes.has(section.type)||['gallery','about','references','contact'].includes(section.type)||!isUntouchedScaffold(section))
  const takeId=type=>{const base='block-'+type;let id=base,n=1;while(home.sections.some(s=>s.id===id)||sections.some(s=>s.id===id))id=base+'-'+n++;return id}
  for(const block of next.pages[0].sections){
   const previous=home.sections.find(s=>s.type===block.type&&!used.has(s.id))
@@ -27,9 +32,9 @@ export function mergeRecipe(existing,preset){
    used.add(previous.id)
    // Recipe changes structural variants, but authored fields and content remain.
    sections.push({...previous,settings:{...block.settings,...previous.settings,...(block.type==='hero'?{variant:block.settings.variant}:{})}})
-  }else if(home.sections.length+sections.filter(s=>!home.sections.some(old=>old.id===s.id)).length<40){
+  }else if(retained.length+sections.filter(s=>!retained.some(old=>old.id===s.id)).length<40){
    sections.push({...block,id:home.sections.some(s=>s.id===block.id)?takeId(block.type):block.id})
   }
  }
- return {...existing,engine:'modular',recipe:preset.id,pages:existing.pages.map(page=>page.id===home.id?{...page,sections:[...sections,...home.sections.filter(s=>!used.has(s.id))]}:page)}
+ return {...existing,engine:'modular',recipe:preset.id,pages:existing.pages.map(page=>page.id===home.id?{...page,sections:[...sections,...retained.filter(s=>!used.has(s.id))]}:page)}
 }
