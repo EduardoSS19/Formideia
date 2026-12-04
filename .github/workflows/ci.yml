@@ -196,6 +196,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.cms == 'true' || needs.changes.outputs.navigation == 'true' || needs.changes.outputs.gallery == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --ipc=host
     timeout-minutes: 25
     steps:
       - name: Checkout
@@ -218,17 +221,11 @@ jobs:
         if: needs.changes.outputs.cms == 'true' || needs.changes.outputs.navigation == 'true' || needs.changes.outputs.gallery == 'true' || github.event_name == 'workflow_dispatch'
         run: npx --yes --package=@playwright/test@1.56.1 playwright --version
 
-      - name: Install browser engines for public regression
-        if: ${{ !cancelled() && (needs.changes.outputs.gallery == 'true' || github.event_name == 'workflow_dispatch') }}
-        run: npx --yes --package=@playwright/test@1.56.1 playwright install --with-deps chromium webkit
-
-      - name: Install browser engines for navigation validation
-        if: needs.changes.outputs.navigation == 'true' && needs.changes.outputs.gallery != 'true' && github.event_name != 'workflow_dispatch'
-        run: npx --yes --package=@playwright/test@1.56.1 playwright install --with-deps chromium webkit
-
-      - name: Install Chromium for CMS-only validation
-        if: needs.changes.outputs.cms == 'true' && needs.changes.outputs.navigation != 'true' && needs.changes.outputs.gallery != 'true' && github.event_name != 'workflow_dispatch'
-        run: npx --yes --package=@playwright/test@1.56.1 playwright install --with-deps chromium
+      - name: Verify preinstalled Playwright browser engines
+        if: needs.changes.outputs.cms == 'true' || needs.changes.outputs.navigation == 'true' || needs.changes.outputs.gallery == 'true' || github.event_name == 'workflow_dispatch'
+        run: |
+          test -d /ms-playwright
+          ls -1 /ms-playwright
 
       - name: Link isolated Playwright package for config resolution
         if: needs.changes.outputs.cms == 'true' || needs.changes.outputs.navigation == 'true' || needs.changes.outputs.gallery == 'true' || github.event_name == 'workflow_dispatch'

@@ -9,7 +9,7 @@ function lerCookie(nome) {
   return cookie ? decodeURIComponent(cookie.slice(nome.length + 1)) : ''
 }
 
-export function Contato({ endpoint, email, demoMode = false }) {
+export function Contato({ endpoint, email, demoMode = false, embedded = false, quote = false }) {
   const [enviando, setEnviando] = useState(false)
   const [status, setStatus] = useState(null)
   const [ref, visivel] = useScrollReveal()
@@ -62,11 +62,11 @@ export function Contato({ endpoint, email, demoMode = false }) {
   }
 
   return (
-    <section ref={ref} id="Contato" className={`secao secao-contato ${visivel ? 'visivel' : ''}`}>
-      <header className="secao-cabecalho">
+    <section ref={ref} id={embedded?undefined:"Contato"} className={embedded?"adaptive-form":`secao secao-contato ${visivel ? 'visivel' : ''}`}>
+      {!embedded&&<header className="secao-cabecalho">
         <span className="secao-indice">VAMOS CONVERSAR</span>
         <h2>Contato</h2>
-      </header>
+      </header>}
       <form className="form-contato" onSubmit={lidarEnvio}>
         <label>
           Nome
@@ -77,7 +77,7 @@ export function Contato({ endpoint, email, demoMode = false }) {
           <input type="email" name="email" maxLength="254" autoComplete="email" required />
         </label>
         <label>
-          Assunto
+          {quote?'Tipo de projeto / serviço':'Assunto'}
           <input type="text" name="assunto" maxLength="160" />
         </label>
         <label>
@@ -91,7 +91,7 @@ export function Contato({ endpoint, email, demoMode = false }) {
           </label>
         </div>
         <button type="submit" disabled={enviando}>
-          {enviando ? 'Enviando...' : 'Enviar mensagem'}
+          {enviando ? 'Enviando...' : quote?'Solicitar orçamento':'Enviar mensagem'}
         </button>
         {status === 'sucesso' && <p className="form-status sucesso" role="status">Mensagem enviada! Agradecemos o contato.</p>}
         {status === 'demonstracao' && <p className="form-status sucesso" role="status">Prévia demonstrativa: nenhuma mensagem foi enviada.</p>}

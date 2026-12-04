@@ -13,11 +13,19 @@ import { Contato } from './components/Contato.jsx'
 import { trackAnalyticsEvent } from './utils/analytics.js'
 import { CmsPage } from './cms/CmsPage.jsx'
 import { PageRenderer } from './layout/PageRenderer.jsx'
+import { VisualEditor } from './layout/VisualEditor.jsx'
+import { SITE_BLOCKS, SITE_MODELS } from './layout/siteLibrary.js'
+import { LAYOUT_PRESETS, buildPresetPageSchema } from './layout/layoutPresets.js'
 import { StudioHome } from './studio/StudioHome.jsx'
 import { StudioManager } from './studio/StudioManager.jsx'
 import './layout/page-renderer.css'
+import './layout/modular-site.css'
+import './layout/site-navigation.css'
+import './layout/adaptive-sections.css'
+import { modelDemo } from './layout/modelDemos.js'
 
 const DEFAULT_LAYOUT_SETTINGS = {
+  content_position:'center',page_gutter:'normal',heading_scale:'normal',body_scale:'normal',artwork_ratio:'auto',artwork_fit:'auto',artwork_scale:'normal',artwork_gap:'normal',caption_style:'auto',
   content_width: 'standard',
   hero_alignment: 'center',
   hero_size: 'large',
@@ -25,6 +33,8 @@ const DEFAULT_LAYOUT_SETTINGS = {
   gallery_columns: '2',
   default_gallery_view: 'lista',
   presentation_mode: 'editorial',
+  gallery_view_count: '1',
+  gallery_secondary_mode: 'grade',
   navigation_mode: 'curtain',
   heading_font: 'fraunces',
   body_font: 'dm-sans',
@@ -48,7 +58,16 @@ const DEFAULT_LAYOUT_SETTINGS = {
 }
 
 const LAYOUT_PREVIEW_CHOICES = {
-  content_width: ['compact', 'standard', 'wide'],
+  content_position: ["center","left","right"],
+  page_gutter: ["tight","normal","generous"],
+  heading_scale: ["small","normal","large"],
+  body_scale: ["small","normal","large"],
+  artwork_ratio: ["auto","landscape","square","portrait","panorama"],
+  artwork_fit: ["auto","contain","cover"],
+  artwork_scale: ["small","normal","large"],
+  artwork_gap: ["tight","normal","generous"],
+  caption_style: ["auto","below","side"],
+  content_width: ['compact', 'standard', 'wide', 'full', 'edge'],
   hero_alignment: ['center', 'left'],
   hero_size: ['compact', 'large'],
   section_spacing: ['compact', 'comfortable', 'spacious'],
@@ -57,7 +76,7 @@ const LAYOUT_PREVIEW_CHOICES = {
   presentation_mode: ['editorial', 'lista', 'grade', 'carousel', 'immersive', 'masonry', 'filmstrip', 'timeline', 'stack', 'spotlight', 'brutalist', 'museum', 'cinematic', 'swiss', 'tattoo-book'],
   gallery_view_count: ['1', '2'],
   gallery_secondary_mode: ['editorial', 'lista', 'grade', 'carousel', 'immersive', 'masonry', 'filmstrip', 'timeline', 'stack', 'spotlight', 'brutalist', 'museum', 'cinematic', 'swiss', 'tattoo-book'],
-  navigation_mode: ['curtain', 'dropdown', 'sidebar', 'rail', 'dock', 'index'],
+  navigation_mode: ['curtain', 'dropdown', 'sidebar', 'rail', 'dock', 'index', 'topbar'],
   heading_font: ['fraunces', 'playfair', 'space-grotesk', 'cormorant', 'archivo-black'],
   body_font: ['dm-sans', 'manrope', 'ibm-plex', 'lora', 'source-sans'],
   navigation_font: ['dm-sans', 'space-grotesk', 'ibm-plex-mono', 'manrope'],
@@ -85,16 +104,17 @@ function parseLayoutPreview(raw) {
       if (typeof candidate[key] === 'string' && /^#[0-9a-fA-F]{6}$/.test(candidate[key])) safe[key] = candidate[key].toLowerCase()
     })
     if (Array.isArray(candidate.custom_sections)) safe.custom_sections = candidate.custom_sections.filter(section => section && typeof section.id === 'string' && typeof section.title === 'string' && Array.isArray(section.items)).slice(0, 10)
+    if (candidate.page_schema === null) safe.page_schema = null
     if (candidate.page_schema?.version === 1 && Array.isArray(candidate.page_schema.pages) && candidate.page_schema.pages.length <= 12) {
-      const allowedBlocks = ['hero','about','gallery','featured-work','rich-text','image','references','contact','tattoo-flash','custom']
+      const allowedBlocks = [...Object.keys(SITE_BLOCKS),'hero','about','gallery','featured-work','rich-text','image','references','contact','footer','tattoo-flash','custom']
       const safeUrl = value => typeof value === 'string' && (!value || /^(https?:\/\/|\/|#)/i.test(value))
       const pages = candidate.page_schema.pages.filter(page => page && typeof page.id === 'string' && /^[a-z0-9-]{1,48}$/.test(page.id) && typeof page.slug === 'string' && /^[a-z0-9-]{1,48}$/.test(page.slug) && typeof page.title === 'string' && Array.isArray(page.sections)).slice(0, 12).map(page => ({
         id: page.id, slug: page.slug, title: page.title.slice(0, 100), published: page.published !== false,
         sections: page.sections.filter(section => section && typeof section.id === 'string' && /^[a-z0-9-]{1,48}$/.test(section.id) && allowedBlocks.includes(section.type)).slice(0, 40).map(section => {
           const source = section.settings && typeof section.settings === 'object' && !Array.isArray(section.settings) ? section.settings : {}
           const settings = {}
-          ;['title','eyebrow','body','align','width','layout','category_key','work_title','cta_label','cta_url','image_url','alt','caption','ratio','custom_section_id'].forEach(key => {
-            if (typeof source[key] === 'string' && source[key].length <= 5000 && (!['cta_url','image_url'].includes(key) || safeUrl(source[key]))) settings[key] = source[key]
+          ;['email','phone','address','hours','booking_url','map_url','mobile_align','mobile_spacing','variant','gallery_mode','gallery_columns','title','eyebrow','body','align','width','position','spacing','artwork_ratio','artwork_fit','layout','category_key','work_title','cta_label','cta_url','image_url','alt','caption','ratio','custom_section_id'].forEach(key => {
+            if (typeof source[key] === 'string' && source[key].length <= 5000 && (!['cta_url','image_url','booking_url','map_url'].includes(key) || safeUrl(source[key]))) settings[key] = source[key]
           })
           ;['show_description','show_image','show_bio'].forEach(key => { if (typeof source[key] === 'boolean') settings[key] = source[key] })
           const items = Array.isArray(section.items) ? section.items.slice(0,30).filter(item => item && typeof item.title === 'string' && item.title.trim()).map(item => {
@@ -103,10 +123,10 @@ function parseLayoutPreview(raw) {
             ;['image_url','link_url'].forEach(key => { if (typeof item[key] === 'string' && safeUrl(item[key])) clean[key] = item[key].slice(0,500) })
             return clean
           }) : undefined
-          return {id:section.id,type:section.type,settings,...(items ? {items} : {})}
+          return {id:section.id,type:section.type,settings,...(section.seeded===true?{seeded:true}:{}),...(items ? {items} : {})}
         })
       }))
-      if (pages.length) safe.page_schema = {version:1,pages}
+      if (pages.length) safe.page_schema = {version:1,pages,...(candidate.page_schema.engine==='modular'?{engine:'modular',...(typeof candidate.page_schema.recipe==='string'&&/^[a-z0-9-]{1,60}$/.test(candidate.page_schema.recipe)?{recipe:candidate.page_schema.recipe}:{})}:{})}
     }
     ;['show_bio_image','show_bio','show_references','show_contact'].forEach(key => {
       if (typeof candidate[key] === 'boolean') safe[key] = candidate[key]
@@ -176,8 +196,8 @@ function getLayoutPreviewDemo(layout = {}, previewPresetId = null) {
     .find(id => sections.some(section => String(section.id).includes('preset-' + id + '-')))
   const isTattoo = ['tattoo-artist','tattoo-flashbook','tattoo-studio'].includes(preset) || sectionTypes.includes('tattoo-flash') || sectionTypes.includes('tattoo-booking') || sectionTypes.includes('healed-work')
   const isStudio = preset === 'tattoo-studio' || sectionTypes.includes('studio-team')
-  const isPhoto = ['photographer','photo-filmstrip'].includes(preset) || (!preset && ['immersive','filmstrip'].includes(layout.presentation_mode))
-  const isDesign = ['designer','brutalist-type'].includes(preset) || (!preset && ['carousel','swiss','brutalist'].includes(layout.presentation_mode) && layout.default_theme === 'claro')
+  const isPhoto = ['photographer','photo-filmstrip','architecture-journal'].includes(preset) || (!preset && ['immersive','filmstrip'].includes(layout.presentation_mode))
+  const isDesign = ['designer','brutalist-type','motion-screen'].includes(preset) || (!preset && ['carousel','swiss','brutalist'].includes(layout.presentation_mode) && layout.default_theme === 'claro')
   const isIllustration = preset === 'illustrator' || (!preset && layout.presentation_mode === 'masonry' && layout.default_theme === 'claro')
 
   const profiles = {
@@ -305,9 +325,20 @@ function getLayoutPreviewDemo(layout = {}, previewPresetId = null) {
     ],
   }
 
-  const variant = isStudio ? 'studio' : isTattoo ? 'tattoo' : isPhoto ? 'photo' : isDesign ? 'design' : isIllustration ? 'illustration' : ['visual-artist','museum-gallery'].includes(preset) ? 'visual' : 'editorial'
-  const profile = profiles[variant]
-  const works = artwork[variant]
+  const variant = isStudio ? 'studio' : isTattoo ? 'tattoo' : isPhoto ? 'photo' : isDesign ? 'design' : isIllustration ? 'illustration' : ['visual-artist','museum-gallery','craft-object'].includes(preset) ? 'visual' : 'editorial'
+  const profilesByPreset={
+    'architecture-journal':{nome:'Estúdio Horizonte',frase:'Arquitetura · Espaços · Paisagem',bio:'Estúdio de arquitetura e interiores dedicado a espaços de convivência, materialidade e luz natural. Projetos demonstrativos de habitação, cultura e paisagismo.'},
+    'motion-screen':{nome:'Frame Aberto',frase:'Audiovisual · Motion · Experimentação',bio:'Coletivo de audiovisual e animação. Cria narrativas em movimento, estudos de ritmo e experiências visuais para projetos culturais.'},
+    'craft-object':{nome:'Ateliê Matéria',frase:'Cerâmica · Objetos · Design artesanal',bio:'Ateliê de objetos autorais em pequena série. Investiga o gesto manual, a textura dos materiais e a relação entre forma e uso.'}
+  }
+  const businessModel=SITE_MODELS.find(model=>model.id===preset)
+  const profile = {...profiles[variant],...(profilesByPreset[preset]||{}),...(businessModel?{nome:businessModel.profile[0],frase:businessModel.profile[1],bio:businessModel.description+' Site fictício para experimentar as seções.',email:'',instagram:'',foto:''}:{})}
+  const worksByPreset={
+    'architecture-journal':[['Casa entre jardins','Residência · Estudo de luz e ventilação'],['Pavilhão aberto','Equipamento cultural · Estrutura e paisagem'],['Interiores em camadas','Interiores · Materialidade e circulação'],['Praça de encontros','Espaço público · Percursos e vegetação']],
+    'motion-screen':[['Cor em movimento','Motion design · Estudos de cor e ritmo'],['Entre quadros','Curta experimental · Direção de arte'],['Sinais','Animação · Linguagem gráfica'],['Frequência','Vídeo experimental · Montagem e textura']],
+    'craft-object':[['Vaso de terra','Cerâmica · Série de objetos utilitários'],['Superfícies táteis','Escultura · Estudos de textura'],['Forma em equilíbrio','Objeto · Produção artesanal'],['Pequeno inventário','Coleção · Peças de pequena escala']]
+  }
+  const works = artwork[variant].map((work,index)=>worksByPreset[preset]?.[index]?{...work,titulo:worksByPreset[preset][index][0],descricao:worksByPreset[preset][index][1],detalhe:'Projeto demonstrativo'}:work)
   const categoryNames = {
     editorial:['Pintura e experimentação','Fotografia e paisagem','Desenho e gravura'],
     visual:['Pintura e matéria','Escultura e instalação','Intervenções e projetos'],
@@ -317,11 +348,12 @@ function getLayoutPreviewDemo(layout = {}, previewPresetId = null) {
     tattoo:['Tatuagens autorais','Projetos personalizados','Detalhes e estudos'],
     studio:['Trabalhos do estúdio','Artistas residentes','Flash coletivo'],
   }[variant]
-  const categories = categoryNames.map((title,index) => ({
+  const audienceCategories=({'architecture-journal':['Residencial','Interiores','Espaços culturais'],'motion-screen':['Filmes e narrativas','Motion design','Experimentações'],'craft-object':['Cerâmica utilitária','Objetos escultóricos','Pequenas séries']})[preset]||categoryNames
+  const categories = audienceCategories.map((title,index) => ({
     titulo:title,
     chave:title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''),
     animacao:variant === 'photo' ? 'fotografia' : variant === 'illustration' ? 'desenho' : variant === 'tattoo' || variant === 'studio' ? 'obra' : index === 1 ? 'gravura' : 'obra',
-    obras: works.slice(index === 0 ? 0 : index === 1 ? 1 : 2, index === 0 ? 3 : index === 1 ? 4 : 4),
+    obras: layout.page_schema?.engine==='modular'?works.filter((_,i)=>i%audienceCategories.length===index):works.slice(index === 0 ? 0 : index === 1 ? 1 : 2, index === 0 ? 3 : index === 1 ? 4 : 4),
   }))
   if (variant === 'tattoo') {
     categories[1].obras = [
@@ -385,18 +417,41 @@ function getLayoutPreviewDemo(layout = {}, previewPresetId = null) {
       {title:'Lia Monteiro · Ornamental',period:'Artista convidada',description:'Explora simetria, geometria e ornamentos inspirados em arquitetura.',image:'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=1000&q=85'},
     ],
   }
-  const social = variant === 'studio'
+  const social = businessModel?[]:variant === 'studio'
     ? [{titulo:'Instagram',url:'https://www.instagram.com/'},{titulo:'Agendamentos',url:'mailto:agenda@casatinta.studio'},{titulo:'Localização',url:'https://maps.google.com/?q=Porto+Alegre'}]
     : [{titulo:'Instagram',url:profile.instagram},{titulo:'Behance',url:'https://www.behance.net/'},{titulo:'E-mail',url:'mailto:'+profile.email}]
-  return {
+  const sample={
     categorias: categories,
-    referencias: references[variant],
+    referencias: businessModel?[]:references[variant],
     frames: [],
     redes: social,
     sobre: {...profile, formulario:'#demo-contato'},
     sectionExamples: extraSections,
     marca: '',
   }
+  return layout.page_schema?.engine==='modular'?modelDemo(preset,sample):sample
+}
+
+// Preview-only projection. The raw API content is retained separately and never
+// passed to the CMS save endpoint. Only absent display fields are supplemented.
+function projectPreviewContent(original, demo, mode) {
+  if(mode==='real'||!demo)return {...original,previewContentMode:'real',previewSectionExamples:null}
+  if(mode==='example')return {categorias:demo.categorias,referencias:demo.referencias,frames:demo.frames,redes:demo.redes,sobre:demo.sobre,marca:demo.marca,previewContentMode:'example',previewSectionExamples:demo.sectionExamples}
+  const missing=value=>value==null||(typeof value==='string'&&!value.trim())
+  const profile={...(original.sobre||{})}
+  for(const field of ['nome','frase','bio','foto'])if(missing(profile[field]))profile[field]=demo.sobre?.[field]||''
+  const samples=demo.categorias.flatMap(category=>category.obras||[])
+  const categories=original.categorias?.length?original.categorias.map((category,index)=>{
+    if(!category.obras?.length)return {...category,obras:(demo.categorias[index%Math.max(1,demo.categorias.length)]?.obras||samples).map(work=>({...work,titulo:'Exemplo · '+work.titulo}))}
+    return {...category,obras:category.obras.map((work,workIndex)=>{
+      const sample=samples[workIndex%samples.length]||{}
+      const next={...work}
+      if(missing(work.imagem)&&!work.imagens?.length&&!work.videos?.length&&!work.youtube&&!work.video&&!work.midias?.length)next.imagem=sample.imagem||''
+      if(missing(work.descricao))next.descricao='Descrição de exemplo para visualizar o espaço do texto.'
+      return next
+    })}
+  }):demo.categorias.map(category=>({...category,titulo:'Exemplo · '+category.titulo}))
+  return {...original,categorias:categories,sobre:profile,referencias:original.referencias?.length?original.referencias:demo.referencias,previewContentMode:'fill',previewSectionExamples:demo.sectionExamples}
 }
 
 const perfilInicial = {
@@ -452,7 +507,7 @@ const PREVIEW_SECTION_EXAMPLES = {
   ],
 }
 
-function PortfolioCustomSections({ sections = [], preview = false, examples = null }) {
+function PortfolioCustomSections({ sections = [], preview = false, examples = null, contentMode = 'real' }) {
   const metaFields = {
     exhibitions:['venue','location','format'],process:['stage','technique','materials'],services:['format','price','duration'],
     press:['publication','author','period'],testimonials:['author','role','project'],'tattoo-flash':['size','placement','price','status'],
@@ -461,13 +516,14 @@ function PortfolioCustomSections({ sections = [], preview = false, examples = nu
   }
   const labels = {venue:'Espaço',location:'Local',format:'Formato',stage:'Etapa',technique:'Técnica',materials:'Materiais',price:'Investimento',duration:'Prazo',publication:'Publicação',author:'Autoria',role:'Função',project:'Projeto',size:'Tamanho',placement:'Local',status:'Disponibilidade',step:'Etapa',channel:'Contato',response_time:'Retorno',policy:'Orientação',healing_time:'Cicatrização',city:'Cidade',studio:'Estúdio',dates:'Datas',specialties:'Especialidades',instagram:'Instagram',period:'Período'}
   return sections.filter(section => section && section.title && Array.isArray(section.items) && (section.items.length || preview)).map(section => {
-    const items = section.items.length ? section.items : (preview ? examples?.[section.type] || PREVIEW_SECTION_EXAMPLES[section.type] || [] : [])
+    const usingExamples=preview&&contentMode!=='real'&&(contentMode==='example'||!section.items.length)
+    const items = usingExamples ? examples?.[section.type] || PREVIEW_SECTION_EXAMPLES[section.type] || [] : section.items
     const design = section.design || {}
     const defaultLayouts = {exhibitions:'timeline',process:'steps',services:'cards',press:'list',testimonials:'quotes','tattoo-flash':'flash-grid','tattoo-booking':'steps','healed-work':'gallery','guest-spots':'agenda','studio-team':'team-grid'}
     const layout = design.layout || defaultLayouts[section.type] || 'cards'
     return (
-      <section className={'secao portfolio-custom-section section-'+section.type+' section-layout-'+layout+' section-density-'+(design.density||'comfortable')} id={section.id} key={section.id} data-columns={design.columns||'2'} data-image-ratio={design.image_ratio||'landscape'} data-preview-example={preview && !section.items.length ? 'true' : undefined}>
-        <header className="secao-cabecalho visivel"><span className="secao-indice">{preview ? 'EXEMPLO DE CONTEÚDO' : 'PORTFÓLIO'}</span><h2>{section.title}</h2><span className="secao-contagem">{String(items.length).padStart(2,'0')} itens</span></header>
+      <section className={'secao portfolio-custom-section section-'+section.type+' section-layout-'+layout+' section-density-'+(design.density||'comfortable')} id={section.id} key={section.id} data-columns={design.columns||'2'} data-image-ratio={design.image_ratio||'landscape'} data-preview-example={usingExamples ? 'true' : undefined}>
+        <header className="secao-cabecalho visivel"><span className="secao-indice">{usingExamples ? 'EXEMPLO DE CONTEÚDO' : 'PORTFÓLIO'}</span><h2>{section.title}</h2><span className="secao-contagem">{String(items.length).padStart(2,'0')} itens</span></header>
         {section.intro && <p className="portfolio-custom-intro">{section.intro}</p>}
         <div className="portfolio-custom-grid">
           {items.map((item,index)=>{
@@ -508,9 +564,23 @@ export default function App() {
   })
   const [carregando, setCarregando] = useState(true)
   const [previsualizacao, setPrevisualizacao] = useState(null)
+  const layoutPreviewOriginalContentRef = useRef(null)
+  const layoutPreviewRevisionRef = useRef(0)
+  const [visualEditing,setVisualEditing]=useState(false)
+  const [visualFocus,setVisualFocus]=useState(false)
+  useEffect(()=>{
+    if(!visualFocus)return undefined
+    const key=event=>{if(event.key==='Escape'&&!event.defaultPrevented&&!event.target?.closest?.('input,textarea,select,[contenteditable=true]'))window.parent.postMessage({type:'cms-visual-editor:focus-exit'},window.location.origin)}
+    window.addEventListener('keydown',key)
+    return()=>window.removeEventListener('keydown',key)
+  },[visualFocus])
+  // Mantém o último conteúdo confirmado fora dos atualizadores funcionais.
+  // Atualizadores de estado precisam ser puros: React pode executá-los mais de uma vez.
+  const conteudoAtualRef = useRef(conteudo)
+  conteudoAtualRef.current = conteudo
   const categorias = conteudo.categorias
   const referencias = conteudo.referencias
-  const sobre = conteudo.sobre ?? perfilInicial
+  const sobre = conteudo.sobre ?? (conteudo.previewContentMode==='real'&&new URLSearchParams(window.location.search).has('layout_preview')?{nome:'Seu portfólio',frase:'',bio:'',foto:''}:perfilInicial)
   const [modoGaleria, setModoGaleria] = useState(DEFAULT_LAYOUT_SETTINGS.default_gallery_view)
   // O portfólio sempre inicia no tema escuro; a escolha clara vale apenas para a sessão atual.
   const [tema, setTema] = useState(DEFAULT_LAYOUT_SETTINGS.default_theme)
@@ -575,23 +645,39 @@ export default function App() {
 
   useEffect(() => {
     if (carregando || !new URLSearchParams(window.location.search).has('layout_preview')) return undefined
+    const compactPreview = new URLSearchParams(window.location.search).get('layout_preview_compact') === '1'
+    if (compactPreview) document.documentElement.classList.add('layout-contextual-preview')
     const handleLayoutPreviewUpdate = event => {
       if (event.origin !== window.location.origin || event.source !== window.parent || event.data?.type !== 'cms-layout-preview:update') return
+      // Mensagens antigas podem chegar depois de uma interação mais recente
+      // quando há reenvios de recuperação em dois iframes independentes.
+      const revision = Number(event.data.revision)
+      if (Number.isFinite(revision)) {
+        if (revision < layoutPreviewRevisionRef.current || (event.data.snapshot === true && revision === layoutPreviewRevisionRef.current && revision > 0)) return
+        layoutPreviewRevisionRef.current = revision
+      }
       const safeSettings = parseLayoutPreview(JSON.stringify(event.data.settings || {}))
       if (!safeSettings) return
       const previewRoute = new URLSearchParams(window.location.search).has('layout_preview')
       const previewGalleryMode = LAYOUT_PREVIEW_CHOICES.presentation_mode.includes(event.data.previewMode)
         ? event.data.previewMode
         : safeSettings.presentation_mode
+      const requestedMode=['real','fill','example'].includes(event.data.previewContentMode)?event.data.previewContentMode:null
+      const isPresetDemo = previewRoute && (event.data.previewDemo === true || (event.data.previewDemo !== false && (Boolean(event.data.previewPresetId) || (Array.isArray(safeSettings.custom_sections) && safeSettings.custom_sections.length > 0))))
+      const mode=requestedMode||(isPresetDemo?'example':event.data.previewDemo===false?'real':null)
+      const originalContent=layoutPreviewOriginalContentRef.current
       setConteudo(current => {
-        const nextLayout = { ...current.layout, ...safeSettings, ...(previewRoute && previewGalleryMode ? { preview_gallery_mode: previewGalleryMode } : {}) }
-        const demo = previewRoute ? getLayoutPreviewDemo(nextLayout, event.data.previewPresetId) : null
-        return { ...current, ...(demo ? { categorias: demo.categorias, referencias: demo.referencias, frames: demo.frames, redes: demo.redes, sobre: demo.sobre, previewSectionExamples: demo.sectionExamples, marca: demo.marca } : {}), layout: nextLayout }
+        const nextLayout = { ...(event.data.snapshot === true ? DEFAULT_LAYOUT_SETTINGS : current.layout), ...safeSettings, ...(previewRoute && previewGalleryMode ? { preview_gallery_mode: previewGalleryMode } : {}) }
+        const projection=mode&&originalContent?projectPreviewContent(originalContent,mode==='real'?null:getLayoutPreviewDemo(nextLayout,event.data.previewPresetId),mode):{}
+        return {...current,...projection,layout:nextLayout}
       })
       const previewMode = event.data.previewMode
-      if (['lista', 'grade'].includes(previewMode)) setModoGaleria(previewMode)
-      if (safeSettings.default_theme) setTema(safeSettings.default_theme)
+      if (LAYOUT_PREVIEW_CHOICES.presentation_mode.includes(previewMode)) setModoGaleria(previewMode)
+      if (['claro','escuro'].includes(event.data.previewTheme)) setTema(event.data.previewTheme)
+      else if (safeSettings.default_theme) setTema(safeSettings.default_theme)
       const hoverSnapshot = new URLSearchParams(window.location.search).get('layout_preview_compact') === '1'
+      setVisualEditing(event.data.visualEditing===true && !hoverSnapshot && new URLSearchParams(window.location.search).has('layout_preview_live') && window.parent!==window)
+      setVisualFocus(event.data.visualFocus===true && !hoverSnapshot && new URLSearchParams(window.location.search).has('layout_preview_live') && window.parent!==window)
       const navigationPreview = {
         // O hover preview abre o menu no próprio iframe ao comparar a navegação.
         // A prévia completa continua navegável pelo próprio usuário.
@@ -611,61 +697,76 @@ export default function App() {
       if (event.data.animatePreview !== true) return
 
       const focus = event.data.focus
-      const selector = focus === 'hero' ? '.hero'
-        : focus === 'gallery'
-          ? (document.querySelector('.composer-gallery') ? '.composer-gallery' : previewMode === 'grade' ? '.galeria-grade-global' : '.secao:not(.sobre-secao):not(.secao-contato)')
-          : focus === 'bio' ? '.sobre-secao'
-            : focus === 'references' ? '#Referências'
-              : focus === 'contact' ? '#Contato'
-                : null
-      // Wait for React to commit the temporary settings before resolving the target.
-      // Querying before the commit can capture a stale/hidden section and make the
-      // contextual preview appear to ignore the selected option.
-      if (selector || focus === 'bio' || focus === 'references' || focus === 'contact') {
-        const focusPreviewTarget = () => {
-          const target = selector ? document.querySelector(selector) : null
-          const visibleTarget = target && target.getClientRects().length ? target : null
-          const fallbackTarget = visibleTarget
-            || (focus === 'bio'
-              ? document.querySelector('.galeria-grade-global, .secao:not(.sobre-secao):not(.secao-contato)')
-              : focus === 'references' || focus === 'contact'
-                ? document.querySelector('#Contato, .rodape')
-                : null)
-          if (!fallbackTarget) return
-          if (!hoverSnapshot) {
-            fallbackTarget.scrollIntoView({ block: 'start', behavior: 'smooth' })
-            return
-          }
-          // O hover é uma comparação instantânea: calcula o deslocamento no
-          // documento do iframe e aplica-o diretamente ao elemento rolável.
-          // Isso evita depender do scrollIntoView durante commits concorrentes
-          // de conteúdo/layout dentro da prévia compacta.
-          const scrollingElement = document.scrollingElement || document.documentElement
-          const targetTop = fallbackTarget.getBoundingClientRect().top + Math.max(window.scrollY, scrollingElement.scrollTop, document.body?.scrollTop || 0)
-          // Chromium can report the root element's scrollHeight before body
-          // overflow has propagated after a React layout commit. Use the
-          // largest document extent so the target is not clamped back to zero.
-          const documentHeight = Math.max(
-            scrollingElement.scrollHeight || 0,
-            document.documentElement.scrollHeight || 0,
-            document.body?.scrollHeight || 0,
-          )
-          const viewportHeight = window.visualViewport?.height || window.innerHeight
-          const maxScroll = Math.max(0, documentHeight - viewportHeight)
-          const nextScrollTop = Math.max(0, Math.min(targetTop, maxScroll))
-          scrollingElement.scrollTop = nextScrollTop
-          if (document.documentElement !== scrollingElement) document.documentElement.scrollTop = nextScrollTop
-          if (document.body && document.body !== scrollingElement) document.body.scrollTop = nextScrollTop
-          window.scrollTo({ top: nextScrollTop, left: 0, behavior: 'instant' })
+      const selectVisible = selectors => {
+        for (const selector of selectors) {
+          const target = Array.from(document.querySelectorAll(selector)).find(element=>element.getClientRects().length && element.getBoundingClientRect().height > 0 && getComputedStyle(element).visibility !== 'hidden')
+          if (target) return target
         }
-        window.requestAnimationFrame(() => {
-          window.requestAnimationFrame(focusPreviewTarget)
-        })
+        return null
+      }
+      const targets = {
+        hero: ['.composer-hero h1', '.hero h1', '.composer-hero', '.hero'],
+        gallery: ['.modular-gallery .modular-works', '.composer-gallery .obras-lista', '.galeria-grade-global .obras-lista', '.secao .obras-lista', '.composer-gallery', '.galeria-grade-global'],
+        bio: ['.modular-about', '.sobre-entrada', '.sobre-secao', '.composer-gallery .obras-lista', '.galeria-grade-global .obras-lista', '.secao .obras-lista'],
+        references: ['.composer-references .referencias-lista', '.composer-references .composer-custom-grid', '.referencias-lista', '.composer-references h2', '#Referências .secao-cabecalho', '#Referências', '#Contato .form-contato', '.rodape, footer'],
+        contact: ['#Contato .form-contato', '.secao-contato .form-contato', '#Contato', '#contato', '.rodape, footer'],
+        navigation: ['.composer-navigation', '.site-nav'],
+        page: ['.composer-hero', '.hero'],
+      }
+      const scrollTarget = () => {
+        if (Number.isFinite(revision) && revision !== layoutPreviewRevisionRef.current) return null
+        const explicitTarget=focus==='section'&&typeof event.data.focusSectionId==='string'?document.getElementById(event.data.focusSectionId):null
+        const target = explicitTarget?.getClientRects().length?explicitTarget:selectVisible(targets[focus] || targets.page)
+        if (!target) return null
+        if (!hoverSnapshot) {
+          target.scrollIntoView({ block:'start', behavior:'smooth' })
+          return target
+        }
+        const root = document.scrollingElement || document.documentElement
+        const visibleHeight = Math.min(window.innerHeight, Number(event.data.hoverVisibleHeight) || window.innerHeight)
+        const isTop = focus==='navigation' || focus==='page'
+        const rect = target.getBoundingClientRect()
+        // Center short blocks (title/biography) and align long ones at the top.
+        // Use the actual visible portion of the scaled/cropped modal, not innerHeight.
+        const margin = Math.max(20, Math.min(visibleHeight*.16, 64))
+        const offset = rect.height < visibleHeight*.75 ? Math.max(margin,(visibleHeight-rect.height)/2) : margin
+        const top = isTop ? 0 : Math.max(0,Math.min(root.scrollHeight-root.clientHeight,root.scrollTop+rect.top-offset))
+        // Force instant scrolling despite public-site smooth-scroll and prevent
+        // subsequent browser scroll anchoring from moving the comparison away.
+        root.style.scrollBehavior='auto'
+        root.style.overflowAnchor='none'
+        root.scrollTop=top
+        window.scrollTo({top,left:0,behavior:'instant'})
+        return target
+      }
+      if (hoverSnapshot && Number.isInteger(event.data.hoverComparisonId)) {
+        // Focus on the committed DOM, then correct once more after layout/reveal
+        // effects settle. Do not acknowledge a comparison superseded by another.
+        window.requestAnimationFrame(()=>window.requestAnimationFrame(()=>{
+          if(revision!==layoutPreviewRevisionRef.current)return
+          scrollTarget()
+          window.requestAnimationFrame(()=>{
+            if(revision!==layoutPreviewRevisionRef.current)return
+            scrollTarget()
+            window.setTimeout(()=>{
+              if(revision!==layoutPreviewRevisionRef.current)return
+              const target=scrollTarget()
+              document.documentElement.dataset.hoverPreviewFocus=focus||'page'
+              document.documentElement.dataset.hoverPreviewTarget=target?.classList?.[0]||target?.id||''
+              window.parent.postMessage({type:'cms-layout-preview:applied',comparisonId:event.data.hoverComparisonId,phase:event.data.hoverComparisonPhase,revision},window.location.origin)
+            },120)
+          })
+        }))
+      } else {
+        window.requestAnimationFrame(()=>window.requestAnimationFrame(scrollTarget))
       }
     }
     window.addEventListener('message', handleLayoutPreviewUpdate)
     window.parent.postMessage({ type: 'cms-layout-preview:ready' }, window.location.origin)
-    return () => window.removeEventListener('message', handleLayoutPreviewUpdate)
+    return () => {
+      window.removeEventListener('message', handleLayoutPreviewUpdate)
+      if (compactPreview) document.documentElement.classList.remove('layout-contextual-preview')
+    }
   }, [carregando])
 
   const initialLayoutPreviewFocusHandledRef = useRef(false)
@@ -708,6 +809,22 @@ export default function App() {
     const controller = new AbortController()
 
     const params = new URLSearchParams(window.location.search)
+    // Public demonstrations are entirely synthetic and never load tenant content.
+    const studioPreset=params.has('layout_preview')&&LAYOUT_PRESETS.find(item=>item.id===params.get('studio_demo'))
+    if(studioPreset){
+      const layout={...DEFAULT_LAYOUT_SETTINGS,...studioPreset.settings,custom_sections:[],page_schema:buildPresetPageSchema(studioPreset)}
+      const sample=getLayoutPreviewDemo(layout,studioPreset.id)
+      const original={categorias:[],referencias:[],frames:[],redes:[],sobre:null,marca:'',previewSectionExamples:null}
+      layoutPreviewOriginalContentRef.current=original
+      setConteudo(current=>({...current,...projectPreviewContent(original,sample,'example'),layout}))
+      setModoGaleria(layout.default_gallery_view);setTema(layout.default_theme);setPrevisualizacao(null);setCarregando(false)
+      const existingRobots=document.querySelector('meta[name="robots"]')
+      const robots=existingRobots||document.createElement('meta')
+      const previous=robots.getAttribute('content')
+      robots.name='robots';robots.content='noindex, nofollow'
+      if(!existingRobots)document.head.appendChild(robots)
+      return()=>{controller.abort();if(!existingRobots)robots.remove();else if(previous===null)robots.removeAttribute('content');else robots.content=previous}
+    }
     const layoutPreview = params.has('layout_preview') ? parseLayoutPreview(params.get('layout_preview')) : null
     const previewToken = params.get('preview_token')
     const categoryPreviewToken = params.get('category_preview_token')
@@ -724,17 +841,18 @@ export default function App() {
       })
       .then(data => {
         const previewSettings = { ...DEFAULT_LAYOUT_SETTINGS, ...(data.layout || {}), ...(layoutPreview || {}) }
-        const demoContent = params.has('layout_preview') && !params.has('layout_preview_live') ? getLayoutPreviewDemo(previewSettings) : null
-        setConteudo(atual => ({
-          categorias: demoContent ? demoContent.categorias : Array.isArray(data.categorias) ? data.categorias : [],
-          referencias: demoContent ? demoContent.referencias : Array.isArray(data.referencias) ? data.referencias : [],
-          frames: demoContent ? demoContent.frames : Array.isArray(data.frames) ? data.frames : [],
-          redes: demoContent ? demoContent.redes : Array.isArray(data.redes) ? data.redes : [],
-          previewSectionExamples: demoContent ? demoContent.sectionExamples : null,
-          sobre: demoContent ? demoContent.sobre : data.sobre && typeof data.sobre.bio === 'string' ? data.sobre : null,
-          marca: demoContent ? '' : data.marca || '',
-          layout: { ...DEFAULT_LAYOUT_SETTINGS, ...(data.layout || {}), ...(layoutPreview || {}) },
-        }))
+        const demoContent = params.has('layout_preview') && !params.has('layout_preview_live') && (!params.has('layout_preview_compact') || (!data.sobre && !data.categorias?.length)) ? getLayoutPreviewDemo(previewSettings) : null
+        const original={
+          categorias:Array.isArray(data.categorias)?data.categorias:[],
+          referencias:Array.isArray(data.referencias)?data.referencias:[],
+          frames:Array.isArray(data.frames)?data.frames:[],
+          redes:Array.isArray(data.redes)?data.redes:[],
+          sobre:data.sobre&&typeof data.sobre==='object'?data.sobre:null,
+          marca:data.marca||'',
+          previewSectionExamples:null,
+        }
+        layoutPreviewOriginalContentRef.current=original
+        setConteudo(atual=>({...atual,...projectPreviewContent(original,demoContent,demoContent?'example':'real'),layout:previewSettings}))
         const layout = { ...DEFAULT_LAYOUT_SETTINGS, ...(data.layout || {}), ...(layoutPreview || {}) }
         setModoGaleria(layout.default_gallery_view)
         setTema(layout.default_theme)
@@ -918,11 +1036,20 @@ export default function App() {
     style: { ...layoutColors, background: effectiveColors.color_background, color: readableText },
     'data-layout-preview': isLayoutPreview ? 'true' : undefined,
     'data-layout-width': layout.content_width,
+    'data-layout-content-position': layout.content_position || DEFAULT_LAYOUT_SETTINGS.content_position,
+    'data-layout-page-gutter': layout.page_gutter || DEFAULT_LAYOUT_SETTINGS.page_gutter,
+    'data-layout-heading-scale': layout.heading_scale || DEFAULT_LAYOUT_SETTINGS.heading_scale,
+    'data-layout-body-scale': layout.body_scale || DEFAULT_LAYOUT_SETTINGS.body_scale,
+    'data-layout-artwork-ratio': layout.artwork_ratio || DEFAULT_LAYOUT_SETTINGS.artwork_ratio,
+    'data-layout-artwork-fit': layout.artwork_fit || DEFAULT_LAYOUT_SETTINGS.artwork_fit,
+    'data-layout-artwork-scale': layout.artwork_scale || DEFAULT_LAYOUT_SETTINGS.artwork_scale,
+    'data-layout-artwork-gap': layout.artwork_gap || DEFAULT_LAYOUT_SETTINGS.artwork_gap,
+    'data-layout-caption-style': layout.caption_style || DEFAULT_LAYOUT_SETTINGS.caption_style,
     'data-layout-hero-align': layout.hero_alignment,
     'data-layout-hero-size': layout.hero_size,
     'data-layout-spacing': layout.section_spacing,
     'data-layout-gallery-columns': layout.gallery_columns,
-    'data-layout-presentation': layout.presentation_mode || 'editorial',
+    'data-layout-presentation': isLayoutPreview && layout.preview_gallery_mode ? layout.preview_gallery_mode : layout.presentation_mode || 'editorial',
     'data-layout-navigation': layout.navigation_mode || 'curtain',
     'data-layout-show-bio-image': String(layout.show_bio_image !== false),
     'data-layout-show-bio': String(layout.show_bio !== false),
@@ -979,9 +1106,10 @@ export default function App() {
   if (layout.page_schema?.version === 1 && Array.isArray(layout.page_schema.pages) && layout.page_schema.pages.length) {
     return (
       <div className="site-shell composer-shell" {...layoutAttributes}>
-        {isLayoutPreview && !isCompactLayoutPreview && <div className="layout-preview-banner" role="status">PRÉVIA DE COMPOSIÇÃO · alterações ainda não salvas</div>}
-        <FundoFantasma frames={conteudo.frames} />
-        <PageRenderer pages={layout.page_schema.pages} data={{...conteudo, sobre, layout}} preview={isLayoutPreview} />
+        {isLayoutPreview && !isCompactLayoutPreview && <div className="layout-preview-banner" role="status">PRÉVIA DE COMPOSIÇÃO · {conteudo.previewContentMode==='fill'?'conteúdo real + exemplos':conteudo.previewContentMode==='example'?'conteúdo fictício':'meu conteúdo'} · não publicado</div>}
+        {layout.page_schema.engine!=='modular'&&<FundoFantasma frames={conteudo.frames} />}
+        <PageRenderer pages={layout.page_schema.pages} data={{...conteudo, sobre, layout}} preview={isLayoutPreview} renderCustomSection={(section,id)=><PortfolioCustomSections key={id} sections={[{...section,id}]} preview={isLayoutPreview} examples={conteudo.previewSectionExamples} contentMode={conteudo.previewContentMode}/>}/>
+        {visualEditing&&isLayoutPreview&&<VisualEditor layout={layout} focusedCanvas={visualFocus} contentMode={conteudo.previewContentMode}/>}
       </div>
     )
   }
@@ -1027,10 +1155,11 @@ export default function App() {
         ))
       )}
       {layout.show_references !== false && referencias.length > 0 && <Referencias referencias={referencias} />}
-      <PortfolioCustomSections sections={layout.custom_sections || []} preview={isLayoutPreview} examples={conteudo.previewSectionExamples} />
+      <PortfolioCustomSections sections={layout.custom_sections || []} preview={isLayoutPreview} examples={conteudo.previewSectionExamples} contentMode={conteudo.previewContentMode} />
       {isLayoutPreview && layout.show_references === false && <div id="Referências" className="layout-preview-hidden-anchor" aria-hidden="true" hidden style={{display:'none'}} />}
       {layout.show_contact !== false && <Contato endpoint={sobre.formulario} email={sobre.email} demoMode={isLayoutPreview} />}
       <Footer nome={sobre.nome} instagram={sobre.instagram} email={sobre.email} redes={conteudo.redes} />
+      {visualEditing&&isLayoutPreview&&<VisualEditor layout={layout} focusedCanvas={visualFocus} contentMode={conteudo.previewContentMode}/>}
       <div className="controles-flutuantes" role="group" aria-label="Controles de visualização">
         {isLegacyLuliPortfolio && <button
           type="button"

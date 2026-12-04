@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 
-from .layout_settings import DEFAULT_LAYOUT_SETTINGS
+from .layout_settings import DEFAULT_LAYOUT_SETTINGS, normalize_layout_settings
 from .models import (
     ArtistProfile,
     BackgroundFrame,
@@ -75,7 +75,7 @@ class PortfolioApiTests(TestCase):
             },
             "frames": ["/media/fundos/2026/09/frame.webp"],
             "marca": "",
-            "layout": DEFAULT_LAYOUT_SETTINGS,
+            "layout": normalize_layout_settings({}, legacy_profile=True),
             "redes": [{"titulo": "Behance", "url": "https://behance.net/artista"}],
             "categorias": [{
                 "titulo": "Desenho",
@@ -2050,6 +2050,7 @@ class CmsArtistProfileApiTests(TestCase):
                 "contact_email": "novo@example.com",
                 "contact_form_url": "",
                 "brand_background_color": "#aabbcc",
+                "show_in_partners": False,
             }),
             content_type="application/json",
         )
@@ -2059,6 +2060,7 @@ class CmsArtistProfileApiTests(TestCase):
         self.assertEqual(self.profile.bio, "Linha um\nLinha dois\n\nNovo parágrafo")
         self.assertEqual(self.profile.contact_email, "novo@example.com")
         self.assertEqual(self.profile.brand_background_color, "#aabbcc")
+        self.assertFalse(self.profile.show_in_partners)
 
     def test_invalid_profile_fields_are_rejected(self):
         self.client.force_login(self.editor)
@@ -2115,3 +2117,26 @@ class CmsArtistProfileApiTests(TestCase):
         self.assertTrue(response.json()["photo"])
         self.profile.refresh_from_db()
         self.assertTrue(self.profile.photo.name.endswith(".png"))
+
+
+class AdaptiveSectionSchemaTests(TestCase):
+    def test_adaptive_settings_and_contact_links_are_normalized(self):
+        from .page_schema import normalize_page_schema
+
+        schema = {"version": 1, "engine": "modular", "recipe": "local-business", "pages": [
+            {"id": "inicio", "slug": "inicio", "title": "Início", "sections": [
+                {"id": "contato", "type": "contact", "settings": {
+                    "layout": "location", "address": "Rua de exemplo", "hours": "9h–18h",
+                    "map_url": "https://example.test/map", "booking_url": "javascript:alert(1)",
+                    "mobile_align": "center", "mobile_spacing": "compact"}},
+                {"id": "rodape", "type": "footer", "settings": {"layout": "commercial", "body": "Meu texto"}},
+            ]}
+        ]}
+        result = normalize_page_schema(schema)
+        contact, footer = result["pages"][0]["sections"]
+        self.assertEqual(result["engine"], "modular")
+        self.assertEqual(contact["settings"]["layout"], "location")
+        self.assertEqual(contact["settings"]["mobile_align"], "center")
+        self.assertNotIn("booking_url", contact["settings"])
+        self.assertEqual(footer["settings"]["layout"], "commercial")
+        self.assertEqual(footer["settings"]["body"], "Meu texto")

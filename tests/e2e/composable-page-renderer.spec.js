@@ -118,14 +118,15 @@ test('títulos longos cabem nos modelos suíço, flashbook, spotlight e brutalis
 })
 
 test('mosaico irregular usa proporções e alturas realmente diferentes', async ({ page }) => {
+  await page.setViewportSize({width:1440,height:900})
   await openComposablePortfolio(page, 'masonry', 'dock')
   const cards=page.locator('.composer-gallery .obras-lista>.obra')
   const metrics=await cards.evaluateAll(nodes=>nodes.map(node=>{
     const style=getComputedStyle(node)
-    return {columns:style.gridColumnEnd,rows:style.gridRowEnd,height:Math.round(node.getBoundingClientRect().height)}
+    return {columns:style.gridColumnEnd,width:Math.round(node.getBoundingClientRect().width),height:Math.round(node.getBoundingClientRect().height)}
   }))
   expect(new Set(metrics.map(item=>item.columns)).size).toBeGreaterThan(1)
-  expect(new Set(metrics.map(item=>item.rows)).size).toBeGreaterThan(1)
+  expect(new Set(metrics.map(item=>item.width)).size).toBeGreaterThan(1)
   expect(Math.max(...metrics.map(item=>item.height))-Math.min(...metrics.map(item=>item.height))).toBeGreaterThan(80)
 })
 
@@ -239,4 +240,107 @@ test('CMS mantém conteúdo de flash na área Páginas e salva os itens da sess�
   await page.getByRole('button', { name: 'Salvar estrutura' }).click()
   await expect.poll(() => savedPayload?.page_schema?.pages?.[0]?.sections?.[0]?.items?.[0]?.title).toBe('Lua crescente')
   expect(savedPayload.page_schema.pages[0].sections[0].items[0].price).toBe('R$ 450')
+})
+
+
+test('os sete estilos de navegação preservam todos os destinos, marca e área de leitura',async({page})=>{
+ test.setTimeout(90000)
+ const modes=['topbar','curtain','dropdown','sidebar','rail','dock','index']
+ const schema={version:1,engine:'modular',pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'hero',type:'hero',settings:{}},...Array.from({length:8},(_,i)=>({id:'capitulo-'+i,type:'rich-text',settings:{title:'Capítulo de pesquisa e experimentação '+(i+1),body:'Conteúdo de exemplo para testar o espaço de leitura.'}})),{id:'contato',type:'contact',settings:{}}]}]}
+ let mode='topbar'
+ await page.route('**/api/portfolio/**',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Estúdio de pesquisa visual e desenvolvimento profissional',bio:'Apresentação do estúdio'},layout:{page_schema:schema,navigation_mode:mode,show_contact:false,default_theme:'claro'}})}))
+ for(const width of [1440,768,320]){
+  await page.setViewportSize({width,height:740})
+  for(mode of modes){
+   await page.goto('/',{waitUntil:'domcontentloaded'})
+   const nav=page.locator('.composer-nav-v2')
+   await expect(nav).toHaveAttribute('data-navigation-mode',mode)
+   const trigger=nav.locator('.composer-navigation-toggle')
+   const links=nav.locator('.composer-navigation-links')
+   if(mode==='topbar'&&width===1440)await expect(nav.locator('.composer-nav-quick a')).toHaveCount(2)
+   if(await trigger.count()){
+    await expect(trigger).toHaveAttribute('aria-expanded','false')
+    await expect(links).toBeHidden()
+    await trigger.click()
+    await expect(trigger).toHaveAttribute('aria-expanded','true')
+   }
+   await expect(links).toBeVisible()
+   await expect(links.locator('a')).toHaveCount(9)
+   await expect(links.locator('a[href="#contato"]')).toHaveCount(0)
+   const bounds=await nav.evaluate(el=>{const list=el.querySelector('.composer-navigation-links'),rect=list.getBoundingClientRect();return {fits:rect.left>=-2&&rect.right<=innerWidth+2&&rect.top>=-2&&rect.bottom<=innerHeight+2,page:document.documentElement.scrollWidth<=innerWidth+2}})
+   expect.soft(bounds.fits,mode+' '+width+' navigation').toBe(true)
+   expect.soft(bounds.page,mode+' '+width+' page').toBe(true)
+   const last=links.locator('a[href="#capitulo-7"]')
+   await last.scrollIntoViewIfNeeded()
+   await last.click()
+   await expect(page).toHaveURL(/#capitulo-7$/)
+   await expect(last).toHaveAttribute('aria-current','location')
+   if(await trigger.count()){
+    await expect(links).toBeHidden()
+    await trigger.click()
+    await page.keyboard.press('Escape')
+    await expect(links).toBeHidden()
+    await expect(trigger).toBeFocused()
+   }
+  }
+ }
+})
+
+test('seções adaptativas usam conteúdo real e respeitam finalidade, rodapé e celular',async({page})=>{
+ const schema={version:1,engine:'modular',pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'hero',type:'hero',settings:{title:'Meu negócio'}},{id:'sobre',type:'about',settings:{layout:'mission',body:'Nossa missão'}},{id:'contato',type:'contact',settings:{layout:'location',address:'Rua de exemplo',hours:'Segunda a sexta',mobile_align:'center'}},{id:'rodape',type:'footer',settings:{layout:'commercial',body:'Informações da empresa'}}]}]}
+ await page.route('**/api/portfolio/**',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Meu negócio',email:'contato@example.test'},layout:{page_schema:schema,navigation_mode:'topbar'}})}))
+ await page.goto('/',{waitUntil:'domcontentloaded'})
+ await expect(page.locator('.about-mission')).toContainText('Nossa missão')
+ await expect(page.locator('[data-contact-variant="location"]')).toContainText('Rua de exemplo')
+ await expect(page.locator('[data-contact-variant="location"] form')).toHaveCount(0)
+ await expect(page.locator('[data-footer-variant="commercial"]')).toContainText('Informações da empresa')
+ await expect(page.locator('.modular-footer')).toHaveCount(0)
+ await page.setViewportSize({width:320,height:740})
+ await expect(page.locator('#contato')).toHaveCSS('text-align','center')
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true)
+})
+
+
+test('studio apresenta curadoria limitada, catálogo paginado e planos sem cobrança', async ({ page }) => {
+  await page.route('**/api/studio/templates/', route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({results: []}),
+  }))
+  await page.goto('/studio', {waitUntil:'domcontentloaded'})
+  const cards=page.locator('.studio-model-card')
+  await expect(cards).toHaveCount(4)
+  await expect(page.locator('#studio-family')).toHaveCount(0)
+  await expect(page.locator('#componentes')).not.toHaveAttribute('open','')
+  const toggle=page.getByRole('button',{name:/Explorar todos os .* modelos/})
+  await toggle.click()
+  await expect(cards).toHaveCount(6)
+  await expect(page.getByRole('button',{name:'Anterior',exact:true})).toBeDisabled()
+  await page.getByRole('button',{name:'Próxima',exact:true}).click()
+  await expect(page.locator('.studio-catalog-pagination')).toContainText('Página 2 de')
+  await page.locator('#studio-family').selectOption('business')
+  await expect(cards).toHaveCount(2)
+  await page.locator('#studio-search').fill('sem-resultado-xyz')
+  await expect(cards).toHaveCount(0)
+  await expect(page.getByText('Nenhum modelo corresponde a esta busca.')).toBeVisible()
+  await page.getByRole('button',{name:'Voltar à seleção'}).click()
+  await expect(cards).toHaveCount(4)
+  const plans=page.locator('#planos')
+  await expect(plans.locator('.studio-plan-card')).toHaveCount(3)
+  await expect(plans.getByText('Valores a definir')).toHaveCount(3)
+  await expect(plans.locator('a[href^="mailto:"]')).toHaveCount(3)
+  await expect(plans.getByText(/Ainda não há cobrança/)).toBeVisible()
+  await page.setViewportSize({width:375,height:667})
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true)
+})
+
+
+test('studio respeita a preferência de parceiros sem fallback fixo', async ({page})=>{
+  await page.route('**/api/studio/templates/',route=>route.fulfill({json:{results:[]}}))
+  await page.route('**/api/studio/partners/',route=>route.fulfill({json:{results:[]}}))
+  await page.goto('/studio')
+  await expect(page.locator('#planos')).toBeVisible()
+  await expect(page.locator('#projetos')).toHaveCount(0)
+  await page.unroute('**/api/studio/partners/')
+  await page.route('**/api/studio/partners/',route=>route.fulfill({json:{results:[{id:1,name:'Artista autorizado',description:'Bio pública',discipline:'Arte',portfolioUrl:'/',imageUrl:''}]}}))
+  await page.reload()
+  await expect(page.locator('#projetos')).toContainText('Artista autorizado')
 })

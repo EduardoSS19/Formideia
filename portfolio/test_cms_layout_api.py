@@ -5,7 +5,7 @@ from django.contrib.auth.models import Permission
 from django.test import TestCase
 from django.urls import reverse
 
-from .layout_settings import DEFAULT_LAYOUT_SETTINGS
+from .layout_settings import normalize_layout_settings
 from .models import ArtistProfile
 
 
@@ -36,7 +36,7 @@ class CmsLayoutApiTests(TestCase):
         self.client.force_login(self.staff)
         response = self.client.get(reverse("cms-layout"))
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["settings"], DEFAULT_LAYOUT_SETTINGS)
+        self.assertEqual(response.json()["settings"], normalize_layout_settings({}, legacy_profile=True))
         self.assertTrue(response.json()["permissions"]["canChange"])
 
     def test_editor_can_update_allow_listed_layout_settings(self):
@@ -180,3 +180,27 @@ class CmsLayoutApiTests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 400)
+
+
+    def test_existing_portfolio_loads_both_legacy_gallery_experiences(self):
+        self.client.force_login(self.staff)
+        response = self.client.get(reverse("cms-layout"))
+        settings = response.json()["settings"]
+        self.assertEqual(settings["presentation_mode"], "lista")
+        self.assertEqual(settings["gallery_view_count"], "2")
+        self.assertEqual(settings["gallery_secondary_mode"], "grade")
+
+    def test_editor_can_save_both_gallery_experiences(self):
+        self.client.force_login(self.staff)
+        response = self.client.patch(
+            reverse("cms-layout"),
+            data=json.dumps({
+                "presentation_mode": "lista",
+                "gallery_view_count": "2",
+                "gallery_secondary_mode": "grade",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["settings"]["gallery_view_count"], "2")
+        self.assertEqual(response.json()["settings"]["gallery_secondary_mode"], "grade")

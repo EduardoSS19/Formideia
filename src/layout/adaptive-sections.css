@@ -1,0 +1,48 @@
+
+.modular-site .adaptive-section{min-width:0;container-type:inline-size;overflow-wrap:anywhere}
+.modular-site .adaptive-contact{display:grid;gap:clamp(1rem,3cqi,3rem);align-items:start}
+.modular-site .adaptive-contact:is(.contact-split,.contact-quote,.contact-location){grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
+.modular-site .contact-stacked{max-width:760px;text-align:center}
+.modular-site .contact-links .adaptive-channels{display:flex;flex-wrap:wrap}
+.modular-site .adaptive-contact-content,.modular-site .adaptive-location,.modular-site .adaptive-channels{display:grid;gap:1rem;min-width:0}
+.modular-site .adaptive-channels a{color:inherit;overflow-wrap:anywhere;text-decoration:underline}
+.modular-site .adaptive-location{border:1px solid var(--linha);padding:clamp(1rem,3cqi,2rem)}
+.modular-site .adaptive-location p{white-space:pre-line}
+.modular-site .adaptive-button{display:inline-block;width:fit-content;max-width:100%;padding:12px 18px;border:1px solid var(--linha);color:inherit;text-decoration:none}
+.modular-site .adaptive-form{min-width:0;width:100%;margin:0;padding:0}
+.modular-site .adaptive-form .form-contato{width:100%;max-width:100%;margin:0;text-align:left}
+.modular-site .adaptive-form :is(input,textarea){max-width:100%;box-sizing:border-box}
+.modular-site .adaptive-footer{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:1.5rem;border-top:1px solid var(--linha);padding-block:2rem}
+.modular-site .adaptive-footer.footer-center{grid-template-columns:1fr;text-align:center;justify-items:center}
+.modular-site .adaptive-footer:is(.footer-columns,.footer-commercial){grid-template-columns:1.2fr .8fr 1fr}
+.modular-site .adaptive-footer.footer-editorial{grid-template-columns:1fr}
+.modular-site .adaptive-footer.footer-editorial h2{font-size:clamp(2rem,7cqi,6rem)}
+.modular-site .adaptive-footer nav{display:grid;gap:.7rem}
+.modular-site .adaptive-footer nav a{color:inherit}
+.modular-site .adaptive-footer>small{grid-column:1/-1;border-top:1px solid var(--linha);padding-top:1rem;color:var(--layout-muted)}
+.modular-site .about-profile{grid-template-columns:minmax(100px,180px) minmax(0,1fr)}
+.modular-site .about-profile img{aspect-ratio:1;object-fit:cover;border-radius:50%}
+.modular-site .about-story{grid-template-columns:1fr}
+.modular-site .about-story img{max-height:50svh;width:100%;object-fit:cover}
+.modular-site .about-mission{grid-template-columns:1fr;border-inline-start:4px solid var(--linha);padding-inline-start:clamp(1rem,3cqi,3rem)}
+.modular-site .refs-quotes blockquote{font:italic 1.2rem/1.6 var(--portfolio-heading-font,Georgia);margin:1rem 0}
+.modular-site .adaptive-text.layout-manifesto{border-block:1px solid var(--linha);font-size:clamp(1.2rem,3cqi,2.5rem)}
+.modular-site .adaptive-text.layout-columns>div{columns:2;column-gap:2rem}
+.modular-site .adaptive-image.layout-framed{padding:clamp(12px,3vw,48px);border:1px solid var(--linha)}
+.modular-site .adaptive-featured.layout-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem;align-items:start}
+.modular-site .adaptive-featured.layout-split .composer-featured-image{grid-column:2;grid-row:1/4}
+@media(max-width:700px){
+ .modular-site .adaptive-contact:is(.contact-split,.contact-quote,.contact-location),.modular-site .adaptive-footer,.modular-site .adaptive-footer:is(.footer-columns,.footer-commercial),.modular-site .about-profile,.modular-site .adaptive-featured.layout-split{grid-template-columns:1fr}
+ .modular-site .adaptive-featured.layout-split .composer-featured-image{grid-column:auto;grid-row:auto}
+ .modular-site .adaptive-text.layout-columns>div{columns:1}
+ .modular-site [data-mobile-align="left"]{text-align:left!important}.modular-site [data-mobile-align="center"]{text-align:center!important}.modular-site [data-mobile-align="right"]{text-align:right!important}
+ .modular-site [data-mobile-spacing="compact"]{padding-block:1rem!important}.modular-site [data-mobile-spacing="comfortable"]{padding-block:2rem!important}.modular-site [data-mobile-spacing="spacious"]{padding-block:4rem!important}
+}
+
+/* Avoid accidental blank rows from narrow panels, and keep contact accessible. */
+.modular-site .adaptive-section :is(h2,h3,p,a){min-width:0;max-width:100%;overflow-wrap:anywhere}
+.modular-site .adaptive-contact .adaptive-channels:empty{display:none}
+.modular-site .adaptive-footer{padding-inline:clamp(1rem,3vw,2rem)}
+.modular-site .adaptive-footer h2{font-size:clamp(1.3rem,3cqi,2.5rem);line-height:1.15}
+.modular-site .adaptive-featured.layout-split .composer-featured-image{align-self:center}
+@media(max-width:900px){.modular-site .adaptive-contact:is(.contact-split,.contact-quote,.contact-location),.modular-site .adaptive-footer:is(.footer-columns,.footer-commercial),.modular-site .adaptive-featured.layout-split{grid-template-columns:1fr}.modular-site .adaptive-featured.layout-split .composer-featured-image{grid-column:auto;grid-row:auto}}

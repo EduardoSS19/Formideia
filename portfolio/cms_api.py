@@ -74,7 +74,7 @@ class CmsArtistProfileForm(forms.ModelForm):
         model = ArtistProfile
         fields = (
             "name", "tagline", "photo_url", "bio", "brand_background_color",
-            "instagram_url", "contact_email", "contact_form_url",
+            "instagram_url", "contact_email", "contact_form_url", "show_in_partners",
         )
 
 
@@ -108,6 +108,7 @@ def cms_profile(request):
                 "instagram_url": profile.instagram_url,
                 "contact_email": profile.contact_email,
                 "contact_form_url": profile.contact_form_url,
+                "show_in_partners": profile.show_in_partners,
             },
             "permissions": {
                 "canAdd": request.user.has_perm("portfolio.add_artistprofile"),
@@ -128,6 +129,10 @@ def cms_profile(request):
     if not isinstance(payload, dict):
         return JsonResponse({"error": "invalid_profile_payload"}, status=400)
 
+    # Old clients must not silently change the partner preference.
+    payload.setdefault("show_in_partners", profile.show_in_partners if profile else True)
+    if not isinstance(payload["show_in_partners"], bool):
+        return JsonResponse({"error": "invalid_profile_payload"}, status=400)
     form = CmsArtistProfileForm(payload, instance=profile)
     if not form.is_valid():
         return JsonResponse({
@@ -151,6 +156,7 @@ def cms_profile(request):
             "instagram_url": profile.instagram_url,
             "contact_email": profile.contact_email,
             "contact_form_url": profile.contact_form_url,
+            "show_in_partners": profile.show_in_partners,
         },
         "permissions": {
             "canAdd": request.user.has_perm("portfolio.add_artistprofile"),

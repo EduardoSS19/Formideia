@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import './CmsPage.css'
+import { CmsFutureModules } from './CmsFutureModules.jsx'
 import { CmsWorkEditor } from './CmsWorkEditor.jsx'
 import { CmsAnalytics } from './CmsAnalytics.jsx'
 import { CmsCategoryManager } from './CmsCategoryManager.jsx'
@@ -506,6 +507,7 @@ export function CmsPage() {
   const isMedia = section === 'media'
   const isLibrary = section === 'library'
   const isAnalytics = section === 'analytics'
+  const isFuture = section === 'future'
 
   return (
     <div className="cms-shell">
@@ -533,13 +535,14 @@ export function CmsPage() {
             <button className={isLayout ? 'active' : ''} onClick={() => setSection('layout')}><span>▧</span> Design do site</button>
           </div>
           <div className="cms-nav-group">
-            <span className="cms-nav-group-label">ARTISTA</span>
+            <span className="cms-nav-group-label">IDENTIDADE</span>
             <button className={isProfile ? 'active' : ''} onClick={() => setSection('profile')}><span>◉</span> Perfil e presença</button>
           </div>
           <div className="cms-nav-group">
             <span className="cms-nav-group-label">DESEMPENHO</span>
             <button className={isAnalytics ? 'active' : ''} onClick={() => setSection('analytics')}><span>◷</span> Estatísticas</button>
           </div>
+          <div className="cms-nav-group"><span className="cms-nav-group-label">EXPANSÃO</span><button className={isFuture?'active':''} onClick={()=>setSection('future')}><span>＋</span> Recursos futuros</button></div>
         </nav>
         <div className="cms-sidebar-bottom">
           <span className="cms-online-dot" />
@@ -550,7 +553,7 @@ export function CmsPage() {
 
       <main className="cms-main">
         <header className="cms-topbar">
-          <div className="cms-breadcrumb">LULI BECKER <span>/</span> {isOverview ? 'VISÃO GERAL' : isCategories ? 'CATEGORIAS' : isProfile ? 'PERFIL' : isLayout ? 'LAYOUT' : isPages ? 'PÁGINAS' : isContent ? 'CONTEÚDO' : isMedia ? 'MÍDIAS' : isAnalytics ? 'ESTATÍSTICAS' : 'BIBLIOTECA'}</div>
+          <div className="cms-breadcrumb">LULI BECKER <span>/</span> {isOverview ? 'VISÃO GERAL' : isCategories ? 'CATEGORIAS' : isProfile ? 'PERFIL' : isLayout ? 'LAYOUT' : isPages ? 'PÁGINAS' : isContent ? 'CONTEÚDO' : isMedia ? 'MÍDIAS' : isAnalytics ? 'ESTATÍSTICAS' : isFuture ? 'RECURSOS FUTUROS' : 'BIBLIOTECA'}</div>
           <div className="cms-top-actions">
             <span className="cms-live-label"><i /> Site publicado</span>
             <button className="cms-home-shortcut" type="button" onClick={() => { setSelectedWork(null); setCreatingWork(false); setEditError(null); setSection('overview') }}>← Início do painel</button>
@@ -559,7 +562,7 @@ export function CmsPage() {
         </header>
 
         <div className="cms-content">
-          {isAnalytics ? (
+          {isFuture ? <CmsFutureModules/> : isAnalytics ? (
             <><section className="cms-library-heading"><div><p className="cms-eyebrow">DESEMPENHO DO PORTFÓLIO</p><h1>Estatísticas<span>.</span></h1><p>Acompanhe como as pessoas encontram e navegam pelo site.</p></div></section><CmsAnalytics data={analytics} /></>
           ) : isProfile ? (
             <CmsProfileManager />

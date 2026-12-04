@@ -17,6 +17,7 @@ function toForm(item) {
     description: item.description || '', presentationMode: item.presentationMode || 'editorial',
     previewShape: item.previewShape || 'editorial',
     tagsText: Array.isArray(item.tags) ? item.tags.join(', ') : '',
+    layoutConfig:item.layoutConfig||{},
     position: item.position || 0, isPublished: Boolean(item.isPublished),
   }
 }
@@ -27,7 +28,7 @@ function toPayload(form) {
     description: form.description.trim(), presentation_mode: form.presentationMode,
     preview_shape: form.previewShape,
     tags: form.tagsText.split(',').map(tag => tag.trim()).filter(Boolean).slice(0, 20),
-    layout_config: {}, position: Number(form.position) || 0, is_published: form.isPublished,
+    layout_config: form.layoutConfig||{}, position: Number(form.position) || 0, is_published: form.isPublished,
   }
 }
 

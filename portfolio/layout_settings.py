@@ -3,6 +3,15 @@ from .page_schema import normalize_page_schema
 import re
 
 DEFAULT_LAYOUT_SETTINGS = {
+    "content_position": "center",
+    "page_gutter": "normal",
+    "heading_scale": "normal",
+    "body_scale": "normal",
+    "artwork_ratio": "auto",
+    "artwork_fit": "auto",
+    "artwork_scale": "normal",
+    "artwork_gap": "normal",
+    "caption_style": "auto",
     "content_width": "standard",
     "hero_alignment": "center",
     "hero_size": "large",
@@ -10,6 +19,8 @@ DEFAULT_LAYOUT_SETTINGS = {
     "gallery_columns": "3",
     "default_gallery_view": "lista",
     "presentation_mode": "editorial",
+    "gallery_view_count": "1",
+    "gallery_secondary_mode": "grade",
     "heading_font": "fraunces",
     "body_font": "dm-sans",
     "navigation_font": "space-grotesk",
@@ -33,14 +44,25 @@ DEFAULT_LAYOUT_SETTINGS = {
     "page_schema": None,
 }
 LAYOUT_SETTING_CHOICES = {
-    "content_width": {"compact", "standard", "wide"},
+    "content_position": {"center", "left", "right"},
+    "page_gutter": {"tight", "normal", "generous"},
+    "heading_scale": {"small", "normal", "large"},
+    "body_scale": {"small", "normal", "large"},
+    "artwork_ratio": {"auto", "landscape", "square", "portrait", "panorama"},
+    "artwork_fit": {"auto", "contain", "cover"},
+    "artwork_scale": {"small", "normal", "large"},
+    "artwork_gap": {"tight", "normal", "generous"},
+    "caption_style": {"auto", "below", "side"},
+    "content_width": {"compact", "standard", "wide", "full", "edge"},
     "hero_alignment": {"center", "left"},
     "hero_size": {"compact", "large"},
     "section_spacing": {"compact", "comfortable", "spacious"},
     "gallery_columns": {"2", "3", "4"},
     "default_gallery_view": {"lista", "grade"},
-    "presentation_mode": {"editorial", "carousel", "immersive", "masonry", "filmstrip", "timeline", "stack", "spotlight", "brutalist", "museum", "cinematic", "swiss", "tattoo-book"},
-    "navigation_mode": {"curtain", "dropdown", "sidebar", "rail", "dock", "index"},
+    "presentation_mode": {"editorial", "lista", "grade", "carousel", "immersive", "masonry", "filmstrip", "timeline", "stack", "spotlight", "brutalist", "museum", "cinematic", "swiss", "tattoo-book"},
+    "gallery_view_count": {"1", "2"},
+    "gallery_secondary_mode": {"editorial", "lista", "grade", "carousel", "immersive", "masonry", "filmstrip", "timeline", "stack", "spotlight", "brutalist", "museum", "cinematic", "swiss", "tattoo-book"},
+    "navigation_mode": {"curtain", "dropdown", "sidebar", "rail", "dock", "index", "topbar"},
     "heading_font": {"fraunces", "playfair", "space-grotesk", "cormorant", "archivo-black"},
     "body_font": {"dm-sans", "manrope", "ibm-plex", "lora", "source-sans"},
     "navigation_font": {"dm-sans", "space-grotesk", "ibm-plex-mono", "manrope"},
@@ -142,12 +164,24 @@ LEGACY_COLOR_KEYS = {"color_background", "color_surface", "color_text", "color_m
 HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
-def normalize_layout_settings(value):
+def normalize_layout_settings(value, legacy_profile=False):
     source = value if isinstance(value, dict) else {}
     normalized = {
         key: source.get(key) if isinstance(source.get(key), str) and source.get(key) in choices else DEFAULT_LAYOUT_SETTINGS[key]
         for key, choices in LAYOUT_SETTING_CHOICES.items()
     }
+    # Backward compatibility: before the two-experience controls existed, the
+    # published portfolio exposed both list and grid, with default_gallery_view
+    # selecting the initial presentation. Preserve that behavior when loading
+    # a legacy profile instead of silently reducing it to one experience.
+    if "gallery_view_count" not in source and (
+        ("presentation_mode" not in source and source.get("default_gallery_view") in {"lista", "grade"})
+        or (legacy_profile and not source)
+    ):
+        primary = source.get("default_gallery_view", "lista")
+        normalized["presentation_mode"] = primary
+        normalized["gallery_view_count"] = "2"
+        normalized["gallery_secondary_mode"] = "grade" if primary == "lista" else "lista"
     for key in BOOLEAN_SETTING_KEYS:
         normalized[key] = source.get(key) if isinstance(source.get(key), bool) else DEFAULT_LAYOUT_SETTINGS[key]
     normalized["custom_sections"] = normalize_custom_sections(source.get("custom_sections", []))
@@ -172,7 +206,7 @@ def is_valid_layout_setting(key, value):
     if key in BOOLEAN_SETTING_KEYS:
         return isinstance(value, bool)
     if key == "page_schema":
-        return isinstance(value, dict) and normalize_page_schema(value) == value
+        return value is None or (isinstance(value, dict) and normalize_page_schema(value) == value)
     if key == "custom_sections":
         return isinstance(value, list) and len(value) <= 10 and normalize_custom_sections(value) == value
     return False

@@ -29,7 +29,7 @@ def cms_layout(request):
     profile = ArtistProfile.objects.order_by("pk").first()
     if request.method == "GET":
         return JsonResponse({
-            "settings": normalize_layout_settings(profile.layout_settings if profile else {}),
+            "settings": normalize_layout_settings(profile.layout_settings if profile else {}, legacy_profile=bool(profile)),
             "permissions": {"canChange": bool(profile and request.user.has_perm("portfolio.change_artistprofile"))},
         })
     if request.content_type != "application/json" or len(request.body) > 65536:
@@ -48,7 +48,7 @@ def cms_layout(request):
     for key, value in payload.items():
         if not is_valid_layout_setting(key, value):
             return JsonResponse({"error": "invalid_layout_setting", "field": key}, status=400)
-    settings = normalize_layout_settings(profile.layout_settings)
+    settings = normalize_layout_settings(profile.layout_settings, legacy_profile=True)
     settings.update({key: value.lower() if "_color_" in key else value for key, value in payload.items()})
     profile.layout_settings = settings
     profile.save(update_fields=["layout_settings"])

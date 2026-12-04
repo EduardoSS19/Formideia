@@ -1,9 +1,22 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { autoUpdate, flip, offset, shift, size, useFloating } from '@floating-ui/react'
 import './CmsLayoutManager.css'
+import { SITE_BLOCKS, SITE_FAMILIES } from '../layout/siteLibrary.js'
+import { LAYOUT_PRESETS, buildPresetPageSchema } from '../layout/layoutPresets.js'
+import { mergeRecipe } from '../layout/modularRecipes.js'
+import { ADAPTIVE_VARIANTS, GOALS, recommendModel, cleanContentField } from '../layout/adaptiveLibrary.js'
+import { FIELDS, GALLERY_VIEW_OPTIONS, COLUMN_GALLERY_MODES, SIDE_CAPTION_MODES, VISUAL_SECTION_TYPES, LOCAL_FIELDS, patchSectionDesign, SECTION_TEMPLATES, SECTION_DESIGNS } from '../layout/visualDesignOptions.js'
 
+function draftHistory(state,action){
+ if(action.type==='reset')return {present:action.value,past:[],future:[]}
+ if(action.type==='undo')return !state.past.length?state:{present:state.past.at(-1),past:state.past.slice(0,-1),future:[state.present,...state.future]}
+ if(action.type==='redo')return !state.future.length?state:{present:state.future[0],past:[...state.past,state.present],future:state.future.slice(1)}
+ const next=typeof action.value==='function'?action.value(state.present):action.value
+ return JSON.stringify(next)===JSON.stringify(state.present)?state:{present:next,past:[...state.past,state.present].slice(-40),future:[]}
+}
 const DEFAULTS = {
+  content_position:'center',page_gutter:'normal',heading_scale:'normal',body_scale:'normal',artwork_ratio:'auto',artwork_fit:'auto',artwork_scale:'normal',artwork_gap:'normal',caption_style:'auto',
   content_width:'standard', hero_alignment:'center', hero_size:'large',
   section_spacing:'comfortable', gallery_columns:'2', presentation_mode:'editorial', gallery_view_count:'1', gallery_secondary_mode:'carousel', navigation_mode:'curtain', default_theme:'escuro',
   heading_font:'fraunces', body_font:'dm-sans', navigation_font:'space-grotesk',
@@ -11,124 +24,8 @@ const DEFAULTS = {
   light_color_background:'#f5f2eb', light_color_surface:'#ffffff', light_color_text:'#24231f', light_color_muted:'#77746c', light_color_accent:'#657c62',
   show_bio_image:true, show_bio:true, show_references:true, show_contact:true, custom_sections:[],
 }
-const GALLERY_VIEW_OPTIONS = [
-  ['editorial','Editorial','Leitura vertical tradicional'],
-  ['lista','Lista editorial','Obras em sequência com espaço para contexto'],
-  ['grade','Grade visual','Acervo em composição modular'],
-  ['carousel','Carrossel horizontal','Percorra projetos lateralmente'],
-  ['immersive','Imersivo','Obras em painéis grandes'],
-  ['masonry','Mosaico irregular','Mural com alturas variadas'],
-  ['filmstrip','Filme contínuo','Uma tira horizontal de obras, como créditos visuais'],
-  ['timeline','Linha do tempo','Projetos em sequência cronológica horizontal'],
-  ['stack','Cartas empilhadas','Cartões grandes que se sobrepõem durante a rolagem'],
-  ['spotlight','Obra em destaque','Uma obra protagonista por tela, com texto em painel'],
-  ['brutalist','Brutalista','Tipografia monumental, grid assimétrico e contraste gráfico intenso'],
-  ['museum','Museu contemporâneo','Obras curatoriais em escala monumental e ritmo de catálogo'],
-  ['cinematic','Cinematográfico','Abertura em tela cheia e sequência visual panorâmica'],
-  ['swiss','Grid suíço','Sistema tipográfico modular e composição rigorosa'],
-  ['tattoo-book','Flashbook','Catálogo de flashes com linguagem de estúdio e disponibilidade'],
-]
-const FIELDS = [
-  {group:'composition',name:'content_width',title:'Largura do conteúdo',description:'Define quanto espaço o conteúdo ocupa em telas maiores.',options:[['compact','Enxuto','Mais foco e respiro lateral'],['standard','Equilibrado','Proporção atual'],['wide','Amplo','Mais espaço para imagens']]},
-  {group:'composition',name:'hero_alignment',title:'Alinhamento da apresentação',description:'Escolha como o nome e a frase aparecem no topo.',options:[['center','Centralizado','Composição simétrica'],['left','À esquerda','Composição editorial']]},
-  {group:'composition',name:'hero_size',title:'Altura da apresentação',description:'Controla o espaço reservado ao cabeçalho inicial.',options:[['compact','Compacta','Chega mais rápido ao conteúdo'],['large','Expandida','Dá destaque à identidade']]},
-  {group:'composition',name:'section_spacing',title:'Espaçamento entre seções',description:'Ajusta o ritmo vertical entre as partes do portfólio.',options:[['compact','Compacto','Mais conteúdo na tela'],['comfortable','Confortável','Equilíbrio e respiro'],['spacious','Generoso','Mais espaço entre projetos']]},
-  {group:'composition',name:'gallery_columns',title:'Colunas do mosaico',description:'Controla a quantidade de colunas nos modelos que usam composição em grade ou mosaico.',options:[['2','2 colunas','Imagens maiores'],['3','3 colunas','Equilíbrio'],['4','4 colunas','Visão panorâmica']]},
-  {group:'experience',name:'presentation_mode',title:'Forma principal de explorar as obras',description:'Escolha a experiência inicial da galeria. Grade e lista são apenas duas possibilidades entre vários formatos.',options:GALLERY_VIEW_OPTIONS},
-  {group:'experience',name:'gallery_view_count',title:'Quantidade de experiências de galeria',description:'Ofereça uma única apresentação ou permita que o visitante alterne entre duas experiências escolhidas por você.',options:[['1','Uma experiência','O visitante explora as obras de uma única maneira.'],['2','Duas experiências','O visitante pode alternar entre dois formatos de galeria.']]},
-  {group:'experience',name:'gallery_secondary_mode',title:'Segunda forma de explorar',description:'Escolha a experiência alternativa. O seletor público só aparece quando duas experiências estão habilitadas.',options:GALLERY_VIEW_OPTIONS},
-  {group:'experience',name:'navigation_mode',title:'Estilo de navegação',description:'A navegação pode ser uma camada, uma lista persistente ou um índice editorial.',options:[['curtain','Cortina','Menu imersivo em tela cheia'],['dropdown','Dropdown','Painel compacto no canto'],['sidebar','Painel lateral','Gaveta que entra pela lateral'],['rail','Trilho numerado','Índice vertical sempre visível na margem'],['dock','Dock flutuante','Navegação horizontal fixa na base'],['index','Índice editorial','Mapa de capítulos em tela cheia, tipográfico']]},
-  {group:'experience',name:'default_theme',title:'Tema inicial',description:'O visitante ainda poderá alternar entre claro e escuro.',options:[['escuro','Escuro','Apresentação imersiva'],['claro','Claro','Apresentação luminosa']]},
-  {group:'typography',name:'heading_font',title:'Fonte dos títulos',description:'A fonte que dá personalidade ao nome da artista e aos títulos de seção.',options:[['fraunces','Fraunces','Expressiva, contemporânea e editorial'],['playfair','Playfair Display','Clássica, elegante e contrastada'],['space-grotesk','Space Grotesk','Geométrica e moderna'],['cormorant','Cormorant Garamond','Artística, delicada e literária'],['archivo-black','Archivo Black','Impactante, pesada e brutalista']]},
-  {group:'typography',name:'body_font',title:'Fonte dos textos',description:'Prioriza leitura confortável em descrições, biografia e informações das obras.',options:[['dm-sans','DM Sans','Neutra, amigável e muito legível'],['manrope','Manrope','Geométrica e sofisticada'],['ibm-plex','IBM Plex Sans','Técnica, precisa e editorial'],['lora','Lora','Serifada, acolhedora e literária'],['source-sans','Source Sans 3','Discreta e excelente para leitura']]},
-  {group:'typography',name:'navigation_font',title:'Fonte da navegação',description:'Pode acompanhar os textos ou criar um contraste tipográfico intencional.',options:[['space-grotesk','Space Grotesk','Contemporânea e marcante'],['dm-sans','DM Sans','Clara e discreta'],['ibm-plex-mono','IBM Plex Mono','Monoespaçada, técnica e numerada'],['manrope','Manrope','Minimalista e refinada']]},
-  {group:'content',name:'show_bio_image',title:'Imagem da apresentação',description:'Escolha se a foto ou imagem da artista aparece na seção de apresentação.',options:[[true,'Mostrar imagem','Exibe a imagem junto à apresentação'],[false,'Ocultar imagem','Mantém o texto sem a imagem']]},
-  {group:'content',name:'show_bio',title:'Texto da biografia',description:'A imagem e o texto podem ser exibidos de forma independente.',options:[[true,'Mostrar biografia','Exibe o texto biográfico'],[false,'Ocultar biografia','Remove o texto da seção']]},
-  {group:'content',name:'show_references',title:'Seção de referências',description:'Controla também a entrada Referências na navegação do portfólio.',options:[[true,'Mostrar referências','Exibe a seção e seus links'],[false,'Ocultar referências','Remove a seção e a entrada do menu']]},
-  {group:'content',name:'show_contact',title:'Seção de contato',description:'Controla o formulário e a entrada Contato no menu. Os links de redes sociais podem continuar no rodapé.',options:[[true,'Mostrar contato','Exibe o formulário e o acesso no menu'],[false,'Ocultar contato','Remove o formulário e a entrada do menu']]},
-]
 
-const LAYOUT_PRESETS = [
-  {
-    id:'editorial-current',title:'Caderno autoral',kind:'Portfólio independente · múltiplas linguagens',
-    description:'Um portfólio de leitura editorial: abertura tipográfica, capítulos bem separados e obras apresentadas em sequência. Ponto de partida versátil, sem impor uma grade.',
-    sections:['exhibitions','process','press'],
-    settings:{show_bio:true,show_references:true,show_contact:true,content_width:'standard',hero_alignment:'center',hero_size:'large',section_spacing:'comfortable',gallery_columns:'3',presentation_mode:'editorial',gallery_view_count:'1',navigation_mode:'curtain',default_theme:'escuro',heading_font:'fraunces',body_font:'dm-sans',navigation_font:'space-grotesk'}
-  },
-  {
-    id:'visual-artist',title:'Ateliê / obra em série',kind:'Artes visuais · pintura · escultura · cerâmica',
-    description:'Um ateliê digital que valoriza séries, estudos e peças de formatos diferentes. Composição assimétrica, espaço generoso e leitura de processo ao lado da obra.',
-    sections:['exhibitions','process','services'],
-    settings:{show_bio:true,show_references:true,show_contact:true,content_width:'wide',hero_alignment:'left',hero_size:'large',section_spacing:'spacious',gallery_columns:'2',presentation_mode:'masonry',gallery_view_count:'1',navigation_mode:'rail',default_theme:'escuro',heading_font:'cormorant',body_font:'lora',navigation_font:'ibm-plex-mono'}
-  },
-  {
-    id:'illustrator',title:'Narrativa ilustrada',kind:'Ilustração · desenho · quadrinhos · concept art',
-    description:'Uma sequência de pranchas e capítulos visuais: capas, personagens, estudos e bastidores aparecem como páginas de um caderno ilustrado, não como um catálogo genérico.',
-    sections:['process','services','press'],
-    settings:{show_bio:true,show_bio_image:false,show_references:true,show_contact:true,content_width:'wide',hero_alignment:'left',hero_size:'compact',section_spacing:'spacious',gallery_columns:'2',presentation_mode:'stack',gallery_view_count:'1',navigation_mode:'index',default_theme:'claro',heading_font:'fraunces',body_font:'manrope',navigation_font:'ibm-plex-mono'}
-  },
-  {
-    id:'photographer',title:'Ensaio fotográfico',kind:'Fotografia · documental · retrato · editorial',
-    description:'A fotografia ocupa o primeiro plano em imagens amplas e sequências contemplativas. O texto entra como legenda e contexto, sem disputar atenção com as imagens.',
-    sections:['exhibitions','process','services'],
-    settings:{show_bio:true,show_references:false,show_contact:true,content_width:'wide',hero_alignment:'center',hero_size:'large',section_spacing:'spacious',gallery_columns:'2',presentation_mode:'immersive',gallery_view_count:'1',navigation_mode:'sidebar',default_theme:'escuro',heading_font:'cormorant',body_font:'lora',navigation_font:'dm-sans'}
-  },
-  {
-    id:'photo-filmstrip',title:'Fotolivro / arquivo',kind:'Fotografia · séries · viagem · arquivo',
-    description:'Uma experiência de fotolivro: imagens percorridas lateralmente, sequência contínua e orientação discreta. Ideal para ensaios, viagens e projetos organizados em séries.',
-    sections:['exhibitions','process','press'],
-    settings:{show_bio:true,show_references:true,show_contact:true,content_width:'wide',hero_alignment:'left',hero_size:'compact',section_spacing:'compact',gallery_columns:'3',presentation_mode:'filmstrip',gallery_view_count:'1',navigation_mode:'dock',default_theme:'escuro',heading_font:'space-grotesk',body_font:'manrope',navigation_font:'ibm-plex-mono'}
-  },
-  {
-    id:'designer',title:'Estudo de caso / design',kind:'Design · branding · direção de arte · 3D · motion',
-    description:'Projetos tratados como sistemas: hierarquia tipográfica rigorosa, alinhamentos modulares e espaço para explicar desafio, conceito, entregáveis e resultado.',
-    sections:['process','services','press','testimonials'],
-    settings:{show_bio:true,show_bio_image:false,show_references:true,show_contact:true,content_width:'wide',hero_alignment:'left',hero_size:'compact',section_spacing:'comfortable',gallery_columns:'3',presentation_mode:'swiss',gallery_view_count:'1',navigation_mode:'index',default_theme:'claro',heading_font:'space-grotesk',body_font:'ibm-plex',navigation_font:'ibm-plex-mono'}
-  },
-  {
-    id:'tattoo-artist',title:'Tatuador(a) · portfólio',kind:'Tatuagem autoral · flash · projetos personalizados',
-    description:'Portfólio de tatuagem com carrossel de trabalhos, espaço para projetos personalizados e acesso direto às informações de orçamento e agenda. Recupera a proposta anterior sem confundir catálogo de flashes com portfólio completo.',
-    sections:['tattoo-flash','tattoo-booking','healed-work','guest-spots'],
-    settings:{show_bio:false,show_bio_image:false,show_references:false,show_contact:true,content_width:'wide',hero_alignment:'left',hero_size:'compact',section_spacing:'compact',gallery_columns:'3',presentation_mode:'carousel',gallery_view_count:'1',navigation_mode:'dropdown',default_theme:'escuro',heading_font:'space-grotesk',body_font:'dm-sans',navigation_font:'ibm-plex-mono'}
-  },
-  {
-    id:'tattoo-flashbook',title:'Caderno de flashes',kind:'Tatuagem · desenhos autorais · catálogo e reservas',
-    description:'Um catálogo editorial de desenhos disponíveis: cada flash ganha espaço, identificação clara, técnica, tamanho e disponibilidade, com um caminho simples para consultar e reservar.',
-    sections:['tattoo-flash','healed-work','tattoo-booking','guest-spots'],
-    settings:{show_bio:true,show_bio_image:false,show_references:false,show_contact:true,content_width:'wide',hero_alignment:'left',hero_size:'compact',section_spacing:'comfortable',gallery_columns:'3',presentation_mode:'tattoo-book',gallery_view_count:'1',navigation_mode:'dropdown',default_theme:'escuro',heading_font:'cormorant',body_font:'dm-sans',navigation_font:'ibm-plex-mono'}
-  },
-  {
-    id:'tattoo-studio',title:'Estúdio / agenda',kind:'Estúdio de tatuagem · equipe · guest artists',
-    description:'A identidade do estúdio vem antes do catálogo: apresentação da equipe, estilos atendidos, trabalhos cicatrizados, artistas convidados e acesso rápido à agenda.',
-    sections:['studio-team','healed-work','tattoo-flash','tattoo-booking','guest-spots'],
-    settings:{show_bio:true,show_references:false,show_contact:true,content_width:'wide',hero_alignment:'center',hero_size:'large',section_spacing:'spacious',gallery_columns:'2',presentation_mode:'spotlight',gallery_view_count:'1',navigation_mode:'sidebar',default_theme:'escuro',heading_font:'space-grotesk',body_font:'manrope',navigation_font:'ibm-plex-mono'}
-  },
-  {
-    id:'museum-gallery',title:'Acervo / exposição',kind:'Galeria · coletivo · curadoria · instituição',
-    description:'Uma experiência de exposição: escala de obra, legendas curatoriais, intervalos generosos e navegação silenciosa. Pensada para coleções e mostras, não para uma vitrine comercial.',
-    sections:['exhibitions','process','press'],
-    settings:{show_bio:true,show_references:true,show_contact:true,content_width:'wide',hero_alignment:'left',hero_size:'compact',section_spacing:'spacious',gallery_columns:'2',presentation_mode:'museum',gallery_view_count:'1',navigation_mode:'rail',default_theme:'claro',heading_font:'cormorant',body_font:'lora',navigation_font:'ibm-plex-mono'}
-  },
-  {
-    id:'brutalist-type',title:'Pôster / experimental',kind:'Direção de arte · tipografia · projetos experimentais',
-    description:'Uma linguagem gráfica de alto impacto: títulos monumentais, cortes assimétricos e ritmo de cartaz. Para trabalhos que pedem presença e não uma galeria neutra.',
-    sections:['process','press','testimonials'],
-    settings:{show_bio:false,show_bio_image:false,show_references:true,show_contact:true,content_width:'wide',hero_alignment:'left',hero_size:'large',section_spacing:'spacious',gallery_columns:'2',presentation_mode:'brutalist',gallery_view_count:'1',navigation_mode:'dropdown',default_theme:'claro',heading_font:'archivo-black',body_font:'ibm-plex',navigation_font:'ibm-plex-mono'}
-  },
-]
 
-const SECTION_TEMPLATES = [
-  {type:'exhibitions',title:'Exposições e trajetória',label:'Exposições',intro:'Exposições, formação, residências, prêmios e participações.'},
-  {type:'process',title:'Processo criativo',label:'Processo',intro:'Bastidores, etapas, estudos e materiais de criação.'},
-  {type:'services',title:'Serviços e encomendas',label:'Serviços',intro:'Trabalhos disponíveis, formatos de contratação e orçamento.'},
-  {type:'press',title:'Imprensa e publicações',label:'Imprensa',intro:'Entrevistas, matérias, revistas, vídeos e publicações.'},
-  {type:'testimonials',title:'Depoimentos',label:'Depoimentos',intro:'Relatos de clientes, parceiros e instituições.'},
-  {type:'tattoo-flash',title:'Flash disponíveis',label:'Flash tattoo',intro:'Desenhos prontos, disponibilidade e informações para reservar.'},
-  {type:'tattoo-booking',title:'Agendamento de tatuagem',label:'Agendamento',intro:'Como solicitar orçamento, enviar referências e agendar.'},
-  {type:'healed-work',title:'Trabalhos cicatrizados',label:'Cicatrizados',intro:'Resultados após a cicatrização, separados dos trabalhos recentes.'},
-  {type:'guest-spots',title:'Agenda e guest spots',label:'Agenda',intro:'Datas, cidades e estúdios onde o artista estará atendendo.'},
-  {type:'studio-team',title:'Estúdio e equipe',label:'Equipe',intro:'Apresentação do estúdio e dos artistas que fazem parte dele.'},
-]
 const SECTION_ITEM_FIELDS = {
  exhibitions:[['period','Ano / período','Ex.: 2025'],['venue','Instituição / espaço','Ex.: Museu de Arte'],['location','Cidade / local','Ex.: Porto Alegre, Brasil'],['format','Participação','Ex.: Individual · Coletiva']],
  process:[['stage','Etapa do processo','Ex.: Pesquisa inicial'],['technique','Técnica','Ex.: Aquarela e colagem'],['materials','Materiais','Ex.: Papel, pigmento, madeira']],
@@ -141,19 +38,6 @@ const SECTION_ITEM_FIELDS = {
  'guest-spots':[['city','Cidade','Ex.: São Paulo'],['studio','Estúdio anfitrião','Ex.: Casa Tinta'],['dates','Datas','Ex.: 12–16 de março'],['booking_url','Link para agendamento','https://…']],
  'studio-team':[['role','Função','Ex.: Artista residente'],['specialties','Especialidades','Ex.: Fine line · Botânica'],['instagram','Instagram','@artista']],
 }
-const SECTION_DESIGNS = {
- exhibitions:[['timeline','Linha do tempo'],['cards','Cartões'],['list','Lista editorial']],
- process:[['steps','Etapas numeradas'],['gallery','Galeria visual'],['editorial','Texto e imagem']],
- services:[['cards','Serviços em cartões'],['list','Lista de serviços'],['featured','Serviço em destaque']],
- press:[['list','Lista de publicações'],['cards','Capas em cartões']],
- testimonials:[['quotes','Depoimentos em destaque'],['cards','Cartões']],
- 'tattoo-flash':[['flash-grid','Grade de flash'],['masonry','Mosaico irregular'],['cards','Cartões']],
- 'tattoo-booking':[['steps','Passo a passo'],['accordion','Perguntas e orientações'],['cards','Cartões']],
- 'healed-work':[['gallery','Galeria de resultados'],['before-after','Comparação visual'],['cards','Cartões']],
- 'guest-spots':[['agenda','Agenda'],['cards','Cartões']],
- 'studio-team':[['team-grid','Grade da equipe'],['list','Lista da equipe']],
-}
-
 
 const SECTION_DESIGN_HELP = {
   exhibitions:'Escolha entre uma linha do tempo para trajetória, cartões para eventos ou uma lista editorial para instituições e participações.',
@@ -204,18 +88,28 @@ const PALETTES = [
   {name:'Galeria clara',darkColors:['#1e2420','#303b34','#f4f2e9','#b7c0b5','#9db58a'],lightColors:['#f5f2eb','#ffffff','#24231f','#77746c','#657c62']},
 ]
 const PREVIEW_DEVICES = { desktop: { label:'Desktop', width:1440, height:900 }, tablet: { label:'Tablet', width:768, height:1024 }, mobile: { label:'Celular', width:390, height:844 } }
+
 function buildPresetSettings(base,preset){
-  // Modelos definem somente a direção visual. Conteúdo e sessões são criados
-  // exclusivamente na área Páginas, nunca como exemplos injetados pelo Layout.
-  const next={...base,...preset.settings, gallery_view_count:preset.settings.gallery_view_count==='2'?'2':'1'}
-  if(!preset.settings.gallery_secondary_mode||!GALLERY_VIEW_OPTIONS.some(([value])=>value===next.gallery_secondary_mode)||next.gallery_secondary_mode===next.presentation_mode){
-    next.gallery_secondary_mode=GALLERY_VIEW_OPTIONS.find(([value])=>value!==next.presentation_mode)?.[0]||'carousel'
+  // A escolha de um modelo substitui toda a configuração visual anterior.
+  // Conteúdo autoral (páginas e seções já criadas) permanece intacto.
+  const next={
+    ...DEFAULTS,
+    ...preset.settings,
+    custom_sections:base.custom_sections||[],
+    page_schema:mergeRecipe(base.page_schema,preset)??buildPresetPageSchema(preset),
+    gallery_view_count:preset.settings.gallery_view_count==='2'?'2':'1',
+    ...(preset.settings.gallery_view_count==='2'?{gallery_secondary_mode:preset.settings.gallery_secondary_mode||'lista'}:{}),
+  }
+  if(!GALLERY_VIEW_OPTIONS.some(([value])=>value===next.gallery_secondary_mode)||next.gallery_secondary_mode===next.presentation_mode){
+    next.gallery_secondary_mode=next.presentation_mode==='lista'?'grade':'lista'
   }
   return next
 }
 
 function normalizeLayoutSettings(raw={}) {
   const next={...DEFAULTS,...raw}
+  // Explicit null clears a previous composed-page preview instead of retaining its schema.
+  next.page_schema=raw.page_schema??null
   next.gallery_view_count=next.gallery_view_count==='2'?'2':'1'
   if(!GALLERY_VIEW_OPTIONS.some(([value])=>value===next.gallery_secondary_mode)||next.gallery_secondary_mode===next.presentation_mode){
     next.gallery_secondary_mode=GALLERY_VIEW_OPTIONS.find(([value])=>value!==next.presentation_mode)?.[0]||'carousel'
@@ -245,10 +139,26 @@ function accessibleColor(foreground,background,minimum=4.5){
 
 export function CmsLayoutManager(){
   const [activeWorkspace,setActiveWorkspace]=useState('models')
-  const [settings,setSettings]=useState(DEFAULTS),[saved,setSaved]=useState(DEFAULTS),[canChange,setCanChange]=useState(false)
+  const [modelFamily,setModelFamily]=useState('all')
+  const [goal,setGoal]=useState('all')
+  const [modelSearch,setModelSearch]=useState('')
+  const [history,dispatchHistory]=useReducer(draftHistory,{present:DEFAULTS,past:[],future:[]})
+  const settings=history.present,setSettings=value=>dispatchHistory({type:'edit',value})
+  const [saved,setSaved]=useState(DEFAULTS),[canChange,setCanChange]=useState(false)
   const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
   const [previewOpen,setPreviewOpen]=useState(false)
+  const [visualEditing,setVisualEditing]=useState(true)
+  const [focusMode,setFocusMode]=useState(true)
+  const [focusSidebarOpen,setFocusSidebarOpen]=useState(false)
+  const focusExitRef=useRef(null)
+  const focusReturnRef=useRef(null)
+  const focusWorkspaceRef=useRef(null)
   const [previewingPresetId,setPreviewingPresetId]=useState(null)
+  const [commandOpen,setCommandOpen]=useState(false),[commandQuery,setCommandQuery]=useState('')
+  const [isComparingPreset,setIsComparingPreset]=useState(false)
+  const [contentMode,setContentMode]=useState('real')
+  const [expandedFields,setExpandedFields]=useState({})
+  const presetExperimentRef=useRef(null)
   const presetSectionRef=useRef(null)
   const postPresetMenuRef=useRef(null)
   const inlinePreviewSectionRef=useRef(null)
@@ -262,7 +172,10 @@ export function CmsLayoutManager(){
   const [previewDevice,setPreviewDevice]=useState('desktop')
   const [previewCanvasBackground,setPreviewCanvasBackground]=useState(DEFAULTS.dark_color_background)
   const [previewFocus,setPreviewFocus]=useState('page')
-  const [previewMode,setPreviewMode]=useState(DEFAULTS.presentation_mode)
+  const [previewSecondary,setPreviewSecondary]=useState(false)
+  const previewMode=previewSecondary&&settings.gallery_view_count==='2'?settings.gallery_secondary_mode:settings.presentation_mode
+  const columnGalleryMode=COLUMN_GALLERY_MODES.has(previewMode)?previewMode:COLUMN_GALLERY_MODES.has(settings.presentation_mode)?settings.presentation_mode:settings.gallery_view_count==='2'&&COLUMN_GALLERY_MODES.has(settings.gallery_secondary_mode)?settings.gallery_secondary_mode:null
+  const hasColumnControl=Boolean(columnGalleryMode)
   const [editingTheme,setEditingTheme]=useState('dark')
   const [previewContainerSize,setPreviewContainerSize]=useState({width:0,height:0})
   const [previewDocumentHeight,setPreviewDocumentHeight]=useState(PREVIEW_DEVICES.desktop.height)
@@ -273,7 +186,9 @@ export function CmsLayoutManager(){
   const hoverCloseTimerRef=useRef(null)
   const hoverReferenceRef=useRef(null)
   const hoverPreviewIframeRef=useRef(null)
-  const hoverPreviewStateRef=useRef(null)
+  const hoverDeliveryRef=useRef(null)
+  const hoverComparisonIdRef=useRef(0)
+  const [hoverComparisonPhase,setHoverComparisonPhase]=useState('loading')
   // O hover simula o viewport do dispositivo atual; a escala afeta apenas a moldura,
   // nunca o viewport CSS do site dentro do iframe.
   const hoverDevice=PREVIEW_DEVICES[previewDevice]
@@ -297,7 +212,7 @@ export function CmsLayoutManager(){
     whileElementsMounted:autoUpdate
   })
   const ignoreWorkspaceScrollRef=useRef(false)
-  const optionScrollBeforeInteractionRef=useRef(null)
+  const selectingOptionRef=useRef(false)
   const previewViewportRef=useRef(null)
   const previewIframeRef=useRef(null)
   const previewWidth=PREVIEW_DEVICES[previewDevice].width
@@ -307,9 +222,13 @@ export function CmsLayoutManager(){
   const previewStageWidth=previewWidth*previewScale
   const previewStageHeight=previewDocumentHeight*previewScale
   // Mantém o viewport lógico do dispositivo e reduz a página inteira pela largura disponível.
-  const inlinePreviewScale=inlinePreviewSize.width>0?Math.min(1,inlinePreviewSize.width/previewWidth):1
-  const inlinePreviewStageWidth=previewWidth*inlinePreviewScale
-  const inlinePreviewStageHeight=previewHeight*inlinePreviewScale
+  const adaptiveDesktop=focusMode&&previewDevice==='desktop'
+  const inlineLogicalWidth=adaptiveDesktop&&inlinePreviewSize.width>0?Math.max(1,Math.floor(inlinePreviewSize.width)):previewWidth
+  const inlineWidthScale=inlinePreviewSize.width>0?Math.min(1,inlinePreviewSize.width/inlineLogicalWidth):1
+  const inlinePreviewScale=adaptiveDesktop?1:focusMode&&inlinePreviewSize.height>0?Math.min(inlineWidthScale,inlinePreviewSize.height/previewHeight):inlineWidthScale
+  const inlineLogicalHeight=adaptiveDesktop&&inlinePreviewSize.height>0?Math.max(1,Math.floor(inlinePreviewSize.height)):previewHeight
+  const inlinePreviewStageWidth=inlineLogicalWidth*inlinePreviewScale
+  const inlinePreviewStageHeight=inlineLogicalHeight*inlinePreviewScale
   const startPreviewDrag=event=>{
     if(event.button!==0||event.target.closest('button'))return
     const rect=event.currentTarget.closest('.cms-layout-preview-panel').getBoundingClientRect()
@@ -394,7 +313,14 @@ export function CmsLayoutManager(){
       previewDocumentObserversRef.current.set(frame,{resize,mutation})
     }
   }
-  const handlePreviewFrameLoad=event=>observePreviewDocument(event.currentTarget)
+  const handlePreviewFrameLoad=event=>{
+    if(!restorePreviewRoute(event.currentTarget))return
+    observePreviewDocument(event.currentTarget)
+    // Assim como a prévia inferior, a janela flutuante recebe o estado atual
+    // também no load; não depende apenas de um handshake que pode ter ocorrido
+    // antes de o listener do portfólio estar pronto.
+    sendPreviewUpdate(event.currentTarget.contentWindow,inlinePreviewPayloadRef.current)
+  }
   useEffect(()=>{setPreviewDocumentHeight(previewHeight)},[previewDevice])
   useEffect(()=>()=>{previewDocumentObserversRef.current.forEach(observers=>{observers.resize?.disconnect();observers.mutation?.disconnect()});previewDocumentObserversRef.current.clear()},[])
   useLayoutEffect(()=>{
@@ -416,12 +342,12 @@ export function CmsLayoutManager(){
     const observer=new ResizeObserver(update)
     observer.observe(element)
     return()=>observer.disconnect()
-  },[loading])
+  },[loading,focusMode,focusSidebarOpen])
   useEffect(()=>{
     let active=true
     fetch('/api/cms/layout/',{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'})
       .then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(response.status===403?'Sua conta não tem permissão para acessar o layout.':'Não foi possível carregar as opções de layout.');return data})
-      .then(data=>{if(!active)return;const next=normalizeLayoutSettings(data.settings||{});setSettings(next);setSaved(next);setPreviewMode(next.presentation_mode);setCanChange(Boolean(data.permissions?.canChange))})
+      .then(data=>{if(!active)return;const next=normalizeLayoutSettings(data.settings||{});dispatchHistory({type:'reset',value:next});setSaved(next);setPreviewingPresetId(next.page_schema?.recipe||null);setPreviewSecondary(false);setCanChange(Boolean(data.permissions?.canChange))})
       .catch(err=>{if(active)setError(err.message)}).finally(()=>{if(active)setLoading(false)})
     return()=>{active=false}
   },[])
@@ -429,98 +355,202 @@ export function CmsLayoutManager(){
   const previewUrl='/?layout_preview=1&layout_preview_live=1'
   const buildHoverPreviewState=(option)=>{
     if(!option)return {settings,focus:previewFocus,previewMode,animatePreview:false}
-    const nextSettings={...settings,[option.name]:option.value,...(option.patch||{})}
-    const nextMode=['presentation_mode','gallery_secondary_mode'].includes(option.name)?option.value:(nextSettings.presentation_mode||previewMode)
-    const focus=['gallery_columns','presentation_mode','gallery_view_count','gallery_secondary_mode'].includes(option.name)?'gallery':['hero_alignment','hero_size'].includes(option.name)?'hero':['show_bio','show_bio_image'].includes(option.name)?'bio':option.name==='show_references'?'references':option.name==='show_contact'?'contact':option.name==='navigation_mode'?'navigation':'page'
-    return {settings:nextSettings,focus,previewMode:nextMode,animatePreview:true}
+    const nextSettings={...settings,...(['palette','section-design'].includes(option.name)?{}:{[option.name]:option.value}),...(option.patch||{})}
+    const nextMode=option.name==='gallery_columns'?(columnGalleryMode||previewMode):['presentation_mode','default_gallery_view','gallery_secondary_mode'].includes(option.name)?option.value:option.name==='gallery_view_count'&&option.value==='1'?nextSettings.presentation_mode:previewMode
+    const focus=['gallery_columns','presentation_mode','gallery_view_count','gallery_secondary_mode','content_width','content_position','page_gutter','artwork_ratio','artwork_fit','artwork_scale','artwork_gap','caption_style','section_spacing','heading_font'].includes(option.name)?'gallery':['hero_alignment','hero_size','heading_scale'].includes(option.name)?'hero':['show_bio','show_bio_image','body_font','body_scale'].includes(option.name)?'bio':option.name==='show_references'?'references':option.name==='show_contact'?'contact':['navigation_mode','navigation_font'].includes(option.name)?'navigation':'page'
+    return {settings:nextSettings,focus:option.sectionId?'section':focus,focusSectionId:option.sectionId,previewMode:nextMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):nextSettings.default_theme,previewPresetId:previewingPresetId,previewContentMode:contentMode,previewDemo:contentMode==='example',animatePreview:true}
   }
-  const hoverPreviewState=()=>buildHoverPreviewState(hoveredOption)
-  hoverPreviewStateRef.current=hoverPreviewState()
+  const hoverBeforeLabel=hoveredOption
+    ?(FIELDS.find(field=>field.name===hoveredOption.name)?.options.find(([value])=>value===settings[hoveredOption.name])?.[1]
+      ||(hoveredOption.name==='palette'?(PALETTES.find(palette=>palette.darkColors.every((value,index)=>settings[['dark_color_background','dark_color_surface','dark_color_text','dark_color_muted','dark_color_accent'][index]]===value)&&palette.lightColors.every((value,index)=>settings[['light_color_background','light_color_surface','light_color_text','light_color_muted','light_color_accent'][index]]===value))?.name||'Paleta atual'):String(settings[hoveredOption.name]??'Configuração atual')))
+    :'Configuração atual'
   const sendPreviewUpdate=(target,override)=>{
     const payload=override||{settings,focus:previewFocus,previewMode,animatePreview:false}
-    target?.postMessage({type:'cms-layout-preview:update',...payload},window.location.origin)
+    // O rascunho é comum aos previews; exemplos são exclusivos da visualização.
+    target?.postMessage({type:'cms-layout-preview:update',...payload,visualEditing:payload.visualEditing===true&&target===inlinePreviewIframeRef.current?.contentWindow,visualFocus:payload.visualFocus===true&&target===inlinePreviewIframeRef.current?.contentWindow,revision:payload.revision??previewRevisionRef.current,previewDemo:payload.previewDemo===true},window.location.origin)
   }
   const previewingPreset=LAYOUT_PRESETS.find(preset=>preset.id===previewingPresetId)||null
-  const previewingPresetSettings=previewingPreset?buildPresetSettings(settings,previewingPreset):settings
-  const inlinePreviewPayload=previewingPreset?{settings:previewingPresetSettings,focus:'page',previewMode:previewingPreset.settings.presentation_mode,previewPresetId:previewingPreset.id,animatePreview:true}:{settings,focus:previewFocus,previewMode,animatePreview:false}
-  const inlinePreviewTheme=previewingPreset?.settings.default_theme||settings.default_theme||'escuro'
-  const inlinePreviewThemeBackground=settings[`${inlinePreviewTheme==='claro'?'light':'dark'}_color_background`]||DEFAULTS.dark_color_background
+  const visibleModels=LAYOUT_PRESETS.filter(model=>recommendModel(model,goal)&&(modelFamily==='all'||(model.family||'creative')===modelFamily)&&[model.title,model.kind,model.description].join(' ').toLowerCase().includes(modelSearch.trim().toLowerCase()))
+  const addRecommendedSections=()=>{
+    if(!previewingPreset?.order)return
+    setSettings(current=>{const schema=current.page_schema||buildPresetPageSchema(previewingPreset);return {...current,page_schema:{...schema,pages:schema.pages.map((page,index)=>index!==0?page:{...page,sections:[...page.sections,...previewingPreset.order.filter(type=>SITE_BLOCKS[type]&&!page.sections.some(section=>section.type===type)).slice(0,Math.max(0,40-page.sections.length)).map(type=>({id:'section-'+crypto.randomUUID().replaceAll('-','').slice(0,24),type,settings:{title:SITE_BLOCKS[type].title,layout:SITE_BLOCKS[type].layout}}))]})}}})
+  }
+  const previewRevisionRef=useRef(0)
+  const inlinePreviewPayloadRef=useRef(null)
+  const inlinePreviewPayload={settings,visualEditing:visualEditing&&canChange,visualFocus:focusMode,focus:previewFocus,previewMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):settings.default_theme,previewPresetId:previewingPresetId,previewContentMode:contentMode,previewDemo:contentMode==='example',animatePreview:false,snapshot:true}
+  // Mantém o último payload efetivamente publicado, com revisão atribuída
+  // somente após o commit do React (nunca durante uma renderização interrompida).
+  const restorePreviewRoute=frame=>{
+    try{
+      const url=new URL(frame.contentWindow.location.href)
+      if(url.protocol==='about:')return false
+      if(url.origin===window.location.origin&&url.searchParams.has('layout_preview'))return true
+    }catch{/* A navigated external document cannot participate in the preview protocol. */}
+    frame.src=previewUrl
+    return false
+  }
+  const handleInlinePreviewFrameLoad=event=>{
+    if(restorePreviewRoute(event.currentTarget))sendPreviewUpdate(event.currentTarget.contentWindow,inlinePreviewPayloadRef.current)
+  }
+  const inlinePreviewTheme=inlinePreviewPayload.previewTheme||inlinePreviewPayload.settings.default_theme||'escuro'
+  const inlinePreviewThemeBackground=inlinePreviewPayload.settings[`${inlinePreviewTheme==='claro'?'light':'dark'}_color_background`]||DEFAULTS.dark_color_background
   useEffect(()=>{setPreviewCanvasBackground(inlinePreviewThemeBackground)},[inlinePreviewThemeBackground,inlinePreviewTheme,previewingPresetId])
   useEffect(()=>{const receiveTheme=event=>{if(event.origin!==window.location.origin||event.data?.type!=='cms-layout-preview:theme'||event.source!==inlinePreviewIframeRef.current?.contentWindow||typeof event.data.background!=='string')return;setPreviewCanvasBackground(event.data.background)};window.addEventListener('message',receiveTheme);return()=>window.removeEventListener('message',receiveTheme)},[])
   const scrollToElement=(element)=>element?.scrollIntoView({behavior:'smooth',block:'start'})
-  const previewLayoutPreset=preset=>{
+  // Um modelo é a base do mesmo rascunho que alimenta todos os controles.
+  // O conteúdo demonstrativo é uma escolha de visualização, não um segundo layout.
+  const startPresetExperiment=preset=>{
+    if(!presetExperimentRef.current)presetExperimentRef.current={settings,previewingPresetId,contentMode,previewSecondary,editingTheme}
+    if(preset.id!==previewingPresetId){
+      setSettings(current=>buildPresetSettings(current,preset))
+      setPreviewSecondary(false)
+      setEditingTheme(preset.settings.default_theme==='claro'?'light':'dark')
+    }
     setPreviewingPresetId(preset.id)
-    setHoveredOption(null)
-    setNotice('Prévia de “'+preset.title+'”. Compare os modelos aqui embaixo e confirme quando decidir.')
-    window.requestAnimationFrame(()=>{const target=inlinePreviewSectionRef.current;if(target){const top=target.getBoundingClientRect().top+window.scrollY;window.scrollTo({top,behavior:'instant'})}})
+    setIsComparingPreset(true)
+    setPreviewFocus('page')
+    closeOptionPreview()
+    setNotice('Estrutura de “'+preset.title+'” aplicada ao rascunho. Textos, obras, páginas e seções existentes são preservados. Nada é publicado até salvar.')
+  }
+  const previewLayoutPreset=preset=>{
+    startPresetExperiment(preset)
+    if(!focusMode)window.requestAnimationFrame(()=>{const target=inlinePreviewSectionRef.current;if(target){const top=target.getBoundingClientRect().top+window.scrollY;window.scrollTo({top,behavior:'instant'})}})
   }
   const stepPreviewPreset=direction=>{
     const currentIndex=Math.max(0,LAYOUT_PRESETS.findIndex(preset=>preset.id===previewingPresetId))
     const nextIndex=(currentIndex+direction+LAYOUT_PRESETS.length)%LAYOUT_PRESETS.length
-    setPreviewingPresetId(LAYOUT_PRESETS[nextIndex].id)
+    startPresetExperiment(LAYOUT_PRESETS[nextIndex])
   }
   const confirmPreviewPreset=()=>{
-    const preset=LAYOUT_PRESETS.find(item=>item.id===previewingPresetId)
-    if(!preset)return
-    const nextSettings=buildPresetSettings(settings,preset)
-    setSettings(nextSettings)
-    setPreviewMode(preset.settings.presentation_mode)
-    setPreviewFocus('page')
-    setPreviewingPresetId(null)
-    setNotice('Modelo “'+preset.title+'” selecionado. Agora você pode ajustar as opções abaixo; nada foi publicado ainda.')
-    window.requestAnimationFrame(()=>{const target=postPresetMenuRef.current;if(target){const top=target.getBoundingClientRect().top+window.scrollY;window.scrollTo({top,behavior:'instant'})}})
+    if(!previewingPreset)return
+    // Confirmar mantém exatamente o rascunho personalizado, sem reaplicar o preset.
+    presetExperimentRef.current=null
+    setIsComparingPreset(false)
+    setNotice('Modelo “'+previewingPreset.title+'” confirmado com suas personalizações. Você pode alternar entre exemplo e conteúdo real; nada foi publicado ainda.')
   }
   const cancelPreviewPreset=()=>{
-    setPreviewingPresetId(null)
+    const previous=presetExperimentRef.current
+    if(previous){
+      setSettings(previous.settings)
+      setPreviewingPresetId(previous.previewingPresetId)
+      setContentMode(previous.contentMode)
+      setPreviewSecondary(previous.previewSecondary)
+      setEditingTheme(previous.editingTheme)
+    }
+    presetExperimentRef.current=null
+    setIsComparingPreset(false)
     setNotice('Escolha de modelo cancelada. Suas configurações anteriores foram mantidas.')
-    window.requestAnimationFrame(()=>{const target=presetSectionRef.current;if(target){const top=target.getBoundingClientRect().top+window.scrollY;window.scrollTo({top,behavior:'instant'})}})
+    if(!focusMode)window.requestAnimationFrame(()=>{const target=presetSectionRef.current;if(target){const top=target.getBoundingClientRect().top+window.scrollY;window.scrollTo({top,behavior:'instant'})}})
   }
-  // A prévia completa pode simular modelos sem alterar as configurações do editor.
-  useEffect(()=>{
-    const floatingWindow=previewIframeRef.current?.contentWindow
-    const inlineWindow=inlinePreviewIframeRef.current?.contentWindow
-    const handlePreviewReady=event=>{
+  // Os dois previews persistentes recebem exatamente o mesmo estado editado.
+  // O handshake cobre carregamentos normais; reenvios curtos cobrem a corrida
+  // entre a montagem do iframe, a hidratação do React e as mudanças do CMS.
+  useLayoutEffect(()=>{
+    const payload={...inlinePreviewPayload,revision:++previewRevisionRef.current}
+    inlinePreviewPayloadRef.current=payload
+    const deliver=()=>{
+      const latest=inlinePreviewPayloadRef.current
+      sendPreviewUpdate(previewIframeRef.current?.contentWindow,latest)
+      sendPreviewUpdate(inlinePreviewIframeRef.current?.contentWindow,latest)
+    }
+    deliver()
+    const retries=[100,300,700].map(delay=>window.setTimeout(deliver,delay))
+    return()=>retries.forEach(timer=>window.clearTimeout(timer))
+  },[settings,previewFocus,previewMode,previewOpen,previewingPresetId,contentMode,loading,activeWorkspace,editingTheme,visualEditing,canChange,saving,focusMode])
+  useLayoutEffect(()=>{
+    const ready=event=>{
       if(event.origin!==window.location.origin||event.data?.type!=='cms-layout-preview:ready')return
-      if(event.source===inlineWindow)sendPreviewUpdate(event.source,inlinePreviewPayload)
-      else if(event.source===floatingWindow)sendPreviewUpdate(event.source)
+      if(event.source===inlinePreviewIframeRef.current?.contentWindow||event.source===previewIframeRef.current?.contentWindow)sendPreviewUpdate(event.source,inlinePreviewPayloadRef.current)
     }
-    window.addEventListener('message',handlePreviewReady)
-    sendPreviewUpdate(floatingWindow)
-    // O iframe inferior pode hidratar depois do efeito do CMS (especialmente com
-    // loading="lazy"). Reentrega a mesma versão do payload até o app filho
-    // responder ao handshake, sem depender de um único postMessage no timing exato.
-    const deliverInlinePreview=()=>sendPreviewUpdate(inlineWindow,inlinePreviewPayload)
-    const inlineRetries=[0,100,300,700].map(delay=>window.setTimeout(deliverInlinePreview,delay))
-    return()=>{
-      window.removeEventListener('message',handlePreviewReady)
-      inlineRetries.forEach(timer=>window.clearTimeout(timer))
-    }
-  },[settings,previewFocus,previewMode,previewOpen,previewingPresetId])
+    window.addEventListener('message',ready)
+    return()=>window.removeEventListener('message',ready)
+  },[])
 
-  // A simulação de hover é isolada do preview final. O iframe pode concluir
-  // o carregamento entre o commit do portal e a instalação do listener do pai;
-  // por isso combinamos o handshake "ready" com reenvios curtos após a montagem.
-  // Isso evita perder a primeira atualização ao trocar rapidamente de opção.
+  // Compare the actual draft and the proposed change inside one passive iframe.
+  // Start the dwell time only after the iframe has applied the before state.
   useEffect(()=>{
     if(!hoverPreviewMounted||!hoveredOption)return
     const hoverWindow=hoverPreviewIframeRef.current?.contentWindow
     if(!hoverWindow)return
-    const deliverPreview=()=>sendPreviewUpdate(hoverWindow,hoverPreviewStateRef.current||hoverPreviewState())
-    const handlePreviewReady=event=>{
-      if(event.origin===window.location.origin&&event.data?.type==='cms-layout-preview:ready'&&event.source===hoverWindow)deliverPreview()
+    const comparisonId=++hoverComparisonIdRef.current
+    const after=buildHoverPreviewState(hoveredOption)
+    const beforeMode=hoveredOption.name==='gallery_columns'?(columnGalleryMode||previewMode):hoveredOption.name==='gallery_secondary_mode'&&settings.gallery_view_count==='2'?settings.gallery_secondary_mode:previewMode
+    const before={...after,settings,previewMode:beforeMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):settings.default_theme}
+    const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const changed=Object.entries(after.settings).some(([name,value])=>name!=='palette'&&value!==before.settings[name])||before.previewMode!==after.previewMode
+    let phase=changed?'before':'after'
+    let revision=++previewRevisionRef.current
+    let dwellTimer=null
+    let fallbackTimer=null
+    let acknowledged=false
+    let cancelled=false
+    setHoverComparisonPhase('loading')
+    const deliver=()=>{
+      if(cancelled)return
+      const frame=hoverPreviewIframeRef.current
+      const visibleFrame=frame?.closest('.cms-layout-hover-preview-frame')
+      const scale=frame?frame.getBoundingClientRect().width/hoverDevice.width:hoverPreviewScale
+      const hoverVisibleHeight=visibleFrame&&scale>0?visibleFrame.clientHeight/scale:hoverDevice.height
+      sendPreviewUpdate(hoverWindow,{...(phase==='before'?before:after),snapshot:true,revision,hoverComparisonId:comparisonId,hoverComparisonPhase:phase,hoverVisibleHeight})
     }
-    window.addEventListener('message',handlePreviewReady)
-    const frame=window.requestAnimationFrame(deliverPreview)
-    // O documento do preview pode hidratar depois do iframe (fontes, bundle e React).
-    // O handshake cobre a inicialização normal; estes reenvios cobrem a corrida em CI.
-    const retries=[100,250,500,900,1500,2500,4000].map(delay=>window.setTimeout(deliverPreview,delay))
+    const switchPhase=next=>{
+      if(cancelled||phase===next)return
+      phase=next
+      revision=++previewRevisionRef.current
+      acknowledged=false
+      setHoverComparisonPhase(reducedMotion?'loading':'transition')
+      deliver()
+    }
+    const showAfter=()=>switchPhase('after')
+    const receive=event=>{
+      if(cancelled||event.origin!==window.location.origin||event.source!==hoverWindow)return
+      if(event.data?.type==='cms-layout-preview:ready'){deliver();return}
+      if(event.data?.type!=='cms-layout-preview:applied'||event.data.comparisonId!==comparisonId||event.data.phase!==phase||event.data.revision!==revision||acknowledged)return
+      acknowledged=true
+      if(phase==='before'){
+        setHoverComparisonPhase('before')
+        window.clearTimeout(fallbackTimer)
+        dwellTimer=window.setTimeout(showAfter,reducedMotion?350:1100)
+      }else{
+        setHoverComparisonPhase('after')
+        // Keep the after state for two seconds; never loop a no-op
+        // or force repeated movement when reduced motion is requested.
+        if(changed&&!reducedMotion)dwellTimer=window.setTimeout(()=>switchPhase('before'),2000)
+      }
+    }
+    hoverDeliveryRef.current=deliver
+    window.addEventListener('message',receive)
+    const frame=window.requestAnimationFrame(deliver)
+    const retries=[100,250,500,900,1500,2500,4000].map(delay=>window.setTimeout(deliver,delay))
+    // If an old/slow document never acknowledges, still recover the final preview.
+    fallbackTimer=window.setTimeout(showAfter,2200)
     return()=>{
+      cancelled=true
+      if(hoverDeliveryRef.current===deliver)hoverDeliveryRef.current=null
       window.cancelAnimationFrame(frame)
+      window.clearTimeout(dwellTimer)
+      window.clearTimeout(fallbackTimer)
       retries.forEach(timer=>window.clearTimeout(timer))
-      window.removeEventListener('message',handlePreviewReady)
+      window.removeEventListener('message',receive)
     }
-  },[settings,previewFocus,previewMode,hoveredOption,hoverPreviewMounted])
+  },[settings,previewMode,hoveredOption,hoverPreviewMounted,previewingPresetId,contentMode,activeWorkspace,editingTheme,previewDevice])
 
+  const enterFocus=event=>{
+    focusReturnRef.current=event?.currentTarget||document.activeElement
+    closeOptionPreview();setPreviewOpen(false);setFocusSidebarOpen(false);setVisualEditing(canChange);setFocusMode(true)
+  }
+  const exitFocus=()=>{closeOptionPreview();setVisualEditing(false);setFocusMode(false)}
+  useEffect(()=>{
+    if(!focusMode||loading)return undefined
+    const previous={body:document.body.style.overflow,html:document.documentElement.style.overflow}
+    document.body.style.overflow='hidden';document.documentElement.style.overflow='hidden'
+    const frame=window.requestAnimationFrame(()=>focusExitRef.current?.focus({preventScroll:true}))
+    const key=event=>{if(event.key==='Escape'&&!event.defaultPrevented){event.preventDefault();exitFocus()}}
+    const message=event=>{if(event.origin===window.location.origin&&event.source===inlinePreviewIframeRef.current?.contentWindow&&event.data?.type==='cms-visual-editor:focus-exit')exitFocus()}
+    window.addEventListener('keydown',key);window.addEventListener('message',message)
+    return()=>{window.cancelAnimationFrame(frame);document.body.style.overflow=previous.body;document.documentElement.style.overflow=previous.html;window.removeEventListener('keydown',key);window.removeEventListener('message',message);(focusReturnRef.current?.isConnected?focusReturnRef.current:document.querySelector('.cms-layout-heading-actions .cms-primary-button'))?.focus?.({preventScroll:true})}
+  },[focusMode,loading])
+  useEffect(()=>{if(focusMode&&focusSidebarOpen)focusWorkspaceRef.current?.scrollTo({top:0,behavior:'instant'})},[activeWorkspace,focusMode,focusSidebarOpen])
   const closeOptionPreview=()=>{if(hoverCloseTimerRef.current)window.clearTimeout(hoverCloseTimerRef.current);hoverCloseTimerRef.current=null;hoverReferenceRef.current=null;setHoverPreviewMounted(false);setHoveredOption(null)}
   const scheduleOptionPreviewClose=(event)=>{
     // Sempre cancela qualquer fechamento pendente antes de decidir se a
@@ -535,12 +565,25 @@ export function CmsLayoutManager(){
       hoverCloseTimerRef.current=null
       // A referência pode ficar desatualizada durante a troca rápida entre opções.
       // Mantém a prévia aberta se o ponteiro ou o foco já estiver em outra opção.
-      if(hoverReferenceRef.current?.matches?.(':hover')||document.querySelector('.cms-layout-option:hover')||document.activeElement?.closest?.('.cms-layout-option'))return
+      if(hoverReferenceRef.current?.matches?.(':hover'))return
       hoverReferenceRef.current=null
       setHoverPreviewMounted(false)
       setHoveredOption(null)
     },80)
   }
+  useEffect(()=>{
+    if(!hoverPreviewMounted)return undefined
+    const leave=event=>{
+      const reference=hoverReferenceRef.current
+      if(!reference)return
+      const rect=reference.getBoundingClientRect()
+      if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom){
+        if(!event.target?.closest?.('.cms-layout-option, .cms-layout-palette, .cms-layout-color-field'))closeOptionPreview()
+      }
+    }
+    document.addEventListener('pointermove',leave,{passive:true})
+    return()=>document.removeEventListener('pointermove',leave)
+  },[hoverPreviewMounted])
   const hideOptionPreview=(event)=>{
     if(hoverCloseTimerRef.current)window.clearTimeout(hoverCloseTimerRef.current)
     hoverCloseTimerRef.current=null
@@ -553,12 +596,13 @@ export function CmsLayoutManager(){
   const showOptionPreview=(name,value,label,detail,event,patch={})=>{
     if(hoverCloseTimerRef.current)window.clearTimeout(hoverCloseTimerRef.current)
     hoverCloseTimerRef.current=null
-    if(event?.currentTarget){hoverReferenceRef.current=event.currentTarget;hoverFloating.refs.setReference(event.currentTarget)}
+    if(event?.currentTarget){
+      hoverReferenceRef.current=event.currentTarget;hoverFloating.refs.setReference(event.currentTarget)
+    }
     const nextOption={name,value,label,detail,patch}
-    // Atualiza o payload antes do próximo render para que onLoad/retries nunca
-    // enviem a configuração anterior durante uma troca rápida de opção.
-    hoverPreviewStateRef.current=buildHoverPreviewState(nextOption)
-    setHoveredOption(nextOption)
+    // Pointer, mouse and keyboard focus can describe the same option.
+    // Deduplicate them so the comparison does not restart mid-animation.
+    setHoveredOption(current=>current?.name===name&&current.value===value&&JSON.stringify(current.patch)===JSON.stringify(patch)?current:nextOption)
     setHoverPreviewMounted(true)
   }
   const colorKey=name=>`${editingTheme}_${name}`
@@ -594,21 +638,36 @@ export function CmsLayoutManager(){
   }
   const updateCustomSectionItem=(sectionId,index,patch)=>setSettings(current=>({...current,custom_sections:(current.custom_sections||[]).map(section=>section.id===sectionId?{...section,items:section.items.map((item,itemIndex)=>itemIndex===index?{...item,...patch}:item)}:section)}))
   const removeCustomSectionItem=(sectionId,index)=>setSettings(current=>({...current,custom_sections:(current.custom_sections||[]).map(section=>section.id===sectionId?{...section,items:section.items.filter((_,itemIndex)=>itemIndex!==index)}:section)}))
-  const applyLayoutPreset=preset=>{setSettings(current=>buildPresetSettings(current,preset));setPreviewMode(preset.settings.presentation_mode);setPreviewingPresetId(null);setError('');setNotice('Modelo “'+preset.title+'” selecionado. Ajuste as opções e salve quando estiver pronto.')}
   const change=(name,value)=>{
-    const scrollBeforeInteraction=optionScrollBeforeInteractionRef.current
-    optionScrollBeforeInteractionRef.current=null
     const key=COLOR_FIELDS.some(([field])=>field===name)?colorKey(name):name
-    setSettings(current=>{const next={...current,[key]:value};if((name==='presentation_mode'||name==='gallery_view_count')&&next.gallery_secondary_mode===next.presentation_mode)next.gallery_secondary_mode=GALLERY_VIEW_OPTIONS.find(([mode])=>mode!==next.presentation_mode)?.[0]||'carousel';return next})
-    // Selecting an already-visible radio must not jump the whole CMS page.
-    if(scrollBeforeInteraction!==null){
-      window.requestAnimationFrame(()=>window.scrollTo({top:scrollBeforeInteraction,behavior:'instant'}))
-    }
+    setSettings(current=>{
+      const next={...current,[key]:value}
+      if(next.gallery_secondary_mode===next.presentation_mode)next.gallery_secondary_mode=GALLERY_VIEW_OPTIONS.find(([mode])=>mode!==next.presentation_mode)?.[0]||'carousel'
+      if(name==='presentation_mode'&&['lista','grade'].includes(value))next.default_gallery_view=value
+      // A visibility control can restore a built-in section previously omitted by an old preset.
+      if(value===true&&next.page_schema?.pages?.length){
+        const type=({show_bio:'about',show_bio_image:'about',show_references:'references',show_contact:'contact'})[name]
+        if(type){
+          const home=next.page_schema.pages.find(page=>page.slug==='inicio')||next.page_schema.pages[0]
+          if(!home.sections.some(section=>section.type===type)){
+            const ids=new Set(home.sections.map(section=>section.id))
+            let id=({about:'sobre',references:'referencias',contact:'contato'})[type]
+            while(ids.has(id))id+='-1'
+            const sections=[...home.sections]
+            const section={id,type,settings:{}}
+            const galleryIndex=sections.findIndex(item=>item.type==='gallery')
+            if(type==='about'&&galleryIndex>=0)sections.splice(galleryIndex,0,section)
+            else sections.push(section)
+            next.page_schema={...next.page_schema,pages:next.page_schema.pages.map(page=>page.id===home.id?{...page,sections}:page)}
+          }
+        }
+      }
+      return next
+    })
+    if(name==='gallery_columns')setPreviewSecondary(columnGalleryMode===settings.gallery_secondary_mode&&columnGalleryMode!==settings.presentation_mode)
+    else if(['gallery_secondary_mode','presentation_mode','gallery_view_count'].includes(name))setPreviewSecondary(name==='gallery_secondary_mode')
+    setPreviewFocus(['gallery_columns','presentation_mode','gallery_view_count','gallery_secondary_mode','content_width','content_position','page_gutter','artwork_ratio','artwork_fit','artwork_scale','artwork_gap','caption_style','section_spacing'].includes(name)?'gallery':['hero_alignment','hero_size','heading_scale'].includes(name)?'hero':['show_bio','show_bio_image'].includes(name)?'bio':name==='show_references'?'references':name==='show_contact'?'contact':name==='navigation_mode'?'navigation':'page')
     closeOptionPreview()
-    if(name==='presentation_mode')setPreviewMode(value)
-    const hasBio=(name==='show_bio'?value:settings.show_bio)!==false||(name==='show_bio_image'?value:settings.show_bio_image)!==false
-    const focus=['gallery_columns','presentation_mode','gallery_view_count','gallery_secondary_mode','content_width','section_spacing'].includes(name)?'gallery':['hero_alignment','hero_size'].includes(name)?'hero':['show_bio','show_bio_image'].includes(name)?(hasBio?'bio':'page'):name==='show_references'?(value?'references':'page'):name==='show_contact'?(value?'contact':'page'):name==='navigation_mode'?'navigation':'page'
-    setPreviewFocus(focus)
     setError('');setNotice('')
   }
   const paletteIsActive=palette=>{
@@ -631,46 +690,157 @@ export function CmsLayoutManager(){
     setError('');setNotice('')
   }
   const save=async event=>{
-    event.preventDefault();setSaving(true);setError('');setNotice('')
+    event?.preventDefault();if(!canChange||saving)return;setSaving(true);setError('');setNotice('')
     try{
       const response=await fetch('/api/cms/layout/',{method:'PATCH',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json','X-CSRFToken':readCookie('csrftoken')},body:JSON.stringify(settings)})
       const data=await response.json().catch(()=>({}))
       if(!response.ok)throw new Error(data.error==='layout_edit_permission_required'?'Sua conta não tem permissão para alterar o layout.':'Não foi possível salvar. Tente novamente.')
-      const next=normalizeLayoutSettings(data.settings||{});setSettings(next);setSaved(next);setNotice('Personalização salva. As configurações foram aplicadas ao portfólio.')
+      const next=normalizeLayoutSettings(data.settings||{});dispatchHistory({type:'reset',value:next});setSaved(next);setPreviewingPresetId(next.page_schema?.recipe||null);setPreviewSecondary(false);presetExperimentRef.current=null;setIsComparingPreset(false);setContentMode('real');setNotice('Personalização salva. As configurações foram aplicadas ao portfólio.')
     }catch(err){setError(err.message||'Não foi possível salvar.')}finally{setSaving(false)}
   }
-  const discard=()=>{setSettings(saved);setPreviewMode(saved.presentation_mode);setError('');setNotice('Alterações descartadas.')}
-  const reset=()=>{setSettings(DEFAULTS);setPreviewMode(DEFAULTS.presentation_mode);setError('');setNotice('')}
+  const discard=()=>{setSettings(saved);setPreviewSecondary(false);setPreviewingPresetId(saved.page_schema?.recipe||null);setContentMode('real');setIsComparingPreset(false);presetExperimentRef.current=null;setError('');setNotice('Alterações descartadas.')}
+  const reset=()=>{setSettings(current=>({...DEFAULTS,custom_sections:current.custom_sections,page_schema:current.page_schema}));setPreviewSecondary(false);setError('');setNotice('')}
+
+  // Only the actual full preview iframe may request edits. No direct API
+  // requests originate in the iframe; the existing validated CMS save owns persistence.
+  useEffect(()=>{
+    const handleVisualEdit=event=>{
+      if(event.origin!==window.location.origin||event.source!==inlinePreviewIframeRef.current?.contentWindow||!visualEditing||!canChange||saving)return
+      const message=event.data
+      if(message?.type!=='cms-visual-editor:command')return
+      const {action,pageId,sectionId,name,value}=message
+      if(action==='global'){
+        const field=FIELDS.find(item=>item.name===name)
+        if(!field?.options.some(([candidate])=>candidate===value))return
+        if(name==='gallery_columns'&&!hasColumnControl)return
+        if(name==='gallery_secondary_mode'&&(settings.gallery_view_count!=='2'||value===settings.presentation_mode))return
+        change(name,value);return
+      }
+      if(action==='save'){save();return}
+      if(action==='visitor'){setVisualEditing(false);return}
+      if(action==='close-hover'){closeOptionPreview();return}
+      if(action==='enable-structure'){
+        setSettings(current=>{if(current.page_schema)return current;const schema=buildPresetPageSchema(null);const sections=schema.pages[0].sections;const custom=(current.custom_sections||[]).map(item=>({id:'custom-'+item.id.slice(0,40),type:'custom',settings:{custom_section_id:item.id}}));schema.pages[0].sections=[...sections.slice(0,-1),...custom,...sections.slice(-1)];return {...current,page_schema:schema}})
+        return
+      }
+      const page=settings.page_schema?.pages?.find(item=>item.id===pageId)
+      const section=page?.sections.find(item=>item.id===sectionId)
+      if(action==='hover'){
+        if(!message.rect||![message.rect.x,message.rect.y,message.rect.width,message.rect.height].every(Number.isFinite))return
+        const frame=inlinePreviewIframeRef.current
+        const bounds=frame.getBoundingClientRect(),scale=bounds.width/frame.contentWindow.innerWidth
+        const {x,y,width,height}=message.rect
+        if(x<0||y<0||x>frame.contentWindow.innerWidth||y>frame.contentWindow.innerHeight||width<=0||height<=0)return
+        const rect={x:bounds.left+x*scale,y:bounds.top+y*scale,width:width*scale,height:height*scale}
+        const virtual={getBoundingClientRect:()=>({...rect,left:rect.x,top:rect.y,right:rect.x+rect.width,bottom:rect.y+rect.height})}
+        let option
+        if(message.scope==='global'){
+          const field=FIELDS.find(item=>item.name===name),choice=field?.options.find(([candidate])=>candidate===value)
+          if(!choice)return
+          option={name,value,label:choice[1],detail:field.title,patch:{},pageSlug:page?.slug}
+        }else{
+          if(!section)return
+          const next=patchSectionDesign(settings.page_schema,pageId,sectionId,name,value)
+          if(next===settings.page_schema)return
+          option={name:'section-design',value,label:String(message.label||'Alteração').slice(0,80),detail:'Design desta seção',patch:{page_schema:next},sectionId,pageSlug:page.slug}
+        }
+        hoverReferenceRef.current=virtual;hoverFloating.refs.setReference(virtual);setHoveredOption(option);setHoverPreviewMounted(true);return
+      }
+      if(!page)return
+      if(action==='custom-design'&&section){
+        const custom=settings.custom_sections?.find(item=>item.id===section.settings?.custom_section_id)
+        if(!custom)return
+        const choices=name==='layout'?SECTION_DESIGNS[custom.type]?.map(([key])=>key):name==='columns'?['1','2','3']:name==='image_ratio'?['landscape','portrait','square']:name==='density'?['compact','comfortable','spacious']:[]
+        if(!choices?.includes(value))return
+        setSettings(current=>({...current,custom_sections:current.custom_sections.map(item=>item.id===custom.id?{...item,design:{...item.design,[name]:value}}:item)}))
+        closeOptionPreview();return
+      }
+      if(action==='content'&&section&&contentMode==='real'){
+        const clean=cleanContentField(section.type,name,value);if(clean===null)return
+        setSettings(current=>({...current,page_schema:{...current.page_schema,pages:current.page_schema.pages.map(p=>p.id!==pageId?p:{...p,sections:p.sections.map(s=>s.id!==sectionId?s:{...s,settings:{...s.settings,[name]:clean}})})}}));return
+      }
+      if(action==='section'&&section){
+        setSettings(current=>({...current,page_schema:patchSectionDesign(current.page_schema,pageId,sectionId,name,value)}))
+        closeOptionPreview();return
+      }
+      if(!['add','duplicate','remove','move','reorder'].includes(action))return
+      if(action==='add'&&(!Object.hasOwn(VISUAL_SECTION_TYPES,value)||value==='custom')&&!SECTION_TEMPLATES.some(item=>item.type===value))return
+      if(action!=='add'&&!section)return
+      const newId='section-'+crypto.randomUUID().replaceAll('-','').slice(0,24)
+      setSettings(current=>{
+        const schema=current.page_schema
+        if(!schema?.pages)return current
+        const customSections=[...(current.custom_sections||[])]
+        const nextSchema={...schema,pages:schema.pages.map(item=>{
+          if(item.id!==pageId)return item
+          const sections=[...item.sections],index=sections.findIndex(s=>s.id===sectionId)
+          if(action==='add'&&sections.length<40){
+            const initial=SITE_BLOCKS[value]?{title:SITE_BLOCKS[value].title,layout:SITE_BLOCKS[value].layout}:value==='rich-text'?{title:'Novo texto',body:''}:value==='image'?{caption:'Nova imagem'}:{}
+            const template=SECTION_TEMPLATES.find(item=>item.type===value)
+            if(template&&value!=='tattoo-flash'){
+              if(customSections.length>=10)return item
+              customSections.push({id:newId,type:template.type,title:template.title,intro:'',design:{layout:SECTION_DESIGNS[template.type]?.[0]?.[0]||'cards',columns:'2',image_ratio:'landscape',density:'comfortable'},items:[]})
+              sections.splice(index<0?sections.length:index+1,0,{id:newId,type:'custom',settings:{custom_section_id:newId}})
+            }else sections.splice(index<0?sections.length:index+1,0,{id:newId,type:value,settings:{...initial,...(ADAPTIVE_VARIANTS[value]?.some(([id])=>id===message.variant)?{layout:message.variant}:{})}})
+          }else if(action==='duplicate'&&index>=0&&sections.length<40){
+            const copy={...structuredClone(sections[index]),id:newId}
+            const original=customSections.find(item=>item.id===copy.settings?.custom_section_id)
+            if(original){if(customSections.length>=10)return item;customSections.push({...structuredClone(original),id:newId});copy.settings.custom_section_id=newId}
+            sections.splice(index+1,0,copy)
+          }else if(action==='remove'&&index>=0){
+            const removed=sections[index]
+            sections.splice(index,1)
+            const customId=removed.settings?.custom_section_id
+            if(customId&&!sections.some(s=>s.settings?.custom_section_id===customId)&&!schema.pages.some(p=>p.id!==pageId&&p.sections.some(s=>s.settings?.custom_section_id===customId))){const customIndex=customSections.findIndex(s=>s.id===customId);if(customIndex>=0)customSections.splice(customIndex,1)}
+          }else if((action==='move'||action==='reorder')&&index>=0){
+            const target=action==='move'?index+(value===-1?-1:value===1?1:0):sections.findIndex(s=>s.id===value)
+            if(target>=0&&target<sections.length&&target!==index)sections.splice(target,0,sections.splice(index,1)[0])
+          }
+          return {...item,sections}
+        })}
+        return {...current,page_schema:nextSchema,custom_sections:customSections}
+      })
+      closeOptionPreview()
+    }
+    window.addEventListener('message',handleVisualEdit)
+    return()=>window.removeEventListener('message',handleVisualEdit)
+  },[visualEditing,canChange,saving,settings,previewMode,hasColumnControl,activeWorkspace,editingTheme,contentMode])
+
+  const restoreDraft=direction=>{const next=direction==='undo'?history.past.at(-1):history.future[0];if(!next)return;dispatchHistory({type:direction});setPreviewingPresetId(next.page_schema?.recipe||null);setPreviewSecondary(false);setIsComparingPreset(false);presetExperimentRef.current=null;closeOptionPreview()}
+  useEffect(()=>{const key=event=>{if(!focusMode||event.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=false])'))return;if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){event.preventDefault();setCommandOpen(true)}else if(canChange&&!saving&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'){event.preventDefault();restoreDraft(event.shiftKey?'redo':'undo')}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[focusMode,canChange,saving,history])
+  const workspaceNames=[['models','Modelos','Escolha a base','▦'],['identity','Identidade','Cores e fontes','◉'],['composition','Composição','Tamanho e posição','▤'],['experience','Experiência','Navegação e galerias','↔'],['content','Conteúdo','Elementos visíveis','☷']]
+  const workspaceNavigation=<nav className={'cms-layout-workspace-nav'+(focusMode?' cms-focus-rail':'')} aria-label="Seções de aparência">{workspaceNames.map(([id,label,description,symbol])=><button key={id} type="button" className={activeWorkspace===id&&(!focusMode||focusSidebarOpen)?'active':''} aria-current={activeWorkspace===id?'page':undefined} aria-expanded={focusMode?activeWorkspace===id&&focusSidebarOpen:undefined} title={label} onClick={()=>{if(focusMode)setFocusSidebarOpen(current=>activeWorkspace!==id||!current);setActiveWorkspace(id);closeOptionPreview()}}>{focusMode&&<span className="cms-focus-rail-symbol" aria-hidden="true">{symbol}</span>}<strong>{label}</strong><small>{description}</small></button>)}</nav>
   if(loading)return <div className="cms-loading">Carregando opções de layout…</div>
-  return <section className="cms-layout-page">
+  return <section className={"cms-layout-page"+(focusMode?" cms-layout-focus-mode":"")+(focusMode&&!focusSidebarOpen?" cms-layout-focus-collapsed":"")} role={focusMode?"dialog":undefined} aria-modal={focusMode?true:undefined} aria-label={focusMode?"Editor em foco":undefined}>
+    {focusMode&&<header className="cms-layout-focus-header"><div className="cms-layout-focus-title"><button type="button" ref={focusExitRef} className="cms-secondary-link" onClick={exitFocus}>← Voltar ao dashboard</button><div><strong>Editor em foco</strong><small>{hasChanges?"Alterações não salvas":"Tudo salvo"}</small></div></div><div className="cms-layout-focus-actions"><button type="button" className="cms-secondary-link" aria-label="Buscar ferramentas" onClick={()=>{setCommandQuery('');setCommandOpen(true)}}>⌕</button><button type="button" className="cms-secondary-link" aria-label="Desfazer alteração" disabled={!canChange||saving||!history.past.length} onClick={()=>restoreDraft('undo')}>↶</button><button type="button" className="cms-secondary-link" aria-label="Refazer alteração" disabled={!canChange||saving||!history.future.length} onClick={()=>restoreDraft('redo')}>↷</button><button type="button" className="cms-secondary-link" aria-controls="cms-layout-focus-sidebar" aria-expanded={focusSidebarOpen} onClick={()=>{closeOptionPreview();setFocusSidebarOpen(value=>!value)}}>{focusSidebarOpen?"Recolher menu":"Mostrar menu"}</button><button type="button" className="cms-primary-button" disabled={!canChange||saving||!hasChanges} onClick={save}>{saving?"Salvando…":"Salvar design"}</button></div></header>}
+    {focusMode&&commandOpen&&<div className="cms-command-overlay" onClick={event=>{if(event.target===event.currentTarget)setCommandOpen(false)}}><section className="cms-command-panel" role="dialog" aria-label="Buscar ferramentas"><header><strong>Buscar ferramentas</strong><button type="button" onClick={()=>setCommandOpen(false)} aria-label="Fechar busca">×</button></header><input autoFocus placeholder="Ex.: cores, fontes, modelos, largura" value={commandQuery} onChange={event=>setCommandQuery(event.target.value)}/>{[...workspaceNames.map(([id,label,description])=>({label,description,id})),...FIELDS.map(field=>({label:field.title,description:field.description,id:field.group==='typography'?'identity':field.group,field:field.name}))].filter(item=>[item.label,item.description].join(' ').toLowerCase().includes(commandQuery.toLowerCase())).slice(0,12).map((item,index)=><button type="button" key={index} onClick={()=>{setActiveWorkspace(item.id);setFocusSidebarOpen(true);if(item.field){setExpandedFields(current=>({...current,[item.field]:true}));requestAnimationFrame(()=>document.getElementById('design-field-'+item.field)?.scrollIntoView({block:'nearest'}))}setCommandOpen(false)}}>{item.label}<small>{item.description}</small></button>)}</section></div>}
+    {focusMode&&workspaceNavigation}
     <header className="cms-library-heading"><div><p className="cms-eyebrow">APARÊNCIA DO PORTFÓLIO</p><h1>Layout<span>.</span></h1><p>Personalize a composição e as cores vendo o resultado antes de salvar.</p></div>
-      <div className="cms-layout-heading-actions"><button type="button" className="cms-secondary-link cms-layout-preview-toggle" onClick={()=>setPreviewOpen(value=>!value)}>{previewOpen?'Ocultar janela flutuante':'◉ Abrir janela flutuante'}</button><a className="cms-secondary-link" href="/" target="_blank" rel="noreferrer">Site publicado ↗</a></div>
+      <div className="cms-layout-heading-actions"><button type="button" className="cms-primary-button" onClick={enterFocus}>⛶ Modo foco</button><button type="button" className="cms-secondary-link cms-layout-preview-toggle" onClick={()=>setPreviewOpen(value=>!value)}>{previewOpen?'Ocultar janela flutuante':'◉ Abrir janela flutuante'}</button><a className="cms-secondary-link" href="/" target="_blank" rel="noreferrer">Site publicado ↗</a></div>
     </header>
     <div className="cms-layout-intro"><span className="cms-layout-intro-mark" aria-hidden="true">✳</span><div><strong>Experimente sem medo</strong><p>As mudanças aparecem na prévia e ficam apenas neste editor até você salvar. Testar combinações não altera o site publicado.</p></div></div>
-    <div className={"cms-layout-workspace"+(hoverPreviewMounted&&hoveredOption?" has-hover-preview":"")}>
+    <div id="cms-layout-focus-sidebar" ref={focusWorkspaceRef} className={"cms-layout-workspace"+(hoverPreviewMounted&&hoveredOption?" has-hover-preview":"")}>
       <form className="cms-layout-form" onSubmit={save}>
-        <nav className="cms-layout-workspace-nav" aria-label="Seções de aparência">
-          {[
-            ['models','Modelos','Escolha o ponto de partida'],
-            ['identity','Identidade','Cores e tipografia'],
-            ['composition','Composição','Estrutura e espaçamento'],
-            ['experience','Experiência','Navegação e galerias'],
-            ['content','Conteúdo','Elementos exibidos'],
-          ].map(([id,label,description])=><button key={id} type="button" className={activeWorkspace===id?'active':''} aria-current={activeWorkspace===id?'page':undefined} onClick={()=>setActiveWorkspace(id)}><strong>{label}</strong><small>{description}</small></button>)}
-        </nav>
+        {!focusMode&&workspaceNavigation}
+        {focusMode&&<div className="cms-focus-panel-heading"><strong>{workspaceNames.find(item=>item[0]===activeWorkspace)?.[1]}</strong><button type="button" aria-label="Fechar painel de ajustes" onClick={()=>{closeOptionPreview();setFocusSidebarOpen(false)}}>×</button></div>}
         <div className="cms-save-state" role="status" aria-live="polite"><span className="cms-save-state-dot"/>{hasChanges?'Alterações ainda não salvas':'Tudo salvo'}</div>
+        {previewingPreset&&<p className="cms-layout-help" role="status">Modelo base: <strong>{previewingPreset.title}</strong> · {({real:'Meu conteúdo',fill:'Meu conteúdo + exemplos',example:'Conteúdo de exemplo'})[contentMode]}. As alterações continuam ativas ao trocar de aba.</p>}
         {activeWorkspace === 'models' && <section className="cms-layout-presets" ref={presetSectionRef}>
-          <div className="cms-layout-section-heading"><div><p className="cms-eyebrow">PONTO DE PARTIDA</p><h2>Modelos de portfólio</h2></div><span className="cms-layout-preset-count">{LAYOUT_PRESETS.length} modelos · {GALLERY_VIEW_OPTIONS.length} formas de galeria · 6 navegações</span></div>
+          <div className="cms-layout-section-heading"><div><p className="cms-eyebrow">PONTO DE PARTIDA</p><h2>Modelos de site</h2></div><span className="cms-layout-preset-count">{LAYOUT_PRESETS.length} modelos · {GALLERY_VIEW_OPTIONS.length} formas de galeria · 6 navegações</span></div>
           <p className="cms-layout-help">Cada modelo parte de uma direção artística própria: composição, tipografia, ritmo, galeria e navegação. Escolha o ponto de partida e personalize o restante. Nada é publicado até salvar.</p>
+          {!saved.page_schema&&<div className="cms-layout-help"><strong>Design original do seu site</strong><p>Seu site publicado permanece na estrutura original até você salvar um novo modelo.</p>{settings.page_schema&&<button type="button" className="cms-secondary-link" onClick={()=>{if(window.confirm('Voltar ao design original e descartar alterações ainda não salvas?'))discard()}}>Voltar ao design original</button>}</div>}
+          <div className="cms-model-filters"><label>O que você quer alcançar?<select value={goal} onChange={event=>{setGoal(event.target.value);setModelFamily('all')}}>{GOALS.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><label>Tipo de site<select value={modelFamily} onChange={event=>setModelFamily(event.target.value)}>{SITE_FAMILIES.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><label>Buscar modelos<input value={modelSearch} onChange={event=>setModelSearch(event.target.value)} placeholder="Ex.: consultoria, fotografia"/></label></div>
+          {previewingPreset?.order&&<button type="button" className="cms-secondary-link" onClick={addRecommendedSections} disabled={!canChange||saving}>Adicionar seções recomendadas</button>}
+          {!visibleModels.length&&<p>Nenhum modelo encontrado. Experimente outra busca.</p>}
           <div className="cms-layout-preset-grid">
-            {LAYOUT_PRESETS.map(preset=><article className="cms-layout-preset-card" key={preset.id}>
+            {visibleModels.map(preset=><article className="cms-layout-preset-card" key={preset.id}>
               <div className={'cms-layout-preset-art preset-'+preset.id+' mode-'+preset.settings.presentation_mode+' nav-'+preset.settings.navigation_mode} aria-hidden="true">
                 <div className="cms-layout-preset-mock-nav"><i/><i/><i/><i/></div>
                 <div className="cms-layout-preset-mock-hero"><small>{preset.kind.split('·')[0].trim()}</small><b>{preset.title}</b><i/></div>
-                <div className="cms-layout-preset-mock-content"><div className="cms-layout-preset-mock-image"/><div className="cms-layout-preset-mock-copy"><i/><i/><i/></div><div className="cms-layout-preset-mock-sections">{preset.sections.slice(0,4).map(type=><i key={type}>{SECTION_TEMPLATES.find(item=>item.type===type)?.label}</i>)}</div></div>
+                <div className="cms-layout-preset-mock-content"><div className="cms-layout-preset-mock-image"/><div className="cms-layout-preset-mock-copy"><i/><i/><i/></div><div className="cms-layout-preset-mock-sections">{preset.sections.slice(0,4).map(type=><i key={type}>{SECTION_TEMPLATES.find(item=>item.type===type)?.label||SITE_BLOCKS[type]?.title}</i>)}</div></div>
               </div>
               <div className="cms-layout-preset-copy"><small>{preset.kind}</small><strong>{preset.title}</strong><p>{preset.description}</p><div className="cms-layout-preset-tags"><span>{({editorial:'Editorial',carousel:'Carrossel',immersive:'Imersivo',masonry:'Mosaico',filmstrip:'Película',timeline:'Linha do tempo',stack:'Camadas',spotlight:'Destaque',brutalist:'Brutalista',museum:'Museu',cinematic:'Cinemático',swiss:'Grid suíço','tattoo-book':'Flashbook'})[preset.settings.presentation_mode]}</span><span>{({curtain:'Cortina',dropdown:'Dropdown',sidebar:'Lateral',rail:'Trilho',dock:'Dock',index:'Índice'})[preset.settings.navigation_mode]}</span></div></div>
-              <button type="button" className="cms-layout-preset-apply" onClick={()=>previewLayoutPreset(preset)} disabled={!canChange||saving}>Visualizar modelo <span>→</span></button>
+              <button type="button" className="cms-layout-preset-apply" aria-pressed={previewingPresetId===preset.id} onClick={()=>previewLayoutPreset(preset)} disabled={!canChange||saving}>Visualizar modelo <span>→</span></button>
             </article>)}
           </div>
         </section>}
@@ -683,7 +853,7 @@ export function CmsLayoutManager(){
           <div className="cms-layout-colors">{COLOR_FIELDS.map(([name,label,detail])=><label className="cms-layout-color-field" key={name} onPointerEnter={event=>showOptionPreview(colorKey(name),settings[colorKey(name)],label,detail,event)} onMouseEnter={event=>showOptionPreview(colorKey(name),settings[colorKey(name)],label,detail,event)} onFocus={event=>showOptionPreview(colorKey(name),settings[colorKey(name)],label,detail,event)}><span><strong>{label}</strong><small>{detail}</small></span><span className="cms-layout-color-input"><input type="color" value={settings[colorKey(name)]} onChange={event=>change(name,event.target.value)} disabled={!canChange||saving} aria-label={label+' — tema '+(editingTheme==='dark'?'escuro':'claro')}/><code>{settings[colorKey(name)].toUpperCase()}</code></span></label>)}</div>
           <div className={'cms-layout-contrast '+(contrast>=4.5?'good':'warning')} role="status"><span>{contrast>=4.5?'✓':'!'}</span><div><strong>{contrast>=4.5?'Contraste automático ativo':'Verifique a combinação de cores'}</strong><small>{'Menor contraste após o ajuste automático: '+contrast.toFixed(2)+':1. Texto principal, secundário e destaques são corrigidos separadamente para cada superfície.'}</small></div></div>
         </section>}
-        <div className="cms-layout-fields">{FIELD_GROUPS.filter(group => activeWorkspace === 'identity' ? group.id === 'typography' : group.id === activeWorkspace).map(group=><details open className="cms-layout-field-group" key={group.id}><summary className="cms-layout-group-heading"><div><p className="cms-eyebrow">PERSONALIZAÇÃO</p><h2>{group.title}</h2><p>{group.description}</p></div></summary><div className="cms-layout-group-fields">{FIELDS.filter(field=>field.group===group.id && (field.name!=='gallery_secondary_mode'||settings.gallery_view_count==='2')).map(field=><fieldset className="cms-layout-field" key={field.name} disabled={!canChange||saving}><legend>{field.title}</legend><p>{field.description}</p><div className="cms-layout-options">{field.options.filter(([value])=>field.name!=='gallery_secondary_mode'||value!==settings.presentation_mode).map(([value,label,detail])=><label className={'cms-layout-option'+(settings[field.name]===value?' selected':'')} key={value} onMouseDown={()=>{optionScrollBeforeInteractionRef.current=window.scrollY}} onPointerEnter={event=>showOptionPreview(field.name,value,label,detail,event)} onMouseEnter={event=>showOptionPreview(field.name,value,label,detail,event)} onFocus={event=>{ignoreWorkspaceScrollRef.current=true;window.requestAnimationFrame(()=>{ignoreWorkspaceScrollRef.current=false});showOptionPreview(field.name,value,label,detail,event)}} onPointerLeave={scheduleOptionPreviewClose} onClick={hideOptionPreview}><input type="radio" name={field.name} value={value} checked={settings[field.name]===value} onChange={()=>change(field.name,value)}/><span className="cms-layout-option-copy"><strong>{label}</strong><small>{detail}</small></span><span className="cms-layout-option-check" aria-hidden="true">✓</span></label>)}</div></fieldset>)}</div></details>)}
+        <div className="cms-layout-fields">{FIELD_GROUPS.filter(group => activeWorkspace === 'identity' ? group.id === 'typography' : group.id === activeWorkspace).map(group=><details open className="cms-layout-field-group" key={group.id}><summary className="cms-layout-group-heading"><div><p className="cms-eyebrow">PERSONALIZAÇÃO</p><h2>{group.title}</h2><p>{group.description}</p></div></summary><div className="cms-layout-group-fields">{FIELDS.filter(field=>field.group===group.id && (field.name!=='gallery_secondary_mode'||settings.gallery_view_count==='2') && (field.name!=='gallery_columns'||hasColumnControl)).map(field=><fieldset className="cms-layout-field" key={field.name} disabled={!canChange||saving}><legend>{focusMode?<button type="button" className="cms-layout-field-toggle" aria-expanded={expandedFields[field.name]??['content_width','hero_alignment','presentation_mode','show_bio','heading_font'].includes(field.name)} aria-controls={'design-field-'+field.name} onClick={()=>setExpandedFields(current=>({...current,[field.name]:!(current[field.name]??['content_width','hero_alignment','presentation_mode','show_bio','heading_font'].includes(field.name))}))}><span>{field.title}<small>{field.options.find(([value])=>value===settings[field.name])?.[1]||''}</small></span><span aria-hidden="true">{(expandedFields[field.name]??['content_width','hero_alignment','presentation_mode','show_bio','heading_font'].includes(field.name))?'−':'+'}</span></button>:field.title}</legend><div id={'design-field-'+field.name} hidden={focusMode&&!(expandedFields[field.name]??['content_width','hero_alignment','presentation_mode','show_bio','heading_font'].includes(field.name))}><p>{field.description}{field.name==='gallery_columns'&&columnGalleryMode!==settings.presentation_mode&&' A prévia mostrará a experiência alternativa.'}</p><div className="cms-layout-options">{field.options.filter(([value])=>(field.name!=='navigation_mode'||value!=='topbar'||Boolean(settings.page_schema))&&(field.name!=='gallery_secondary_mode'||value!==settings.presentation_mode)&&(field.name!=='caption_style'||value!=='side'||SIDE_CAPTION_MODES.has(settings.presentation_mode))).map(([value,label,detail])=><label className={'cms-layout-option'+(settings[field.name]===value?' selected':'')} key={value} onPointerEnter={event=>showOptionPreview(field.name,value,label,detail,event)} onPointerDown={()=>{selectingOptionRef.current=true;closeOptionPreview()}} onPointerUp={()=>{selectingOptionRef.current=false}} onPointerCancel={()=>{selectingOptionRef.current=false}} onFocus={event=>{if(!selectingOptionRef.current){ignoreWorkspaceScrollRef.current=true;window.requestAnimationFrame(()=>{ignoreWorkspaceScrollRef.current=false});showOptionPreview(field.name,value,label,detail,event)}}} onPointerLeave={event=>{selectingOptionRef.current=false;scheduleOptionPreviewClose(event)}}><input type="radio" name={field.name} value={value} checked={settings[field.name]===value} onClick={()=>{if(settings[field.name]!==value)change(field.name,value);else closeOptionPreview()}} onChange={()=>{if(settings[field.name]!==value)change(field.name,value)}}/><span className="cms-layout-option-copy"><strong>{label}</strong><small>{detail}</small></span><span className="cms-layout-option-check" aria-hidden="true">✓</span></label>)}</div></div></fieldset>)}</div></details>)}
         </div>
         {error&&<div className="cms-editor-message error" role="alert">{error}</div>}{notice&&<div className="cms-editor-message success" role="status">{notice}</div>}
         <div className="cms-editor-actions"><span>{canChange?'Salvar aplica as escolhas ao portfólio público.':'Você tem acesso de leitura às opções de layout.'}</span><div className="cms-editor-save-actions"><button className="cms-editor-cancel" type="button" onClick={discard} disabled={!hasChanges||saving}>Descartar</button><button className="cms-editor-cancel" type="button" onClick={reset} disabled={!canChange||saving||!hasChanges}>Restaurar padrão</button><button className="cms-primary-button" type="submit" disabled={!canChange||saving||!hasChanges}>{saving?'Salvando…':'Salvar personalização'} <span>↗</span></button></div></div>
@@ -693,30 +863,38 @@ export function CmsLayoutManager(){
           className="cms-layout-hover-preview cms-layout-hover-preview-floating"
           aria-label="Prévia temporária da opção"
           data-device={hoverDevice.label.toLowerCase()}
+          data-comparison-phase={hoverComparisonPhase}
           style={{...hoverFloating.floatingStyles,width:`min(600px, calc(100vw - 32px))`,boxSizing:'border-box',zIndex:2147483000,pointerEvents:'none'}}>
           <header className="cms-layout-hover-preview-heading">
             <div><p className="cms-eyebrow">PRÉVIA DA ALTERAÇÃO · {hoverDevice.label.toUpperCase()}</p><strong>{hoveredOption.label}</strong><small>{hoveredOption.detail}</small></div>
             <button type="button" aria-label="Fechar prévia temporária" onClick={closeOptionPreview}>×</button>
           </header>
-          <div className="cms-layout-hover-preview-frame" style={{height:Math.min(640,hoverStageHeight),maxHeight:'calc(100vh - 110px)'}}>
+          <div className="cms-hover-comparison" aria-label="Comparação antes e depois">
+            <span className={hoverComparisonPhase==='before'?'is-active':''}><b>Antes</b><small>{hoverBeforeLabel}</small></span>
+            <span aria-hidden="true" className="cms-hover-comparison-arrow">→</span>
+            <span className={hoverComparisonPhase==='after'?'is-active':''}><b>Depois</b><small>{hoveredOption.label}</small></span>
+          </div>
+          <div className="cms-layout-hover-preview-frame" style={{height:Math.min(640,hoverStageHeight),maxHeight:'calc(100vh - 155px)'}}>
             <div className="cms-layout-hover-preview-stage" style={{width:hoverStageWidth,height:hoverStageHeight}}>
-              <iframe ref={hoverPreviewIframeRef} title={`Prévia interativa do portfólio em ${hoverDevice.label}`} src="/?layout_preview=1&layout_preview_compact=1" onLoad={event=>sendPreviewUpdate(event.currentTarget.contentWindow,hoverPreviewStateRef.current||hoverPreviewState())} loading="eager" scrolling="auto" tabIndex={-1} style={{width:hoverDevice.width,height:hoverDevice.height,display:'block',border:0,transform:`scale(${hoverPreviewScale})`,transformOrigin:'top left',pointerEvents:'none'}}/>
+              <iframe ref={hoverPreviewIframeRef} title={`Prévia interativa do portfólio em ${hoverDevice.label}`} src={(hoveredOption.pageSlug&&hoveredOption.pageSlug!=='inicio'?'/'+hoveredOption.pageSlug:'/')+'?layout_preview=1&layout_preview_compact=1'} onLoad={()=>hoverDeliveryRef.current?.()} loading="eager" scrolling="auto" tabIndex={-1} style={{width:hoverDevice.width,height:hoverDevice.height,display:'block',border:0,transform:`scale(${hoverPreviewScale})`,transformOrigin:'top left',pointerEvents:'none'}}/>
             </div>
           </div>
           <p className="cms-layout-preview-caption">Viewport real de {hoverDevice.width}px · escala visual {Math.round(hoverPreviewScale*100)}%. Esta prévia é apenas visual; use o iframe completo abaixo para interagir.</p>
         </aside>,
         document.body
       )}
-      {previewOpen&&<aside className={'cms-layout-preview-panel floating'+(previewMaximized?' maximized':'')} aria-label="Janela flutuante de prévia" style={previewMaximized?undefined:{left:previewPosition.x,top:previewPosition.y,width:previewSize.width,height:previewSize.height}}><div className="cms-layout-preview-heading" onPointerDown={startPreviewDrag} onPointerMove={movePreviewDrag} onPointerUp={stopPreviewDrag} onPointerCancel={stopPreviewDrag}><div><p className="cms-eyebrow">PRÉVIA AO VIVO</p><strong>Seu portfólio</strong><small className="cms-layout-preview-drag-hint">Arraste para mover</small></div><div className="cms-layout-preview-window-actions"><span>Não publicado</span><button className="cms-preview-window-button" type="button" aria-label={previewMaximized?'Restaurar janela':'Maximizar janela'} title={previewMaximized?'Restaurar':'Maximizar'} onClick={()=>setPreviewMaximized(value=>!value)}><svg viewBox="0 0 20 20" aria-hidden="true">{previewMaximized?<path d="M7 3v2H5v10h10v-2h2v4H3V3h4zm3 0h7v7h-2V6.4l-6.3 6.3-1.4-1.4L13.6 5H10V3z"/>:<path d="M3 3h14v14H3V3zm2 2v10h10V5H5z"/>}</svg></button><button className="cms-preview-window-button close" type="button" aria-label="Fechar janela flutuante" title="Fechar" onClick={()=>setPreviewOpen(false)}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></div></div><div className="cms-layout-preview-devices" role="group" aria-label="Tamanho da prévia">{Object.entries(PREVIEW_DEVICES).map(([key,device])=><button key={key} type="button" className={previewDevice===key?'active':''} aria-pressed={previewDevice===key} onClick={()=>setPreviewDevice(key)}>{device.label}</button>)}</div><div className="cms-layout-preview-frame cms-layout-preview-frame-scaled" ref={previewViewportRef} data-device={previewDevice} data-preview-scale={previewScale.toFixed(3)}><div className="cms-layout-preview-stage cms-layout-preview-stage-scaled" style={{width:previewStageWidth,height:previewStageHeight}}><iframe ref={previewIframeRef} title={`Prévia flutuante em ${PREVIEW_DEVICES[previewDevice].label}`} src={previewUrl} onLoad={handlePreviewFrameLoad} loading="eager" scrolling="no" style={{width:previewWidth,height:previewDocumentHeight,transform:`scale(${previewScale})`,transformOrigin:'top left'}}/></div></div><p className="cms-layout-preview-caption">A página é reduzida para caber inteira na largura do modal. Role verticalmente para percorrer o conteúdo; nada será publicado até salvar.</p>{!previewMaximized&&<button className="cms-preview-resize-handle" type="button" aria-label="Redimensionar janela de prévia" title="Arraste para redimensionar" onPointerDown={startPreviewResize} onPointerMove={movePreviewResize} onPointerUp={stopPreviewResize} onPointerCancel={stopPreviewResize}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 15 5M10 15l5-5"/></svg></button>}</aside>}
+      {previewOpen&&<aside className={'cms-layout-preview-panel floating'+(previewMaximized?' maximized':'')} aria-label="Janela flutuante de prévia" style={previewMaximized?undefined:{left:previewPosition.x,top:previewPosition.y,width:previewSize.width,height:previewSize.height}}><div className="cms-layout-preview-heading" onPointerDown={startPreviewDrag} onPointerMove={movePreviewDrag} onPointerUp={stopPreviewDrag} onPointerCancel={stopPreviewDrag}><div><p className="cms-eyebrow">PRÉVIA AO VIVO</p><strong>Seu portfólio</strong><small className="cms-layout-preview-drag-hint">Arraste para mover</small></div><div className="cms-layout-preview-window-actions"><span>Não publicado</span><button className="cms-preview-window-button" type="button" aria-label={previewMaximized?'Restaurar janela':'Maximizar janela'} title={previewMaximized?'Restaurar':'Maximizar'} onClick={()=>setPreviewMaximized(value=>!value)}><svg viewBox="0 0 20 20" aria-hidden="true">{previewMaximized?<path d="M7 3v2H5v10h10v-2h2v4H3V3h4zm3 0h7v7h-2V6.4l-6.3 6.3-1.4-1.4L13.6 5H10V3z"/>:<path d="M3 3h14v14H3V3zm2 2v10h10V5H5z"/>}</svg></button><button className="cms-preview-window-button close" type="button" aria-label="Fechar janela flutuante" title="Fechar" onClick={()=>setPreviewOpen(false)}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></div></div><div className="cms-layout-preview-devices" role="group" aria-label="Tamanho da prévia">{Object.entries(PREVIEW_DEVICES).map(([key,device])=><button key={key} type="button" className={previewDevice===key?'active':''} aria-pressed={previewDevice===key} onClick={()=>setPreviewDevice(key)}>{device.label}</button>)}</div><div className="cms-layout-preview-frame cms-layout-preview-frame-scaled" ref={previewViewportRef} data-device={previewDevice} data-preview-scale={previewScale.toFixed(3)}><div className="cms-layout-preview-stage cms-layout-preview-stage-scaled" style={{width:previewStageWidth,height:previewStageHeight}}><iframe key={(previewingPresetId||'draft')} ref={previewIframeRef} title={`Prévia flutuante em ${PREVIEW_DEVICES[previewDevice].label}`} src={previewUrl} onLoad={handlePreviewFrameLoad} loading="eager" scrolling="no" style={{width:previewWidth,height:previewDocumentHeight,transform:`scale(${previewScale})`,transformOrigin:'top left'}}/></div></div><p className="cms-layout-preview-caption">A página é reduzida para caber inteira na largura do modal. Role verticalmente para percorrer o conteúdo; nada será publicado até salvar.</p>{!previewMaximized&&<button className="cms-preview-resize-handle" type="button" aria-label="Redimensionar janela de prévia" title="Arraste para redimensionar" onPointerDown={startPreviewResize} onPointerMove={movePreviewResize} onPointerUp={stopPreviewResize} onPointerCancel={stopPreviewResize}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 15 5M10 15l5-5"/></svg></button>}</aside>}
     </div>
     <section className={'cms-layout-inline-preview'+(previewingPreset?' is-preset-preview':'')} ref={inlinePreviewSectionRef} aria-label="Prévia completa do portfólio">
-      <div className="cms-layout-preview-heading"><div><p className="cms-eyebrow">{previewingPreset?'EXPERIMENTANDO UM MODELO':'VISUALIZAÇÃO COMPLETA'}</p><strong>{previewingPreset?previewingPreset.title:'Portfólio em tamanho real'}</strong></div><span>Prévia privada</span></div>
-      {previewingPreset&&<div className="cms-layout-preset-preview-controls" aria-label="Navegar pelos modelos de portfólio">
+      <div className="cms-layout-preview-heading"><div><p className="cms-eyebrow">{'PRÉVIA DO PORTFÓLIO'}</p><strong>{previewingPreset?previewingPreset.title:'Portfólio em tamanho real'}</strong></div><span>Prévia privada</span></div>
+      {isComparingPreset&&previewingPreset&&<div className="cms-layout-preset-preview-controls" aria-label="Navegar pelos modelos de portfólio">
         <div className="cms-layout-preset-preview-nav"><button type="button" onClick={()=>stepPreviewPreset(-1)} aria-label="Modelo anterior">←</button><span>{LAYOUT_PRESETS.findIndex(preset=>preset.id===previewingPreset.id)+1} de {LAYOUT_PRESETS.length}</span><button type="button" onClick={()=>stepPreviewPreset(1)} aria-label="Próximo modelo">→</button></div>
         <div className="cms-layout-preset-preview-actions"><button type="button" className="cms-editor-cancel" onClick={cancelPreviewPreset}>Voltar sem escolher</button><button type="button" className="cms-primary-button" onClick={confirmPreviewPreset}>Confirmar este layout <span>✓</span></button></div>
       </div>}
-      <div className="cms-layout-preview-devices" role="group" aria-label="Dispositivo da prévia completa">{Object.entries(PREVIEW_DEVICES).map(([key,device])=><button key={key} type="button" className={previewDevice===key?'active':''} aria-pressed={previewDevice===key} onClick={()=>setPreviewDevice(key)}>{device.label}</button>)}</div>
-      <div className="cms-layout-preview-frame cms-layout-preview-frame-inline cms-layout-preview-frame-scaled" ref={inlinePreviewViewportRef} data-device={previewDevice} data-preview-scale={inlinePreviewScale.toFixed(3)} style={{height:inlinePreviewStageHeight,background:previewCanvasBackground}}><div className="cms-layout-preview-stage cms-layout-preview-stage-inline cms-layout-preview-stage-scaled" style={{width:inlinePreviewStageWidth,height:inlinePreviewStageHeight,background:previewCanvasBackground,marginInline:"auto"}}><iframe ref={inlinePreviewIframeRef} title={`Prévia completa do portfólio em ${PREVIEW_DEVICES[previewDevice].label}`} src={previewUrl} onLoad={handlePreviewFrameLoad} loading="lazy" scrolling="yes" style={{width:previewWidth,height:previewHeight,transform:`scale(${inlinePreviewScale})`,transformOrigin:'top left'}}/></div></div>
+      <div className="cms-layout-canvas-toolbar"><div className="cms-layout-content-switch"><div className="cms-layout-preview-devices" role="group" aria-label="Conteúdo da prévia">{[['real','Meu conteúdo'],['fill','Completar com exemplos'],['example','Conteúdo de exemplo']].map(([mode,label])=><button key={mode} type="button" aria-pressed={contentMode===mode} className={contentMode===mode?'active':''} onClick={()=>{closeOptionPreview();setContentMode(mode)}}>{label}</button>)}</div>{contentMode!=='real'&&<small role="status">{contentMode==='fill'?'Exemplos apenas nas lacunas.':'Conteúdo fictício.'} Só na prévia.</small>}</div>
+      <div className="cms-layout-preview-devices" role="group" aria-label="Modo da prévia completa"><button type="button" aria-pressed={visualEditing} className={visualEditing?'active':''} disabled={!canChange||saving} onClick={()=>setVisualEditing(true)}>Editar visualmente</button><button type="button" aria-pressed={!visualEditing} className={!visualEditing?'active':''} onClick={()=>{setVisualEditing(false);closeOptionPreview()}}>Modo visitante</button>{!focusMode&&<button type="button" onClick={enterFocus}>⛶ Editar em foco</button>}</div>
+      <div className="cms-layout-preview-devices" role="group" aria-label="Dispositivo da prévia completa">{Object.entries(PREVIEW_DEVICES).map(([key,device])=><button key={key} type="button" className={previewDevice===key?'active':''} aria-pressed={previewDevice===key} onClick={()=>setPreviewDevice(key)}>{device.label}</button>)}</div></div>
+      <div className="cms-layout-preview-frame cms-layout-preview-frame-inline cms-layout-preview-frame-scaled" ref={inlinePreviewViewportRef} data-device={previewDevice} data-preview-scale={inlinePreviewScale.toFixed(3)} style={{height:focusMode?undefined:inlinePreviewStageHeight,background:previewCanvasBackground}}><div className="cms-layout-preview-stage cms-layout-preview-stage-inline cms-layout-preview-stage-scaled" style={{width:inlinePreviewStageWidth,height:inlinePreviewStageHeight,background:previewCanvasBackground,marginInline:"auto"}}><iframe key={(previewingPresetId||'draft')} ref={inlinePreviewIframeRef} title={`Prévia completa do portfólio em ${PREVIEW_DEVICES[previewDevice].label}`} src={previewUrl} onLoad={handleInlinePreviewFrameLoad} loading="eager" scrolling="yes" style={{width:inlineLogicalWidth,height:inlineLogicalHeight,transform:adaptiveDesktop?'none':`scale(${inlinePreviewScale})`,transformOrigin:'top left'}}/></div></div>
       <p className="cms-layout-preview-caption">Largura ajustada automaticamente ({Math.round(inlinePreviewScale*100)}%). Role para cima e para baixo para percorrer todo o portfólio.</p>
     </section>
     

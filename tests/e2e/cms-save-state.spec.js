@@ -120,11 +120,13 @@ test('prévia contextual usa Floating UI, respeita a largura reduzida e fecha ao
 
   await page.goto('/painel', { waitUntil: 'domcontentloaded' })
   await page.locator('.cms-nav').getByRole('button', { name: /Design do site/ }).click()
+  await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Layout')
+  await page.getByRole('group',{name:'Conteúdo da prévia'}).getByRole('button',{name:'Conteúdo de exemplo',exact:true}).click()
   await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Composição/ }).click()
 
   const compositionGroup = page.locator('.cms-layout-field-group').first()
-  const leftOption = compositionGroup.locator('.cms-layout-option').filter({ hasText: 'À esquerda' })
+  const leftOption = compositionGroup.locator('.cms-layout-option').filter({has:page.locator('input[name="hero_alignment"][value="left"]')})
   await leftOption.scrollIntoViewIfNeeded()
   const panelScrollBeforeHover = await page.evaluate(() => window.scrollY)
   const optionBeforeHover = await leftOption.boundingBox()
@@ -133,7 +135,7 @@ test('prévia contextual usa Floating UI, respeita a largura reduzida e fecha ao
   const hoverPreview = page.locator('.cms-layout-hover-preview')
   await expect(hoverPreview).toBeVisible()
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(panelScrollBeforeHover)
-  await expect(hoverPreview.getByText('À esquerda', { exact: true })).toBeVisible()
+  await expect(hoverPreview.locator('.cms-layout-hover-preview-heading').getByText('À esquerda', { exact: true })).toBeVisible()
   const temporaryFrame = hoverPreview.locator('iframe')
   await expect(temporaryFrame).toHaveAttribute('src', '/?layout_preview=1&layout_preview_compact=1')
   await expect(temporaryFrame).not.toHaveAttribute('src', /layout_preview_live/)
@@ -201,7 +203,15 @@ test('prévia contextual usa Floating UI, respeita a largura reduzida e fecha ao
   // mantê-lo aberto indefinidamente. Ao sair da opção, ele fecha mesmo sobre o painel.
   await leftOption.hover()
   const frameBox = await temporaryFrame.boundingBox()
-  await page.mouse.move(frameBox.x + frameBox.width / 2, frameBox.y + frameBox.height / 2)
+  const outsideOption=await page.evaluate(box=>{
+    for(const fy of [.5,.25,.75,.1,.9])for(const fx of [.5,.25,.75,.1,.9]){
+      const x=box.x+box.width*fx,y=box.y+box.height*fy
+      if(!document.elementFromPoint(x,y)?.closest('.cms-layout-option,.cms-layout-palette,.cms-layout-color-field'))return {x,y}
+    }
+    return null
+  },frameBox)
+  expect(outsideOption,'A área da prévia não deve cobrir inteiramente os controles').not.toBeNull()
+  await page.mouse.move(outsideOption.x,outsideOption.y)
   await expect(hoverPreview).toBeHidden()
 
   await leftOption.hover()
@@ -235,9 +245,17 @@ test('prévia contextual usa Floating UI, respeita a largura reduzida e fecha ao
   await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /^Conteúdo/ }).click()
   const contentGroup = page.locator('.cms-layout-field-group').filter({ has: page.getByRole('heading', { name: 'Conteúdo e seções' }) })
   const hideReferencesOption = contentGroup.locator('.cms-layout-option').filter({ hasText: 'Ocultar referências' })
+  await hideReferencesOption.scrollIntoViewIfNeeded()
   await hideReferencesOption.hover()
-  await expect.poll(() => temporaryFrame.evaluate(frame => frame.contentDocument?.querySelector('.site-shell')?.getAttribute('data-layout-show-references'))).toBe('false')
-  await expect.poll(() => temporaryFrame.evaluate(frame => { const references = frame.contentDocument?.querySelector('#Referências'); return !references || references.hidden })).toBe(true)
+  // Reforça a referência pelo foco do controle: a prévia deve continuar
+  // sincronizada ao alternar de workspace, inclusive em navegação por teclado.
+  await hideReferencesOption.locator('input').focus()
+  const contentPreviewFrame = page.locator('.cms-layout-hover-preview-floating iframe')
+  await expect(hoverPreview).toBeVisible()
+  await expect.poll(() => contentPreviewFrame.count()).toBe(1)
+  await expect.poll(() => contentPreviewFrame.evaluate(frame => frame.contentDocument?.readyState)).toBe('complete')
+  await expect.poll(() => contentPreviewFrame.evaluate(frame => frame.contentDocument?.querySelector('.site-shell')?.getAttribute('data-layout-show-references'))).toBe('false')
+  await expect.poll(() => contentPreviewFrame.evaluate(frame => { const references = frame.contentDocument?.querySelector('#Referências'); return !references || references.hidden })).toBe(true)
 
   const inlineFrame = page.locator('iframe[title^="Prévia completa do portfólio"]')
   await inlineFrame.scrollIntoViewIfNeeded()
@@ -283,9 +301,10 @@ test('prévia contextual permanece acessível e dentro da tela em celular', asyn
 
   await page.goto('/painel', { waitUntil: 'domcontentloaded' })
   await page.locator('.cms-nav').getByRole('button', { name: /Design do site/ }).click()
+  await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
   await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Composição/ }).click()
   const compositionGroup = page.locator('.cms-layout-field-group').first()
-  const option = compositionGroup.locator('.cms-layout-option').filter({ hasText: 'À esquerda' })
+  const option = compositionGroup.locator('.cms-layout-option').filter({has:page.locator('input[name="hero_alignment"][value="left"]')})
   await option.scrollIntoViewIfNeeded()
   await option.locator('input').focus()
 
@@ -314,6 +333,7 @@ test('CMS permite oferecer uma ou duas experiências de galeria e salva a segund
   await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:null,marca:'',layout:{}})}))
   await page.goto('/painel',{waitUntil:'domcontentloaded'})
   await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+  await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
   await page.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:/Experiência/}).click()
   const countField=page.locator('.cms-layout-field').filter({hasText:'Quantidade de experiências de galeria'})
   await expect(countField.getByLabel('Uma experiência')).toBeChecked()
@@ -339,6 +359,7 @@ test('modelos de uma experiência mantêm uma segunda opção válida caso o art
   }))
   await page.goto('/painel', { waitUntil: 'domcontentloaded' })
   await page.locator('.cms-nav').getByRole('button', { name: /Design do site/ }).click()
+  await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
   const preset=page.locator('.cms-layout-preset-card').filter({hasText:'Caderno autoral'})
   await preset.getByRole('button',{name:/Visualizar modelo/}).click()
   await page.locator('.cms-layout-inline-preview').getByRole('button',{name:'Confirmar este layout'}).click()
@@ -371,28 +392,659 @@ test('modelos prontos alteram somente a direção visual e não criam conteúdo 
       }),
     })
   })
-  await page.route('**/api/portfolio/', route => route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:null,marca:'',layout:{}})}))
+  await page.route('**/api/portfolio/', route => route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Luli Becker',frase:'Artista visual',bio:'Portfólio publicado'},marca:'',layout:{}})}))
   await page.goto('/painel',{waitUntil:'domcontentloaded'})
   await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
-  await expect(page.locator('.cms-layout-preset-card')).toHaveCount(11)
+  await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
+  await page.getByRole('button',{name:/Abrir janela flutuante/}).click()
+  const floatingPreview = page.frameLocator('iframe[title^="Prévia flutuante em"]')
+  await expect(floatingPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'editorial')
+
+  // A prévia do rodapé precisa acompanhar alterações feitas diretamente nos controles,
+  // não apenas receber o estado inicial ou a comparação de um modelo.
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Experiência/ }).click()
+  const liveExperience = page.locator('.cms-layout-field-group').filter({ has: page.getByRole('heading', { name: 'Experiência do visitante' }) })
+  const inlinePreview = page.locator('.cms-layout-inline-preview')
+  await inlinePreview.scrollIntoViewIfNeeded()
+  const fullPreview = page.frameLocator('iframe[title^="Prévia completa do portfólio"]')
+  await liveExperience.getByLabel('Carrossel horizontal').click()
+  await expect(floatingPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'carousel')
+  await expect(fullPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'carousel')
+  await liveExperience.getByLabel('Lista editorial').click()
+  await expect(liveExperience.getByLabel('Lista editorial')).toBeChecked()
+  await expect(floatingPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'lista')
+  await expect(fullPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'lista')
+
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Modelos/ }).click()
+  await expect(page.locator('.cms-layout-preset-card')).toHaveCount(21)
   const tattooPreset = page.locator('.cms-layout-preset-card').filter({ hasText: 'Caderno de flashes' })
   await tattooPreset.getByRole('button', { name: /Visualizar modelo/ }).click()
-  const inlinePreview = page.locator('.cms-layout-inline-preview')
   await expect(inlinePreview).toContainText('Caderno de flashes')
   // The full-width iframe at the bottom must receive the same selected preset,
   // not merely update the heading outside the iframe.
-  const fullPreview = page.frameLocator('iframe[title^="Prévia completa do portfólio"]')
   await expect(fullPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'tattoo-book')
-  await expect(fullPreview.locator('.hero h1')).toContainText('Maya Reis')
+  await expect(floatingPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'tattoo-book')
+  await expect(fullPreview.locator('.composer-hero h1')).toContainText('Luli Becker')
+  await inlinePreview.getByRole('button',{name:'Conteúdo de exemplo',exact:true}).click()
+  await expect(fullPreview.locator('.composer-hero h1')).toContainText('Maya Reis')
+  await inlinePreview.getByRole('button',{name:'Meu conteúdo',exact:true}).click()
+  await expect(fullPreview.locator('.composer-site')).toHaveClass(/mode-tattoo-book/)
   await expect(inlinePreview.getByRole('button', { name: 'Confirmar este layout' })).toBeVisible()
-  await expect(page.locator('.cms-save-state')).toContainText('Tudo salvo')
+  await expect(page.locator('.cms-save-state')).toContainText('Alterações ainda não salvas')
+  expect(savedSettings).toBeNull()
   await expect(page.locator('.cms-layout-section-library')).toHaveCount(0)
   await expect(page.locator('.cms-layout-custom-section')).toHaveCount(0)
   await inlinePreview.getByRole('button', { name: 'Confirmar este layout' }).click()
+  await expect(fullPreview.locator('.composer-hero h1')).toContainText('Luli Becker')
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Experiência/ }).click()
+  await expect(liveExperience.getByLabel('Flashbook')).toBeChecked()
+  for (const [label,mode] of [['Carrossel horizontal','carousel'],['Mosaico irregular','masonry'],['Lista editorial','lista'],['Flashbook','tattoo-book']]) {
+    await liveExperience.getByLabel(label).click()
+    await expect.soft(liveExperience.getByLabel(label),mode).toBeChecked()
+    await expect.soft(fullPreview.locator('.composer-site'),mode).toHaveAttribute('data-gallery-mode',mode)
+    await expect.soft(floatingPreview.locator('.composer-site'),mode).toHaveAttribute('data-gallery-mode',mode)
+  }
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /^Conteúdo/ }).click()
+  const contact=page.locator('fieldset').filter({has:page.locator('legend',{hasText:'Seção de contato'})})
+  await contact.getByLabel('Ocultar contato').click()
+  await expect.soft(fullPreview.locator('#contato')).toHaveCount(0)
+  await contact.getByLabel('Mostrar contato').click()
+  await expect.soft(fullPreview.locator('#contato')).toBeVisible()
   await expect(page.locator('.cms-save-state')).toContainText('Alterações ainda não salvas')
   await page.getByRole('button',{name:'Salvar personalização'}).click()
   await expect.poll(()=>savedSettings?.presentation_mode).toBe('tattoo-book')
   expect(savedSettings.gallery_view_count).toBe('1')
   expect(savedSettings.gallery_secondary_mode).not.toBe('tattoo-book')
+  expect(savedSettings.page_schema.pages[0].sections.map(section => section.type)).toContain('tattoo-flash')
+  expect(savedSettings.page_schema.pages[0].sections.map(section => section.type)).not.toContain('gallery')
+  expect(savedSettings.page_schema.pages[0].sections.every(section=>!section.items?.length)).toBe(true)
   expect(savedSettings.custom_sections).toEqual([])
+})
+
+
+test('Design carrega as duas experiências já existentes no portfólio da artista', async ({ page }) => {
+  await mockDashboard(page)
+  await page.route('**/api/cms/layout/', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({
+      settings: {
+        default_gallery_view: 'lista',
+        presentation_mode: 'lista',
+        gallery_view_count: '2',
+        gallery_secondary_mode: 'grade',
+      },
+      permissions: { canChange: true },
+    }),
+  }))
+  await page.route('**/api/portfolio/', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ categorias: [], referencias: [], frames: [], redes: [], sobre: { nome: 'Luli Becker' }, marca: '', layout: { presentation_mode: 'lista', gallery_view_count: '2', gallery_secondary_mode: 'grade' } }),
+  }))
+  await page.goto('/painel', { waitUntil: 'domcontentloaded' })
+  await page.locator('.cms-nav').getByRole('button', { name: /Design do site/ }).click()
+  await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Experiência/ }).click()
+  const experience = page.locator('.cms-layout-field-group').filter({ has: page.getByRole('heading', { name: 'Experiência do visitante' }) })
+  await expect(experience.locator('.cms-layout-field').filter({ hasText: 'Forma principal de explorar as obras' }).getByLabel('Lista editorial')).toBeChecked()
+  await expect(experience.locator('.cms-layout-field').filter({ hasText: 'Quantidade de experiências de galeria' }).getByLabel('Duas experiências')).toBeChecked()
+  await expect(experience.locator('.cms-layout-field').filter({ hasText: 'Segunda forma de explorar' }).getByLabel('Grade visual')).toBeChecked()
+})
+
+test('selecionar um modelo substitui as opções antigas pelas configurações completas do modelo', async ({ page }) => {
+  await mockDashboard(page)
+  await page.route('**/api/cms/layout/', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({
+      settings: {
+        content_width: 'compact', hero_alignment: 'center', hero_size: 'large',
+        section_spacing: 'compact', gallery_columns: '4', presentation_mode: 'carousel',
+        gallery_view_count: '2', gallery_secondary_mode: 'filmstrip', navigation_mode: 'curtain',
+        default_theme: 'escuro', heading_font: 'playfair', body_font: 'lora',
+        navigation_font: 'manrope', show_bio: false, show_bio_image: true,
+        show_references: true, show_contact: false, custom_sections: [],
+      },
+      permissions: { canChange: true },
+    }),
+  }))
+  await page.route('**/api/portfolio/', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ categorias: [], referencias: [], frames: [], redes: [], sobre: null, marca: '', layout: {} }),
+  }))
+  await page.goto('/painel', { waitUntil: 'domcontentloaded' })
+  await page.locator('.cms-nav').getByRole('button', { name: /Design do site/ }).click()
+  await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
+  const model = page.locator('.cms-layout-preset-card').filter({ hasText: 'Estudo de caso / design' })
+  await model.getByRole('button', { name: /Visualizar modelo/ }).click()
+  await page.locator('.cms-layout-inline-preview').getByRole('button', { name: 'Confirmar este layout' }).click()
+
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Composição/ }).click()
+  const composition = page.locator('.cms-layout-field-group').filter({ has: page.getByRole('heading', { name: 'Composição' }) })
+  await expect(composition.locator('input[name="content_width"][value="wide"]')).toBeChecked()
+  await expect(composition.locator('input[name="hero_alignment"][value="left"]')).toBeChecked()
+  await expect(composition.locator('input[name="hero_size"][value="compact"]')).toBeChecked()
+  await expect(composition.locator('input[name="gallery_columns"]')).toHaveCount(0)
+
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Experiência/ }).click()
+  const experience = page.locator('.cms-layout-field-group').filter({ has: page.getByRole('heading', { name: 'Experiência do visitante' }) })
+  await expect(experience.getByLabel('Grid suíço')).toBeChecked()
+  await expect(experience.getByLabel('Uma experiência')).toBeChecked()
+  await expect(experience.locator('input[name="navigation_mode"][value="topbar"]')).toBeChecked()
+  await expect(experience.getByLabel('Claro')).toBeChecked()
+
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /^Conteúdo/ }).click()
+  const content = page.locator('.cms-layout-field-group').filter({ has: page.getByRole('heading', { name: 'Conteúdo e seções' }) })
+  await expect(content.getByLabel('Mostrar biografia')).toBeChecked()
+  await expect(content.getByLabel('Ocultar imagem')).toBeChecked()
+  await expect(content.getByLabel('Mostrar referências')).toBeChecked()
+  await expect(content.getByLabel('Mostrar contato')).toBeChecked()
+
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Identidade/ }).click()
+  const typography = page.locator('.cms-layout-field-group').filter({ has: page.getByRole('heading', { name: 'Tipografia' }) })
+  await expect(typography.getByRole('radio', { name: /Space Grotesk Geométrica e moderna/ })).toBeChecked()
+  await expect(typography.getByRole('radio', { name: /IBM Plex Sans Técnica, precisa e editorial/ })).toBeChecked()
+  await expect(typography.getByRole('radio', { name: /IBM Plex Mono Monoespaçada, técnica e numerada/ })).toBeChecked()
+})
+
+
+test('opções de visualização oferecem modos artísticos além de lista e grade', async ({ page }) => {
+  await mockDashboard(page)
+  await page.route('**/api/cms/layout/', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({
+      settings: { presentation_mode: 'swiss', gallery_view_count: '2', gallery_secondary_mode: 'carousel' },
+      permissions: { canChange: true },
+    }),
+  }))
+  await page.route('**/api/portfolio/', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ categorias: [], referencias: [], frames: [], redes: [], sobre: null, marca: '', layout: {} }),
+  }))
+  await page.goto('/painel', { waitUntil: 'domcontentloaded' })
+  await page.locator('.cms-nav').getByRole('button', { name: /Design do site/ }).click()
+  await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Experiência/ }).click()
+  const experience = page.locator('.cms-layout-field-group').filter({ has: page.getByRole('heading', { name: 'Experiência do visitante' }) })
+  await expect(experience.getByRole('radio', { name: /Grid suíço/ })).toBeChecked()
+  const secondary = experience.locator('.cms-layout-field').filter({ hasText: 'Segunda forma de explorar' })
+  await expect(secondary.getByRole('radio', { name: /Carrossel horizontal/ })).toBeChecked()
+  await expect(secondary.getByRole('radio', { name: /Mosaico irregular/ })).toBeVisible()
+  await expect(secondary.getByRole('radio', { name: /Grade visual/ })).toBeVisible()
+})
+
+test('voltar aos modelos após personalizar continua atualizando a prévia completa', async ({ page }) => {
+  await mockDashboard(page)
+  await page.route('**/api/cms/layout/', route => route.fulfill({
+    status:200,contentType:'application/json',body:JSON.stringify({settings:{presentation_mode:'lista',gallery_view_count:'2',gallery_secondary_mode:'grade',custom_sections:[]},permissions:{canChange:true}}),
+  }))
+  await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Luli Becker',frase:'Artista visual',bio:'Portfólio real'},layout:{presentation_mode:'lista'}})}))
+  await page.goto('/painel',{waitUntil:'domcontentloaded'})
+  await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+  await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
+  const tabs=page.getByRole('navigation',{name:'Seções de aparência'})
+  const inline=page.locator('.cms-layout-inline-preview')
+  const frame=page.frameLocator('iframe[title^="Prévia completa do portfólio"]')
+  const selectModel=async(title,mode)=>{
+    await tabs.getByRole('button',{name:/Modelos/}).click()
+    await page.locator('.cms-layout-preset-card').filter({hasText:title}).getByRole('button',{name:/Visualizar modelo/}).click()
+    await expect(frame.locator('.composer-site')).toHaveAttribute('data-gallery-mode',mode)
+    await expect(frame.locator(mode==='tattoo-book'?'#block-tattoo-flash':'.composer-gallery')).toBeVisible()
+    await inline.getByRole('button',{name:'Confirmar este layout'}).click()
+    await expect(frame.locator('.composer-site')).toHaveAttribute('data-gallery-mode',mode)
+    await expect(frame.locator('.composer-hero h1')).toHaveText('Luli Becker')
+  }
+  await selectModel('Caderno de flashes','tattoo-book')
+  await tabs.getByRole('button',{name:/Experiência/}).click()
+  await page.locator('input[name="presentation_mode"][value="lista"]').click()
+  await expect(page.locator('input[name="presentation_mode"][value="lista"]')).toBeChecked()
+  await expect(frame.locator('.composer-site')).toHaveAttribute('data-gallery-mode','lista')
+  await tabs.getByRole('button',{name:/Composição/}).click()
+  await page.locator('input[name="hero_alignment"][value="center"]').click()
+  await expect(frame.locator('.site-shell')).toHaveAttribute('data-layout-hero-align','center')
+  // Brand navigation must retain preview mode instead of opening the immutable public site.
+  await expect(frame.locator('.composer-brand')).toHaveAttribute('href',/layout_preview_live=1/)
+  await frame.locator('.composer-brand').click()
+  await expect(frame.locator('.composer-site')).toHaveAttribute('data-gallery-mode','lista')
+  await selectModel('Estudo de caso / design','swiss')
+  await tabs.getByRole('button',{name:/Experiência/}).click()
+  await expect(page.locator('input[name="presentation_mode"][value="swiss"]')).toBeChecked()
+  await selectModel('Ateliê / obra em série','masonry')
+  await tabs.getByRole('button',{name:/Experiência/}).click()
+  await expect(page.locator('input[name="presentation_mode"][value="masonry"]')).toBeChecked()
+})
+
+test('modelo experimental continua editável em todas as abas antes de confirmar e ao voltar a Modelos', async ({ page }) => {
+  let publishedSettings=null
+  await mockDashboard(page)
+  await page.route('**/api/cms/layout/',route=>{
+    if(route.request().method()==='PATCH')publishedSettings=route.request().postDataJSON()
+    return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:publishedSettings||{presentation_mode:'lista',gallery_view_count:'2',gallery_secondary_mode:'grade',custom_sections:[]},permissions:{canChange:true}})})
+  })
+  await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Luli Becker',frase:'Artista visual',bio:'Portfólio real'},layout:{presentation_mode:'lista'}})}))
+  await page.goto('/painel',{waitUntil:'domcontentloaded'})
+  await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+  await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
+  const tabs=page.getByRole('navigation',{name:'Seções de aparência'})
+  const frame=page.frameLocator('iframe[title^="Prévia completa do portfólio"]')
+  const inline=page.locator('.cms-layout-inline-preview')
+  const select=title=>page.locator('.cms-layout-preset-card').filter({hasText:title}).getByRole('button',{name:/Visualizar modelo/}).click()
+  await select('Caderno de flashes')
+  await expect(frame.locator('.composer-hero h1')).toHaveText('Luli Becker')
+  await inline.getByRole('button',{name:'Conteúdo de exemplo',exact:true}).click()
+  await expect(frame.locator('.composer-hero h1')).toHaveText('Maya Reis')
+  await expect(frame.locator('.composer-site')).toHaveAttribute('data-gallery-mode','tattoo-book')
+  await tabs.getByRole('button',{name:/Experiência/}).click()
+  await expect(page.locator('input[name="presentation_mode"][value="tattoo-book"]')).toBeChecked()
+  await page.locator('input[name="presentation_mode"][value="carousel"]').click()
+  await expect(frame.locator('.composer-site')).toHaveAttribute('data-gallery-mode','carousel')
+  await expect(frame.locator('.composer-hero h1')).toHaveText('Maya Reis')
+  await tabs.getByRole('button',{name:/Composição/}).click()
+  await page.locator('input[name="hero_alignment"][value="center"]').click()
+  await expect(frame.locator('.site-shell')).toHaveAttribute('data-layout-hero-align','center')
+  await tabs.getByRole('button',{name:/Identidade/}).click()
+  await page.getByRole('button',{name:'Aplicar paleta Oliva e papel'}).click()
+  await expect(frame.locator('.site-shell')).toHaveCSS('background-color','rgb(23, 25, 18)')
+  await tabs.getByRole('button',{name:/Modelos/}).click()
+  await expect(frame.locator('.composer-site')).toHaveAttribute('data-gallery-mode','carousel')
+  await select('Caderno de flashes')
+  await expect(frame.locator('.composer-site')).toHaveAttribute('data-gallery-mode','carousel')
+  await expect(inline).toContainText('Caderno de flashes')
+  await inline.getByRole('button',{name:'Confirmar este layout'}).click()
+  await expect(frame.locator('.composer-hero h1')).toHaveText('Maya Reis')
+  await inline.getByRole('button',{name:'Meu conteúdo',exact:true}).click()
+  await expect(frame.locator('.composer-hero h1')).toHaveText('Luli Becker')
+  await expect(frame.locator('.composer-site')).toHaveAttribute('data-gallery-mode','carousel')
+  await inline.getByRole('button',{name:'Conteúdo de exemplo'}).click()
+  await expect(frame.locator('.composer-hero h1')).toHaveText('Maya Reis')
+  await expect(frame.locator('.composer-site')).toHaveAttribute('data-gallery-mode','carousel')
+  expect(publishedSettings).toBeNull()
+  await page.getByRole('button',{name:'Salvar personalização'}).click()
+  await expect.poll(()=>publishedSettings?.presentation_mode).toBe('carousel')
+  expect(publishedSettings.hero_alignment).toBe('center')
+  expect(publishedSettings.dark_color_background).toBe('#171912')
+  expect(publishedSettings.custom_sections).toEqual([])
+  expect(JSON.stringify(publishedSettings)).not.toContain('Maya Reis')
+  await expect(frame.locator('.composer-hero h1')).toHaveText('Luli Becker')
+  await tabs.getByRole('button',{name:/Modelos/}).click()
+  await select('Estudo de caso / design')
+  await expect(frame.locator('.composer-site')).toHaveAttribute('data-gallery-mode','swiss')
+  await tabs.getByRole('button',{name:/Experiência/}).click()
+  await expect(page.locator('input[name="presentation_mode"][value="swiss"]')).toBeChecked()
+  await inline.getByRole('button',{name:'Voltar sem escolher'}).click()
+  await expect(frame.locator('.composer-site')).toHaveAttribute('data-gallery-mode','carousel')
+})
+
+test('hover compara o estado atual e a alteração sem editar o rascunho', async ({ page }) => {
+  await mockDashboard(page)
+  await page.route('**/api/cms/layout/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:{hero_alignment:'center',gallery_columns:'3'},permissions:{canChange:true}})}))
+  await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:null,layout:{}})}))
+  await page.goto('/painel',{waitUntil:'domcontentloaded'})
+  await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+  await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
+  await page.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:/Composição/}).click()
+  const left=page.locator('.cms-layout-option').filter({has:page.locator('input[name="hero_alignment"][value="left"]')})
+  await left.hover()
+  const modal=page.locator('.cms-layout-hover-preview')
+  const preview=modal.frameLocator('iframe')
+  const main=page.frameLocator('iframe[title^="Prévia completa do portfólio"]')
+  await expect(modal).toHaveAttribute('data-comparison-phase','before')
+  await expect(preview.locator('.site-shell')).toHaveAttribute('data-layout-hero-align','center')
+  await expect(modal.locator('.cms-hover-comparison')).toContainText('Antes')
+  await expect(modal.locator('.cms-hover-comparison')).toContainText('Depois')
+  await expect(modal).toHaveAttribute('data-comparison-phase','after')
+  await expect(preview.locator('.site-shell')).toHaveAttribute('data-layout-hero-align','left')
+  await expect(main.locator('.site-shell')).toHaveAttribute('data-layout-hero-align','center')
+  await expect(left.locator('input')).not.toBeChecked()
+  await expect(modal.locator('iframe')).toHaveCount(1)
+  await expect(modal).toHaveAttribute('data-comparison-phase','before',{timeout:7000})
+  await expect(preview.locator('.site-shell')).toHaveAttribute('data-layout-hero-align','center')
+  await expect(modal).toHaveAttribute('data-comparison-phase','after')
+  await expect(preview.locator('.site-shell')).toHaveAttribute('data-layout-hero-align','left')
+  await page.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:/Modelos/}).hover()
+  await expect(modal).toBeHidden()
+})
+
+test('colunas aparecem somente nas experiências que consomem a configuração', async ({ page }) => {
+  await mockDashboard(page)
+  await page.route('**/api/cms/layout/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:{presentation_mode:'carousel',gallery_view_count:'1',gallery_secondary_mode:'grade',gallery_columns:'3'},permissions:{canChange:true}})}))
+  await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:null,layout:{}})}))
+  await page.goto('/painel',{waitUntil:'domcontentloaded'})
+  await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+  await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
+  const tabs=page.getByRole('navigation',{name:'Seções de aparência'})
+  const columns=page.locator('input[name="gallery_columns"]')
+  const composition=()=>tabs.getByRole('button',{name:/Composição/}).click()
+  const experience=()=>tabs.getByRole('button',{name:/Experiência/}).click()
+  await composition()
+  await expect(columns).toHaveCount(0)
+  await experience()
+  await page.locator('input[name="gallery_view_count"][value="2"]').click()
+  await composition()
+  await expect(columns).toHaveCount(3)
+  await page.locator('input[name="gallery_columns"][value="4"]').click()
+  const frame=page.frameLocator('iframe[title^="Prévia completa do portfólio"]')
+  await expect(frame.locator('.site-shell')).toHaveAttribute('data-layout-presentation','grade')
+  await expect(frame.locator('.site-shell')).toHaveAttribute('data-layout-gallery-columns','4')
+  await experience()
+  await page.locator('input[name="gallery_view_count"][value="1"]').click()
+  await composition()
+  await expect(columns).toHaveCount(0)
+  for(const mode of ['grade','masonry','brutalist','lista','swiss','tattoo-book','filmstrip','museum','immersive','editorial','stack','spotlight','timeline','cinematic']){
+    await experience()
+    await page.locator('input[name="presentation_mode"][value="'+mode+'"]').click()
+    await composition()
+    await expect.soft(columns,mode).toHaveCount(['grade','masonry','brutalist'].includes(mode)?3:0)
+  }
+})
+
+test('hover navega até as obras reais nos dois estados e não rola o CMS', async ({ page }) => {
+  await mockDashboard(page)
+  await page.route('**/api/cms/layout/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:{presentation_mode:'lista'},permissions:{canChange:true}})}))
+  await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:null,layout:{}})}))
+  await page.goto('/painel',{waitUntil:'domcontentloaded'})
+  await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+  await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
+  await page.locator('.cms-layout-preset-card').filter({hasText:'Ateliê / obra em série'}).getByRole('button',{name:/Visualizar modelo/}).click()
+  await page.getByRole('group',{name:'Conteúdo da prévia'}).getByRole('button',{name:'Completar com exemplos'}).click()
+  await page.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:/Experiência/}).click()
+  const option=page.locator('.cms-layout-option').filter({hasText:'Carrossel horizontal'})
+  await option.scrollIntoViewIfNeeded()
+  const pageScroll=await page.evaluate(()=>window.scrollY)
+  await option.hover()
+  const modal=page.locator('.cms-layout-hover-preview')
+  const frame=modal.locator('iframe')
+  const geometry=()=>frame.evaluate(element=>{
+    const doc=element.contentDocument
+    const target=doc?.querySelector('.composer-gallery .obras-lista')
+    if(!target)return false
+    const rect=target.getBoundingClientRect()
+    const scale=element.getBoundingClientRect().width/element.contentWindow.innerWidth
+    const visibleHeight=element.closest('.cms-layout-hover-preview-frame').clientHeight/scale
+    return doc.documentElement.dataset.hoverPreviewFocus==='gallery' && element.contentWindow.scrollY>100 && rect.top<visibleHeight*.65 && rect.bottom>0
+  })
+  await expect(modal).toHaveAttribute('data-comparison-phase','before')
+  await expect.poll(geometry).toBe(true)
+  await expect(modal).toHaveAttribute('data-comparison-phase','after')
+  await expect.poll(geometry).toBe(true)
+  await expect(frame.contentFrame().locator('.composer-site')).toHaveAttribute('data-gallery-mode','carousel')
+  await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(pageScroll)
+  await expect(option.locator('input')).not.toBeChecked()
+})
+
+test('edição visual sincroniza design e estrutura, preservando modo visitante', async ({page})=>{
+ let saved=null
+ await mockDashboard(page)
+ await page.route('**/api/cms/layout/',route=>{
+  if(route.request().method()==='PATCH')saved=route.request().postDataJSON()
+  return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:saved||{presentation_mode:'lista',page_schema:{version:1,pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'hero',type:'hero',settings:{}},{id:'obras',type:'gallery',settings:{}},{id:'contato',type:'contact',settings:{}}]}]}},permissions:{canChange:true}})})
+ })
+ await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Luli Becker',bio:'Arte'},layout:{}})}))
+ await page.goto('/painel',{waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+ const preview=page.locator('.cms-layout-inline-preview')
+ await expect(preview.getByRole('button',{name:'Editar visualmente'})).toHaveAttribute('aria-pressed','true')
+ const frame=preview.frameLocator('iframe')
+ await frame.getByLabel('Selecionar seção').selectOption('obras')
+ const panel=frame.getByRole('complementary',{name:'Design da seção'})
+ await panel.getByRole('button',{name:'Direita',exact:true}).click()
+ await expect(frame.locator('#obras')).toHaveCSS('text-align','right')
+ await panel.getByRole('button',{name:'Carrossel horizontal',exact:true}).click()
+ await expect(frame.locator('.composer-site')).toHaveAttribute('data-gallery-mode','carousel')
+ await panel.getByRole('button',{name:'Duplicar seção'}).click()
+ await expect(frame.locator('.composer-gallery')).toHaveCount(2)
+ await panel.getByRole('button',{name:'Adicionar seção'}).click()
+ await panel.getByLabel('Tipo de seção').selectOption('rich-text')
+ await panel.getByRole('button',{name:'Adicionar ao rascunho'}).click()
+ await expect(frame.locator('.composer-rich-text')).toHaveCount(1)
+ await panel.getByRole('button',{name:'Mover Galeria para cima'}).first().click()
+ await expect(frame.locator('.composer-site > .composer-section').first()).toHaveClass(/composer-gallery/)
+ expect(saved).toBeNull()
+ await preview.getByRole('button',{name:'Modo visitante'}).click()
+ await expect(frame.locator('.visual-editor-ui')).toHaveCount(0)
+ await expect(frame.locator('.composer-gallery')).toHaveCount(2)
+ await page.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:/Experiência/}).click()
+ await expect(page.locator('input[name="presentation_mode"][value="carousel"]')).toBeChecked()
+ await page.getByRole('button',{name:'Salvar design',exact:true}).click()
+ await expect.poll(()=>saved?.presentation_mode).toBe('carousel')
+ expect(saved.page_schema.pages[0].sections).toHaveLength(5)
+ expect(saved.page_schema.pages[0].sections.find(section=>section.id==='obras').settings.align).toBe('right')
+})
+
+test('modo foco mantém o mesmo iframe e o rascunho com menus laterais independentes', async ({page})=>{
+ await mockDashboard(page)
+ await page.route('**/api/cms/layout/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:{presentation_mode:'lista',hero_alignment:'center'},permissions:{canChange:true}})}))
+ await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Luli Becker',bio:'Arte'},layout:{}})}))
+ await page.goto('/painel',{waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+ const iframe=page.locator('iframe[title^="Prévia completa do portfólio"]')
+ await expect(iframe.contentFrame().locator('.site-shell')).toBeVisible()
+ await iframe.evaluate(element=>element.dataset.focusTest='original')
+ const focus=page.getByRole('dialog',{name:'Editor em foco'})
+ await expect(focus).toBeVisible()
+ await expect(focus.locator('#cms-layout-focus-sidebar')).toBeHidden()
+ await expect(iframe.contentFrame().locator('.visual-editor-ui')).toHaveCount(1)
+ await expect(iframe).toHaveAttribute('data-focus-test','original')
+ const tabs=focus.getByRole('navigation',{name:'Seções de aparência'})
+ await tabs.getByRole('button',{name:/Composição/}).click()
+ await focus.locator('input[name="hero_alignment"][value="left"]').click()
+ await expect(iframe.contentFrame().locator('.site-shell')).toHaveAttribute('data-layout-hero-align','left')
+ await expect(focus.locator('.cms-layout-focus-title')).toContainText('Alterações não salvas')
+ const before=await iframe.boundingBox()
+ await focus.getByRole('button',{name:'Recolher menu'}).click()
+ await expect(focus.locator('#cms-layout-focus-sidebar')).toBeHidden()
+ await expect.poll(async()=>(await iframe.boundingBox()).width).toBeGreaterThan(before.width)
+ await expect.poll(()=>iframe.evaluate(el=>Math.abs(el.clientWidth-el.getBoundingClientRect().width))).toBeLessThan(2)
+ await focus.getByRole('button',{name:'Mostrar menu'}).click()
+ await expect(tabs).toBeVisible()
+ await focus.getByRole('button',{name:'Modo visitante',exact:true}).click()
+ await expect(iframe.contentFrame().locator('.visual-editor-ui')).toHaveCount(0)
+ await focus.getByRole('button',{name:/Voltar ao dashboard/}).click()
+ await expect(focus).toHaveCount(0)
+ await expect(iframe).toHaveAttribute('data-focus-test','original')
+ await expect(iframe.contentFrame().locator('.site-shell')).toHaveAttribute('data-layout-hero-align','left')
+ await expect(page.locator('input[name="hero_alignment"][value="left"]')).toBeChecked()
+ await page.locator('.cms-layout-heading-actions').getByRole('button',{name:/Modo foco/}).click()
+ await expect(focus).toBeVisible()
+ await expect(iframe).toHaveAttribute('data-focus-test','original')
+ await expect(iframe.contentFrame().locator('.site-shell')).toHaveAttribute('data-layout-hero-align','left')
+ await page.keyboard.press('Escape')
+ await expect(focus).toHaveCount(0)
+ await expect(page.locator('.cms-nav')).toBeVisible()
+})
+
+test('Design abre em foco no celular com acesso ao dashboard',async({page})=>{
+ await page.setViewportSize({width:390,height:844})
+ await mockDashboard(page)
+ await page.route('**/api/cms/layout/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:{},permissions:{canChange:true}})}))
+ await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Artista',bio:'Arte'},layout:{}})}))
+ await page.goto('/painel',{waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+ const focus=page.getByRole('dialog',{name:'Editor em foco'})
+ await expect(focus).toBeVisible()
+ await expect(focus.locator('#cms-layout-focus-sidebar')).toBeHidden()
+ await focus.getByRole('button',{name:'Mostrar menu'}).click()
+ await expect(focus.getByRole('navigation',{name:'Seções de aparência'})).toBeVisible()
+ await focus.getByRole('button',{name:/Voltar ao dashboard/}).click()
+ await expect(focus).toHaveCount(0)
+ await expect(page.locator('.cms-nav')).toBeVisible()
+})
+
+test('conteúdo real é padrão e exemplos complementares não alteram nem são salvos no rascunho',async({page})=>{
+ let saved=null
+ await mockDashboard(page)
+ const settings={presentation_mode:'lista',page_schema:{version:1,pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'hero',type:'hero',settings:{}},{id:'obras',type:'gallery',settings:{}},{id:'referencias',type:'references',settings:{}},{id:'texto',type:'rich-text',settings:{}},{id:'contato',type:'contact',settings:{}}]}]}}
+ await page.route('**/api/cms/layout/',route=>{
+  if(route.request().method()==='PATCH')saved=route.request().postDataJSON()
+  return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:saved||settings,permissions:{canChange:true}})})
+ })
+ await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[{titulo:'Minha série',chave:'minha-serie',obras:[{titulo:'Minha obra',descricao:'Meu texto autoral',imagem:'https://example.com/obra.jpg'}]},{titulo:'Série vazia',chave:'serie-vazia',obras:[]}],referencias:[],frames:[],redes:[],sobre:{nome:'Luli Becker',frase:'Artista visual',bio:'Meu texto real'},layout:settings})}))
+ await page.goto('/painel',{waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+ const focus=page.getByRole('dialog',{name:'Editor em foco'})
+ const controls=focus.getByRole('group',{name:'Conteúdo da prévia'})
+ const frame=focus.frameLocator('iframe[title^="Prévia completa do portfólio"]')
+ await expect(controls.getByRole('button',{name:'Meu conteúdo',exact:true})).toHaveAttribute('aria-pressed','true')
+ await expect(frame.locator('.composer-hero h1')).toHaveText('Luli Becker')
+ await expect(frame.locator('.composer-gallery .obra')).toHaveCount(1)
+ await controls.getByRole('button',{name:'Completar com exemplos'}).click()
+ await expect(frame.locator('.composer-hero h1')).toHaveText('Luli Becker')
+ await expect(frame.locator('.composer-gallery')).toContainText('Minha obra')
+ await expect(frame.locator('.composer-gallery')).toContainText('Meu texto autoral')
+ await expect.poll(()=>frame.locator('.composer-gallery .obra').count()).toBeGreaterThan(1)
+ await expect(frame.locator('.composer-rich-text')).toContainText('Texto fictício')
+ await controls.getByRole('button',{name:'Conteúdo de exemplo',exact:true}).click()
+ await expect(frame.locator('.composer-hero h1')).not.toHaveText('Luli Becker')
+ await expect(frame.locator('.composer-gallery')).not.toContainText('Minha obra')
+ await controls.getByRole('button',{name:'Meu conteúdo',exact:true}).click()
+ await expect(frame.locator('.composer-hero h1')).toHaveText('Luli Becker')
+ await expect(frame.locator('.composer-gallery .obra')).toHaveCount(1)
+ await expect(frame.locator('.composer-rich-text')).not.toContainText('Texto fictício')
+ expect(saved).toBeNull()
+ await focus.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:/Composição/}).click()
+ await focus.locator('input[name="hero_alignment"][value="left"]').click()
+ await controls.getByRole('button',{name:'Completar com exemplos'}).click()
+ await focus.getByRole('button',{name:'Salvar design'}).click()
+ await expect.poll(()=>saved?.hero_alignment).toBe('left')
+ expect(JSON.stringify(saved)).not.toContain('Texto fictício')
+ expect(saved).not.toHaveProperty('previewContentMode')
+})
+
+test('biblioteca profissional filtra modelos e oferece seções sem substituir conteúdo real',async({page})=>{
+ await mockDashboard(page)
+ await page.route('**/api/cms/layout/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:{},permissions:{canChange:true}})}))
+ await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Meu negócio',bio:'Sobre meu negócio'},layout:{}})}))
+ await page.goto('/painel',{waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+ await page.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:'Modelos'}).click()
+ await page.getByLabel('Tipo de site').selectOption('business')
+ await expect(page.locator('.cms-layout-preset-card')).toHaveCount(2)
+ await page.locator('.cms-layout-preset-card').filter({hasText:'Produto / lançamento'}).getByRole('button',{name:/Visualizar modelo/}).click()
+ const frame=page.frameLocator('iframe[title^="Prévia completa do portfólio"]')
+ await expect(frame.locator('.composer-hero h1')).toHaveText('Meu negócio')
+ await expect(frame.locator('.business-features article')).toHaveCount(0)
+ await page.getByRole('button',{name:'Completar com exemplos'}).click()
+ await expect(frame.locator('.business-features article')).toHaveCount(3)
+ await expect(frame.locator('.business-pricing article')).toHaveCount(2)
+ await expect(frame.locator('.business-faq details')).toHaveCount(2)
+ await page.getByRole('button',{name:'Conteúdo de exemplo',exact:true}).click()
+ await expect(frame.locator('.composer-hero h1')).toHaveText('Fluxo Studio')
+ await page.getByRole('button',{name:'Meu conteúdo',exact:true}).click()
+ await expect(frame.locator('.composer-hero h1')).toHaveText('Meu negócio')
+})
+
+test('recursos futuros são demonstrativos e não disparam operações',async({page})=>{
+ await mockDashboard(page)
+ const mutations=[]
+ page.on('request',request=>{if(['POST','PUT','PATCH','DELETE'].includes(request.method())&&new URL(request.url()).pathname.startsWith('/api/'))mutations.push(request.url())})
+ await page.goto('/painel',{waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:'Recursos futuros'}).click()
+ await expect(page.locator('.cms-future-card')).toHaveCount(9)
+ await page.getByRole('button',{name:/Loja e pagamentos/}).click()
+ await expect(page.getByRole('heading',{name:'Mercado Pago'})).toBeVisible()
+ await expect(page.getByRole('heading',{name:'Entrega e frete'})).toBeVisible()
+ await expect(page.getByText('Disponível em uma etapa futura.')).toHaveCount(4)
+ await page.getByRole('button',{name:/Todos os recursos/}).click()
+ await expect(page.locator('.cms-future-card')).toHaveCount(9)
+ expect(mutations).toEqual([])
+})
+
+test('studio apresenta os modelos reais do CMS e a demonstração não carrega dados do cliente',async({page})=>{
+ const requests=[]
+ await page.route('**/api/studio/templates/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({results:[]})}))
+ await page.route('**/api/portfolio/',route=>{requests.push(route.request().url());return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({sobre:{nome:'Conteúdo privado do teste'},categorias:[],layout:{}})})})
+ await page.goto('/studio',{waitUntil:'domcontentloaded'})
+ await expect(page.locator('.studio-model-card')).toHaveCount(4)
+ await page.getByRole('button',{name:/Explorar todos os 21 modelos/}).click()
+ await expect(page.locator('.studio-model-card')).toHaveCount(6)
+ await page.getByLabel('O que você quer criar?').selectOption('business')
+ await expect(page.locator('.studio-model-card')).toHaveCount(2)
+ const before=requests.length
+ await page.locator('.studio-model-card').filter({hasText:'Produto / lançamento'}).getByRole('button',{name:/Explorar demonstração/}).click()
+ const frame=page.frameLocator('iframe[title="Demonstração de Produto / lançamento"]')
+ await expect(frame.locator('.composer-hero h1')).toHaveText('Fluxo Studio')
+ await expect(frame.locator('.business-pricing article')).toHaveCount(2)
+ expect(requests.length).toBe(before)
+ await page.getByRole('button',{name:'Fechar demonstração'}).click()
+ await expect(page.locator('.studio-demo-window')).toHaveCount(0)
+})
+
+test('modelos independentes reorganizam a estrutura e preservam conteúdo sem converter o site publicado',async({page})=>{
+ const original={version:1,pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'apresentacao',type:'hero',settings:{title:'Minha apresentação'}},{id:'obras',type:'gallery',settings:{}},{id:'contato',type:'contact',settings:{}},{id:'nota-autoral',type:'rich-text',settings:{title:'Minha história',body:'Texto que não pode desaparecer'}}]},{id:'sobre',slug:'sobre',title:'Sobre',published:true,sections:[{id:'biografia',type:'rich-text',settings:{body:'Outra página autoral'}}]}]}
+ let saved=null
+ await mockDashboard(page)
+ await page.route('**/api/cms/layout/',route=>{if(route.request().method()==='PATCH')saved=route.request().postDataJSON();return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:saved||{page_schema:original},permissions:{canChange:true}})})})
+ await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Luli Becker',bio:'Arte'},layout:{page_schema:original}})}))
+ await page.goto('/painel',{waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+ const frame=page.frameLocator('iframe[title^="Prévia completa do portfólio"]')
+ await expect(frame.locator('.composer-site')).toBeVisible()
+ await expect(frame.locator('[data-site-engine=modular]')).toHaveCount(0)
+ await page.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:'Modelos'}).click()
+ await page.locator('.cms-layout-preset-card').filter({hasText:'Produto / lançamento'}).getByRole('button',{name:/Visualizar modelo/}).click()
+ await expect(frame.locator('[data-site-engine=modular]')).toHaveAttribute('data-site-recipe','product-launch')
+ await expect(frame.locator('.modular-hero')).toHaveAttribute('data-hero-variant','product')
+ await expect(frame.locator('#nota-autoral')).toContainText('Texto que não pode desaparecer')
+ await expect(frame.locator('.business-pricing')).toHaveCount(1)
+ await expect(frame.locator('.modular-hero h1')).toHaveText('Minha apresentação')
+ expect(saved).toBeNull()
+ await page.getByRole('button',{name:'Voltar sem escolher'}).click()
+ await expect(frame.locator('[data-site-engine=modular]')).toHaveCount(0)
+ expect(saved).toBeNull()
+})
+
+test('as 21 experiências públicas têm receitas independentes, conteúdo coerente e cabem em três resoluções',async({page},testInfo)=>{
+ const {LAYOUT_PRESETS,buildPresetPageSchema}=await import('../../src/layout/layoutPresets.js')
+ const signatures=new Set()
+ test.setTimeout(180000)
+ for(const model of LAYOUT_PRESETS){
+  await test.step(model.id,async()=>{
+   await page.setViewportSize({width:1440,height:900})
+   await page.goto('/?layout_preview=1&studio_demo='+model.id,{waitUntil:'domcontentloaded'})
+   const engine=page.locator('[data-site-engine="modular"]')
+   await expect.soft(engine,model.id).toHaveAttribute('data-site-recipe',model.id)
+   await expect.soft(engine.locator('.modular-hero h1'),model.id+' title').toBeVisible()
+   if(!await engine.count())return
+   const schema=buildPresetPageSchema(model)
+   const signature=await engine.evaluate(el=>[el.querySelector('.modular-hero')?.dataset.heroVariant,...Array.from(el.querySelectorAll(':scope > [data-visual-section]')).map(section=>section.id)].join('|'))
+   signatures.add(signature)
+   await expect.soft(engine.locator('.obra'),model.id+' legacy cards').toHaveCount(0)
+   for(const section of schema.pages[0].sections)await expect.soft(engine.locator('[data-visual-section="'+section.id+'"]'),model.id+' '+section.id).toHaveCount(1)
+   for(const width of [1440,768,320]){
+    await page.setViewportSize({width,height:900})
+    const violations=await engine.evaluate(el=>Array.from(el.querySelectorAll(':scope > [data-visual-section]')).flatMap(section=>{
+      const rect=section.getBoundingClientRect(),errors=[]
+      if(rect.width<1||rect.height<1)errors.push('empty')
+      if(rect.left<-2||rect.right>innerWidth+2)errors.push('section outside viewport')
+      for(const item of section.querySelectorAll('h1,h2,h3,p,img,.modular-work,.adaptive-contact-content')){
+       if(item.closest('.modular-works')&&item.closest('.modular-gallery')?.matches('.gallery-carousel,.gallery-filmstrip,.gallery-cinematic'))continue
+       const box=item.getBoundingClientRect()
+       if(box.width>0&&(box.left<rect.left-3||box.right>rect.right+3||item.scrollWidth>item.clientWidth+4&&item.matches('h1,h2,h3,p')))errors.push(item.tagName+' clipped')
+      }
+      return errors.map(error=>section.id+': '+error)
+    }))
+    expect.soft(violations,model.id+' @ '+width).toEqual([])
+    await expect.soft(page.locator('body'),model.id+' @ '+width).toBeVisible()
+    if(width===1440||width===320){await page.screenshot({path:testInfo.outputPath(model.id+'-'+width+'.png'),fullPage:false,animations:'disabled'})}
+   }
+  })
+ }
+ expect(signatures.size).toBe(LAYOUT_PRESETS.length)
+})
+
+test('desfazer e refazer preservam o rascunho sem publicar',async({page})=>{
+ await mockDashboard(page)
+ const schema={version:1,engine:'modular',pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'hero',type:'hero',settings:{}},{id:'contato',type:'contact',settings:{layout:'links'}}]}]}
+ await page.route('**/api/cms/layout/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:{page_schema:schema},permissions:{canChange:true}})}))
+ await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Meu site',bio:'Meu texto'},layout:{page_schema:schema}})}))
+ await page.goto('/painel',{waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+ const frame=page.frameLocator('iframe[title^="Prévia completa do portfólio"]')
+ await expect(frame.locator('.modular-hero h1')).toHaveText('Meu site')
+ await frame.locator('.modular-hero h1').dblclick()
+ await frame.locator('.modular-hero h1').fill('Meu título novo')
+ await frame.locator('.modular-hero h1').press('Enter')
+ await expect(frame.locator('.modular-hero h1')).toHaveText('Meu título novo')
+ await page.getByRole('button',{name:'Desfazer alteração'}).click()
+ await expect(frame.locator('.modular-hero h1')).toHaveText('Meu site')
+ await page.getByRole('button',{name:'Refazer alteração'}).click()
+ await expect(frame.locator('.modular-hero h1')).toHaveText('Meu título novo')
 })

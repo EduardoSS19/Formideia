@@ -13,6 +13,7 @@ const FIELDS = [
   { name: 'instagram_url', label: 'Instagram', type: 'url', placeholder: 'https://instagram.com/seuperfil', help: 'Cole o endereço completo do seu perfil, começando por https://.' },
   { name: 'contact_email', label: 'E-mail de contato', type: 'email', placeholder: 'contato@exemplo.com', help: 'E-mail que visitantes poderão usar para entrar em contato.' },
   { name: 'contact_form_url', label: 'Link do formulário externo', type: 'url', placeholder: 'https://…', help: 'Opcional. Use se você utiliza um formulário de contato em outro serviço.' },
+  { name: 'show_in_partners', label: 'Exibir meu portfólio na página de parceiros', type: 'checkbox', help: 'Permite exibir sua apresentação e imagem de perfil na vitrine pública. Você pode desativar quando quiser.' },
   { name: 'photo_url', label: 'URL alternativa da foto', type: 'url', wide: true, placeholder: 'https://…', help: 'Alternativa avançada. Se enviar uma foto pelo botão acima, não precisa preencher este campo.' },
   { name: 'bio', label: 'Biografia', type: 'textarea', wide: true, required: true, placeholder: 'Conte sua trajetória, interesses, formação e processos artísticos…', help: 'Apresentação mais completa. Separe os parágrafos com uma linha em branco.' },
 ]
@@ -44,10 +45,10 @@ export function CmsProfileManager() {
       if (!active) return
       const nextProfile = data.profile || {
         name: '', tagline: '', photo_url: '', brand_image: '', brand_background_color: '#151612', bio: '',
-        instagram_url: '', contact_email: '', contact_form_url: '',
+        instagram_url: '', contact_email: '', contact_form_url: '', show_in_partners: true,
       }
       setProfile(nextProfile)
-      setSavedValues(Object.fromEntries(FIELDS.map(field => [field.name, nextProfile[field.name] ?? ''])))
+      setSavedValues(Object.fromEntries(FIELDS.map(field => [field.name, nextProfile[field.name] ?? (field.type === 'checkbox' ? true : '')])))
       setPermissions(data.permissions || {})
     }).catch(err => { if (active) setError(err.message) })
       .finally(() => { if (active) setLoading(false) })
@@ -134,7 +135,7 @@ export function CmsProfileManager() {
           'Content-Type': 'application/json',
           'X-CSRFToken': readCookie('csrftoken'),
         },
-        body: JSON.stringify(Object.fromEntries(FIELDS.map(field => [field.name, profile[field.name] ?? '']))),
+        body: JSON.stringify(Object.fromEntries(FIELDS.map(field => [field.name, profile[field.name] ?? (field.type === 'checkbox' ? true : '')]))),
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) {
@@ -142,7 +143,7 @@ export function CmsProfileManager() {
         throw new Error(messages.join(' · ') || (data.error === 'profile_edit_permission_required' ? 'Sua conta não tem permissão para editar o perfil.' : 'Não foi possível salvar o perfil.'))
       }
       setProfile(data.profile)
-      setSavedValues(Object.fromEntries(FIELDS.map(field => [field.name, data.profile[field.name] ?? ''])))
+      setSavedValues(Object.fromEntries(FIELDS.map(field => [field.name, data.profile[field.name] ?? (field.type === 'checkbox' ? true : '')])))
       window.dispatchEvent(new CustomEvent('portfolio-brand-image-updated', { detail: { image: data.profile.brand_image || '', backgroundColor: data.profile.brand_background_color || '#151612' } }))
       if (data.permissions) setPermissions(data.permissions)
       setNotice('Perfil atualizado. As informações foram salvas.')
@@ -159,7 +160,7 @@ export function CmsProfileManager() {
 
   const canSave = profile.id ? permissions.canChange : permissions.canAdd
   const photo = profile.photo || profile.photo_url
-  const currentValues = Object.fromEntries(FIELDS.map(field => [field.name, profile[field.name] ?? '']))
+  const currentValues = Object.fromEntries(FIELDS.map(field => [field.name, profile[field.name] ?? (field.type === 'checkbox' ? true : '')]))
   const hasChanges = savedValues !== null && JSON.stringify(currentValues) !== JSON.stringify(savedValues)
   const discardChanges = () => {
     setProfile(current => ({ ...current, ...savedValues }))
@@ -186,9 +187,11 @@ export function CmsProfileManager() {
           {FIELDS.map(field => (
             <label className={'cms-editor-field' + (field.wide ? ' wide' : '')} key={field.name}>
               <span>{field.label}{field.required ? ' *' : ''}</span>
-              {field.type === 'textarea'
-                ? <textarea rows={7} required={field.required} value={profile[field.name] ?? ''} placeholder={field.placeholder || ''} onChange={event => change(field.name, event.target.value)} />
-                : <input type={field.type || 'text'} required={field.required} value={profile[field.name] ?? ''} placeholder={field.placeholder || ''} onChange={event => change(field.name, event.target.value)} />}
+              {field.type === 'checkbox'
+                ? <input name={field.name} type="checkbox" checked={profile[field.name] ?? true} onChange={event => change(field.name, event.target.checked)} />
+                : field.type === 'textarea'
+                ? <textarea rows={7} required={field.required} value={profile[field.name] ?? (field.type === 'checkbox' ? true : '')} placeholder={field.placeholder || ''} onChange={event => change(field.name, event.target.value)} />
+                : <input type={field.type || 'text'} required={field.required} value={profile[field.name] ?? (field.type === 'checkbox' ? true : '')} placeholder={field.placeholder || ''} onChange={event => change(field.name, event.target.value)} />}
               {field.help && <small className="cms-field-help">{field.help}</small>}
             </label>
           ))}

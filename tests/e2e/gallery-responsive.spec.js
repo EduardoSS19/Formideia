@@ -773,12 +773,21 @@ test('links de referências têm contraste legível no tema claro sem hover', as
 
 
 test('fechar o foco em diferentes pontos do zoom sempre devolve a miniatura ao mesmo retângulo', async ({ page }) => {
-  await abrirPortfolio(page)
   await page.setViewportSize({ width: 390, height: 844 })
+  await abrirPortfolio(page)
+  // Finish responsive layout and font loading before recording coordinates.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
   const card = page.locator('.galeria-grade-global .obra').first()
   const trigger = card.locator('.obra-zoom-trigger')
   const dialog = page.getByLabel('Visualização ampliada de Ruído cromático')
   const imagem = dialog.locator('.obra-focus-imagem')
+
+  // Read geometry and scroll in the same browser frame; separate protocol
+  // calls can sample different frames during the focus/scroll restoration.
+  const documentRect = () => trigger.evaluate(element => {
+    const rect = element.getBoundingClientRect()
+    return { x: rect.x + window.scrollX, y: rect.y + window.scrollY, width: rect.width, height: rect.height }
+  })
 
   for (const atraso of [90, 260, 430]) {
     await trigger.click()
@@ -787,8 +796,7 @@ test('fechar o foco em diferentes pontos do zoom sempre devolve a miniatura ao m
     // A abertura centraliza o card antes do foco; a referência correta é
     // a miniatura já centralizada, imediatamente antes de iniciar o retorno.
     await aguardarQuadroEstavel(trigger)
-    const antes = await trigger.boundingBox()
-    const scrollAntes = await page.evaluate(() => window.scrollY)
+    const antes = await documentRect()
     await dialog.getByRole('button', { name: 'Fechar visualização' }).click()
     await expect(dialog).not.toHaveAttribute('open', '')
     await expect.poll(() => imagem.evaluate(element => ({
@@ -797,13 +805,12 @@ test('fechar o foco em diferentes pontos do zoom sempre devolve a miniatura ao m
       animations: element.getAnimations().length,
     }))).toEqual({ transform: 'none', clipPath: 'none', animations: 0 })
     await aguardarQuadroEstavel(trigger)
-    const depois = await trigger.boundingBox()
-    const scrollDepois = await page.evaluate(() => window.scrollY)
+    const depois = await documentRect()
     expect(depois).not.toBeNull()
     expect(Math.abs(depois.x - antes.x)).toBeLessThanOrEqual(1)
     // O desbloqueio do body no Safari/Chromium pode ajustar a rolagem da janela.
     // Compare a coordenada no documento, não a posição transitória na viewport.
-    expect(Math.abs((depois.y + scrollDepois) - (antes.y + scrollAntes))).toBeLessThanOrEqual(1)
+    expect(Math.abs(depois.y - antes.y)).toBeLessThanOrEqual(1)
     expect(Math.abs(depois.width - antes.width)).toBeLessThanOrEqual(1)
     expect(Math.abs(depois.height - antes.height)).toBeLessThanOrEqual(1)
   }

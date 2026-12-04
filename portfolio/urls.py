@@ -1,4 +1,5 @@
 from django.urls import path
+from tenancy.views import site_registry
 
 from .cms_analytics import cms_analytics
 from .cms_layout_api import cms_layout
@@ -12,6 +13,7 @@ from .views import contact, portfolio_data
 urlpatterns = [
     path("portfolio/", portfolio_data, name="portfolio-data"),
     path("contact/", contact, name="contact"),
+    path("cms/sites/", site_registry, name="cms-sites"),
     path("cms/overview/", cms_overview, name="cms-overview"),
     path("cms/media/", cms_media_library, name="cms-media-library"),
     path("cms/media/move/", cms_media_move, name="cms-media-move"),

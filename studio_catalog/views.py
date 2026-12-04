@@ -8,6 +8,7 @@ from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_http_methods, require_GET
 
 from .models import StudioTemplate
+from portfolio.models import ArtistProfile
 
 
 class StudioTemplateForm(forms.ModelForm):
@@ -125,3 +126,23 @@ def manage_template_detail(request, template_id):
         return JsonResponse({"error": "validation_error", "fields": form.errors.get_json_data()}, status=400)
     item = form.save()
     return JsonResponse({"result": _serialize(item)})
+
+
+@require_GET
+@never_cache
+def published_partners(request):
+    """List only the currently published portfolio; tenant routing is not live yet."""
+    profile = ArtistProfile.objects.order_by("pk").first()
+    if not profile or not profile.show_in_partners:
+        return JsonResponse({"results": []})
+    image_url = profile.photo_url
+    if profile.photo:
+        try:
+            image_url = profile.photo.url
+        except ValueError:
+            pass
+    return JsonResponse({"results": [{
+        "id": profile.pk, "name": profile.name, "discipline": profile.tagline,
+        "description": profile.bio[:280], "imageUrl": image_url,
+        "portfolioUrl": request.build_absolute_uri("/"),
+    }]})

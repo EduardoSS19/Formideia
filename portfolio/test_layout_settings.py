@@ -217,3 +217,49 @@ class LayoutSettingsTests(SimpleTestCase):
         self.assertFalse(is_valid_layout_setting("custom_sections", unsafe))
         unknown = [{"id": "bad-type", "type": "made-up", "title": "Outro", "intro": "", "items": []}]
         self.assertFalse(is_valid_layout_setting("custom_sections", unknown))
+
+
+    def test_legacy_portfolio_keeps_list_and_grid_as_two_gallery_experiences(self):
+        settings = normalize_layout_settings({"default_gallery_view": "lista"})
+
+        self.assertEqual(settings["presentation_mode"], "lista")
+        self.assertEqual(settings["gallery_view_count"], "2")
+        self.assertEqual(settings["gallery_secondary_mode"], "grade")
+
+    def test_legacy_grid_default_keeps_list_as_alternate_experience(self):
+        settings = normalize_layout_settings({"default_gallery_view": "grade"})
+
+        self.assertEqual(settings["presentation_mode"], "grade")
+        self.assertEqual(settings["gallery_view_count"], "2")
+        self.assertEqual(settings["gallery_secondary_mode"], "lista")
+
+    def test_new_explicit_gallery_settings_are_not_overwritten_by_legacy_fallback(self):
+        settings = normalize_layout_settings({
+            "default_gallery_view": "lista",
+            "presentation_mode": "carousel",
+            "gallery_view_count": "1",
+            "gallery_secondary_mode": "grade",
+        })
+
+        self.assertEqual(settings["presentation_mode"], "carousel")
+        self.assertEqual(settings["gallery_view_count"], "1")
+        self.assertEqual(settings["gallery_secondary_mode"], "grade")
+
+    def test_empty_existing_profile_defaults_to_legacy_list_and_grid_experiences(self):
+        settings = normalize_layout_settings({}, legacy_profile=True)
+
+        self.assertEqual(settings["presentation_mode"], "lista")
+        self.assertEqual(settings["gallery_view_count"], "2")
+        self.assertEqual(settings["gallery_secondary_mode"], "grade")
+        self.assertTrue(is_valid_layout_setting("gallery_view_count", "2"))
+        self.assertTrue(is_valid_layout_setting("gallery_secondary_mode", "grade"))
+
+
+    def test_explicit_new_presentation_mode_is_not_replaced_by_legacy_default(self):
+        settings = normalize_layout_settings({
+            "default_gallery_view": "lista",
+            "presentation_mode": "carousel",
+        })
+
+        self.assertEqual(settings["presentation_mode"], "carousel")
+        self.assertEqual(settings["gallery_view_count"], "1")
