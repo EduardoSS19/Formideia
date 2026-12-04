@@ -1,3 +1,4 @@
+import { CmsDesignHistory } from './CmsDesignHistory.jsx'
 import { useCmsDraftGuard } from './useCmsDraftGuard.js'
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -817,6 +818,7 @@ export function CmsLayoutManager(){
     return()=>window.removeEventListener('message',handleVisualEdit)
   },[visualEditing,canChange,saving,settings,previewMode,hasColumnControl,activeWorkspace,editingTheme,contentMode])
 
+  const previewRevision=raw=>{const next=normalizeLayoutSettings(raw);setSettings(next);setPreviewingPresetId(next.page_schema?.recipe||null);setPreviewSecondary(false);setContentMode('real');setIsComparingPreset(false);presetExperimentRef.current=null;closeOptionPreview();setError('');setNotice('Versão anterior carregada na prévia. Use Desfazer para voltar ao rascunho anterior. O site publicado não mudou.')}
   const restoreDraft=direction=>{const next=direction==='undo'?history.past.at(-1):history.future[0];if(!next)return;dispatchHistory({type:direction});setPreviewingPresetId(next.page_schema?.recipe||null);setPreviewSecondary(false);setIsComparingPreset(false);presetExperimentRef.current=null;closeOptionPreview()}
   useEffect(()=>{const key=event=>{if(!focusMode||event.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=false])'))return;if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){event.preventDefault();setCommandOpen(true)}else if(canChange&&!saving&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'){event.preventDefault();restoreDraft(event.shiftKey?'redo':'undo')}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[focusMode,canChange,saving,history])
   const workspaceNames=[['models','Modelos','Escolha a base','▦'],['identity','Identidade','Cores e fontes','◉'],['composition','Composição','Tamanho e posição','▤'],['experience','Experiência','Navegação e galerias','↔'],['content','Conteúdo','Elementos visíveis','☷']]
@@ -840,6 +842,7 @@ export function CmsLayoutManager(){
           <div className="cms-layout-section-heading"><div><p className="cms-eyebrow">PONTO DE PARTIDA</p><h2>Modelos de site</h2></div><span className="cms-layout-preset-count">{LAYOUT_PRESETS.length} modelos · {GALLERY_VIEW_OPTIONS.length} formas de galeria · 7 navegações</span></div>
           <p className="cms-layout-help">Cada modelo parte de uma direção artística própria: composição, tipografia, ritmo, galeria e navegação. Escolha o ponto de partida e personalize o restante. Nada é publicado até salvar.</p>
           {!saved.page_schema&&<div className="cms-layout-help"><strong>Design original do seu site</strong><p>Seu site publicado permanece na estrutura original até você salvar um novo modelo.</p>{settings.page_schema&&<button type="button" className="cms-secondary-link" onClick={()=>{if(window.confirm('Voltar ao design original e descartar alterações ainda não salvas?'))discard()}}>Voltar ao design original</button>}</div>}
+          <CmsDesignHistory onPreview={previewRevision} disabled={!canChange||saving} versionKey={saved}/>
           <div className="cms-model-filters"><label>O que você quer alcançar?<select value={goal} onChange={event=>{setGoal(event.target.value);setModelFamily('all')}}>{GOALS.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><label>Tipo de site<select value={modelFamily} onChange={event=>setModelFamily(event.target.value)}>{SITE_FAMILIES.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><label>Buscar modelos<input value={modelSearch} onChange={event=>setModelSearch(event.target.value)} placeholder="Ex.: consultoria, fotografia"/></label></div>
           {previewingPreset?.order&&<button type="button" className="cms-secondary-link" onClick={addRecommendedSections} disabled={!canChange||saving}>Adicionar seções recomendadas</button>}
           {!visibleModels.length&&<p>Nenhum modelo encontrado. Experimente outra busca.</p>}
