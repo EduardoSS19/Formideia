@@ -28,6 +28,7 @@ class ArtistProfile(models.Model):
     instagram_url = models.URLField("Instagram", max_length=500, blank=True)
     contact_email = models.EmailField("e-mail de contato", blank=True)
     contact_form_url = models.URLField("endpoint do formulário", max_length=500, blank=True)
+    show_in_partners = models.BooleanField("exibir na página de parceiros", default=True, help_text="Permite que seu portfólio apareça na página pública de parceiros da plataforma. Você pode desativar quando quiser.")
 
     class Meta:
         verbose_name = "perfil do portfólio"
