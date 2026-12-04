@@ -1245,3 +1245,20 @@
  .cms-layout-focus-mode .cms-layout-canvas-toolbar.mobile-tools-open>.cms-editor-hint{display:none}
  .cms-layout-focus-mode>.cms-focus-rail .cms-focus-rail-symbol svg{width:20px;height:20px}
 }
+
+/* Real model thumbnails render the same synthetic site as the full demo. */
+.cms-model-rendered-card{position:relative;display:block;width:100%;min-width:0;aspect-ratio:16/10;overflow:hidden;isolation:isolate;padding:0;border:1px solid var(--cms-line,#444a40);border-radius:9px;background:var(--cms-panel-2,#262a24);cursor:pointer}
+.cms-model-rendered-card iframe{position:absolute;inset:0;width:1100px;height:688px;transform-origin:top left;pointer-events:none;border:0;background:#f5f2eb}
+.cms-model-render-placeholder{position:absolute;inset:0;display:grid;place-items:center;color:var(--cms-muted);font-size:12px}
+.cms-model-render-action{position:absolute;bottom:9px;right:9px;z-index:1;padding:6px 10px;border-radius:7px;background:#171b17e8;color:#fff;font-size:12px;box-shadow:0 2px 8px #0004}
+.cms-model-rendered-card:is(:hover,:focus-visible){outline:2px solid var(--cms-focus,#b6c58d);outline-offset:2px}
+.cms-start-paths{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.cms-start-path{display:grid;grid-template-rows:auto auto 1fr auto;gap:10px;padding:14px;border:1px solid var(--cms-line,#444a40);border-radius:14px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.cms-start-path:is(:hover,:focus-visible){border-color:var(--cms-focus,#b6c58d);outline:1px solid var(--cms-focus,#b6c58d)}
+.cms-start-path strong{font-size:17px;line-height:1.3}.cms-start-path small{color:var(--cms-muted,#aaa99f);line-height:1.5}
+.cms-start-path-illustration{height:112px;border:1px solid var(--cms-line,#444a40);border-radius:8px;background:#b6c58d12}
+.cms-start-path-template{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:12px 1fr 1fr;padding:12px;gap:6px}
+.cms-start-path-template i{background:#b6c58d70;border-radius:3px}.cms-start-path-template i:first-child{grid-column:1/-1}.cms-start-path-template i:nth-child(2){grid-row:span 2}
+.cms-start-path-blank{display:grid;place-items:center;border-style:dashed;color:var(--cms-focus,#b6c58d);font-size:32px}
+.cms-start-path-link{color:var(--cms-focus,#b6c58d);font-weight:600;font-size:13px}
+@media(max-width:480px){.cms-start-paths{grid-template-columns:1fr}.cms-start-path-illustration{height:76px}}

@@ -79,3 +79,6 @@
 .visual-editor-focused-canvas .visual-editor-structure-actions{position:static}
 .visual-editor-panel .visual-context-hint{font-size:11px;line-height:1.4;margin:4px 0 8px}
 @media(max-width:600px){.visual-editor-focused-canvas .visual-editor-panel{width:calc(100% - 16px);max-height:50dvh}.visual-editor-focused-canvas .visual-editor-panel header>button{min-width:44px;min-height:44px}}
+
+.visual-empty-canvas{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(310px,calc(100% - 36px));box-sizing:border-box;pointer-events:auto;padding:22px;border:1px dashed #b5d897;border-radius:12px;background:#1b211c;color:#eaece6;text-align:center;box-shadow:0 8px 22px #0004}
+.visual-empty-canvas strong{font-size:19px}.visual-empty-canvas p{font-size:13px;line-height:1.5;color:#b4c0ae}.visual-empty-canvas button{background:#b5d897;color:#172316;font-weight:700;text-align:center}
