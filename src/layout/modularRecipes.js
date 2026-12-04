@@ -32,6 +32,7 @@ export function mergeRecipe(existing,preset){
  const used=new Set()
  const sections=[]
  const oldRecipe=recipeSchema({id:existing.recipe})
+ const otherPageTypes=new Set(existing.pages.filter(p=>p.id!==home.id).flatMap(p=>p.sections.map(s=>s.type)))
  const sameSettings=(a,b)=>Object.keys(a||{}).length===Object.keys(b||{}).length&&Object.keys(a||{}).every(key=>a[key]===b?.[key])
  const isUntouchedScaffold=section=>section.seeded===true&&!section.items?.length&&oldRecipe?.pages[0].sections.some(block=>block.type===section.type&&sameSettings(block.settings,section.settings))
  const requiredTypes=new Set(next.pages[0].sections.map(block=>block.type))
@@ -43,7 +44,7 @@ export function mergeRecipe(existing,preset){
    used.add(previous.id)
    // Recipe changes structural variants, but authored fields and content remain.
    sections.push({...previous,settings:{...block.settings,...previous.settings,...(block.type==='hero'?{variant:block.settings.variant,background_style:block.settings.background_style||'none'}:['about','contact','footer'].includes(block.type)?{layout:block.settings.layout}:{})}})
-  }else if(retained.length+sections.filter(s=>!retained.some(old=>old.id===s.id)).length<40){
+  }else if(!otherPageTypes.has(block.type)&&retained.length+sections.filter(s=>!retained.some(old=>old.id===s.id)).length<40){
    sections.push({...block,id:home.sections.some(s=>s.id===block.id)?takeId(block.type):block.id})
   }
  }
