@@ -1234,7 +1234,6 @@ test('CMS acessível: mobile prioriza prévia e abre ajustes por toque',async({p
  await expect(editor.getByRole('button',{name:'Salvar design'})).toBeVisible()
 })
 
-
 test('edição visual de botão contextual preserva navegação em modo visitante',async({page})=>{
  let saved=null
  const settings={page_schema:{version:1,engine:'modular',pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'chamada',type:'cta',settings:{title:'Vamos conversar',cta_label:'Fale conosco',cta_url:'#contato'}},{id:'contato',type:'contact',settings:{title:'Contato'}}]}]}}
@@ -1272,6 +1271,7 @@ test('edição visual de imagem atualiza fonte, descrição e legenda no rascunh
  let saved=null
  const settings={page_schema:{version:1,engine:'modular',pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'foto',type:'image',settings:{image_url:'/static/old.jpg',alt:'Foto original',caption:'Legenda original'}}]}]}}
  await mockDashboard(page)
+ await page.route('**/api/cms/media/reusable/?*',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({results:[{url:'/static/library.jpg',title:'Imagem da biblioteca'}]})}))
  await page.route('**/api/cms/layout/',route=>{
   if(route.request().method()==='PATCH')saved=route.request().postDataJSON()
   return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:saved||settings,permissions:{canChange:true}})})
@@ -1295,7 +1295,14 @@ test('edição visual de imagem atualiza fonte, descrição e legenda no rascunh
  await caption.fill('Nova legenda')
  await caption.press('Tab')
  await expect(frame.locator('#foto figcaption')).toHaveText('Nova legenda')
+ await panel.getByRole('button',{name:'Escolher imagem da biblioteca'}).click()
+ const library=page.getByRole('dialog',{name:'Biblioteca de imagens'})
+ await expect(library).toBeVisible()
+ await library.getByRole('button',{name:'Imagem da biblioteca',exact:true}).click()
+ await expect(library).toHaveCount(0)
+ await expect(frame.locator('#foto img')).toHaveAttribute('src','/static/library.jpg')
  expect(saved).toBeNull()
  await page.getByRole('button',{name:'Salvar design',exact:true}).click()
  await expect.poll(()=>saved?.page_schema?.pages[0]?.sections[0]?.settings?.alt).toBe('Nova descrição')
+ expect(saved.page_schema.pages[0].sections[0].settings.image_url).toBe('/static/library.jpg')
 })
