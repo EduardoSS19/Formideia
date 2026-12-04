@@ -1906,3 +1906,22 @@
 @media(max-width:700px){.cms-creative-launch{grid-template-columns:minmax(0,1fr);gap:8px}.cms-creative-illustration{min-height:125px}.cms-creative-window{max-width:190px}.cms-creative-copy .cms-primary-button{width:100%;justify-content:space-between}.cms-creative-swatch{right:14%}}
 
 .cms-library-prerequisite{border:1px solid #626c4d;border-radius:9px;padding:14px 16px;margin:0 0 16px;display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:12px;background:#242a20}.cms-library-prerequisite p{flex:1 1 220px;font-size:14px;line-height:1.5;color:var(--cms-muted);margin:0}.cms-library-prerequisite button{min-height:44px}
+
+
+/* Task finder: native dialog supplies a modal focus boundary and Escape. */
+.cms-quick-help{box-sizing:border-box;width:min(600px,calc(100% - 28px));max-height:calc(100dvh - 28px);overflow:auto;border:1px solid #565d4b;border-radius:16px;background:#1b2018;color:#f0eee6;padding:24px;box-shadow:0 24px 90px #0008;font:inherit}
+.cms-quick-help::backdrop{background:#080a07bf}
+.cms-quick-help header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:20px}
+.cms-quick-help h2{font-size:clamp(23px,5vw,32px);letter-spacing:-.04em;line-height:1.2;margin:0}
+.cms-quick-help header button{flex-shrink:0;width:44px;height:44px;border:1px solid #565d4b;background:transparent;color:inherit;border-radius:8px;font-size:22px;cursor:pointer}
+.cms-help-search{display:grid;gap:8px;font-size:14px;color:#d5dfac}
+.cms-help-search input{width:100%;min-height:48px;border:1px solid #666e59;border-radius:8px;background:#10140e;color:#f0eee6;font:inherit;font-size:16px;padding:12px}
+.cms-help-results{display:grid;gap:7px;margin:16px 0}
+.cms-help-results button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;text-align:left;background:#242b20;border:1px solid #434b39;border-radius:8px;color:inherit;cursor:pointer;min-height:48px}
+.cms-help-results button:hover{border-color:#c9d39a}
+.cms-help-results button>span:first-child{display:grid;gap:4px;min-width:0}
+.cms-help-results strong{font-size:14px}.cms-help-results small{font-size:13px;line-height:1.5;color:#c2c6b7}
+.cms-help-faq{border-top:1px solid #434b39;padding:12px 0;font-size:14px;line-height:1.55}
+.cms-help-faq summary{cursor:pointer;min-height:32px;font-weight:650;color:#d5dfac}.cms-help-faq p{color:#c2c6b7;margin:8px 0}
+.cms-quick-help :focus-visible{outline:2px solid #d5dfac;outline-offset:3px}
+@media(max-width:560px){.cms-quick-help{padding:16px}.cms-help-results button{padding:10px}.cms-help-trigger{min-height:44px}}
