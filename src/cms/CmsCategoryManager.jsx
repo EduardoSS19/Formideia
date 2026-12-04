@@ -1,3 +1,4 @@
+import { useCmsDraftGuard } from './useCmsDraftGuard.js'
 import { useCallback, useEffect, useState } from 'react'
 import { useCmsConfirm } from './useCmsConfirm.jsx'
 
@@ -140,6 +141,7 @@ export function CmsCategoryManager({
   const animationPreviewDescription = animationPreviewWork?.description || animationPreviewWork?.detail || 'Uma composição de cores, gestos e camadas. Esta imagem demonstrativa permite perceber o efeito mesmo antes de cadastrar obras nesta categoria.'
 
   const hasOrderChanges = categoryWorks.length === savedCategoryWorks.length && categoryWorks.some((item, index) => item.id !== savedCategoryWorks[index]?.id)
+  useCmsDraftGuard(hasOrderChanges || (editing ? title!==editing.title || key!==editing.key : Boolean(title.trim()||key.trim())) || Boolean(animationCategory && animation!==(animationCategory.animation||'obra')), saving)
 
   const persistWorkOrder = next => {
     setCategoryWorks(next)
