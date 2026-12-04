@@ -1075,3 +1075,32 @@
 .cms-history-body li>div{display:grid;gap:4px}
 .cms-history-body li strong{font-size:13px}
 .cms-history-body button{min-height:44px;border:1px solid #626c4d;background:var(--cms-panel-2,#20211d);color:var(--cms-text,#f0eee6);border-radius:7px;font-size:13px;cursor:pointer;padding:8px}
+
+/* Touch-first editor: canvas, bottom navigation and a full-width inspector. */
+.cms-mobile-tools-toggle{display:none!important}
+.cms-mobile-editor-tools{display:contents}
+@media(max-width:900px){
+ .cms-layout-focus-mode .cms-layout-focus-header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding:8px max(8px,env(safe-area-inset-right)) 8px max(8px,env(safe-area-inset-left))}
+ .cms-layout-focus-mode .cms-layout-focus-title{display:flex;flex-wrap:nowrap;min-width:0}
+ .cms-layout-focus-mode .cms-layout-focus-title>button{max-width:90px;font-size:11px;min-height:44px}
+ .cms-layout-focus-mode .cms-layout-focus-actions{width:auto;display:flex;flex-wrap:nowrap;align-items:center}
+ .cms-layout-focus-mode .cms-layout-focus-actions>button{min-height:44px;padding:8px;font-size:12px}
+ .cms-layout-focus-mode .cms-mobile-tools-toggle{display:block!important}
+ .cms-layout-focus-mode .cms-mobile-editor-tools{display:none}
+ .cms-layout-focus-mode .cms-mobile-editor-tools.is-open{display:flex;position:absolute;right:8px;top:100%;z-index:45;gap:6px;padding:8px;border:1px solid var(--cms-line);border-radius:10px;background:var(--cms-panel,#191a17)}
+ .cms-layout-focus-mode .cms-mobile-editor-tools button{min-width:44px;min-height:44px}
+ .cms-layout-focus-mode .cms-layout-focus-header{position:relative;z-index:40}
+ .cms-layout-focus-mode>.cms-focus-rail{padding:4px 4px max(4px,env(safe-area-inset-bottom));gap:2px;overflow-x:auto;justify-content:flex-start}
+ .cms-layout-focus-mode>.cms-focus-rail button{flex:1 0 56px;min-height:56px}
+ .cms-layout-focus-mode>.cms-focus-rail button small{display:none}
+ .cms-layout-focus-mode>.cms-layout-workspace{inset:auto 0 0;width:100%;max-height:85%;height:auto;border-radius:16px 16px 0 0;border-top:1px solid var(--cms-line);box-shadow:0 -10px 32px #0008;padding:12px;overflow-y:auto;overscroll-behavior:contain}
+ .cms-layout-focus-mode .cms-focus-panel-heading{top:-12px;padding:8px 0}
+ .cms-layout-focus-mode .cms-focus-panel-heading button{min-width:44px;min-height:44px}
+ .cms-layout-focus-mode>.cms-layout-workspace :is(button,select,input:not([type=radio]):not([type=checkbox])){min-height:44px}
+ .cms-layout-focus-mode>.cms-layout-workspace :is(input:not([type=radio]):not([type=checkbox]),select,textarea){font-size:16px}
+ .cms-layout-focus-mode .cms-layout-canvas-toolbar:not(.mobile-tools-open)>:not([aria-label="Dispositivo da prévia completa"]){display:none}
+ .cms-layout-focus-mode .cms-layout-canvas-toolbar:not(.mobile-tools-open){max-height:none;justify-content:center;overflow:visible}
+ .cms-layout-focus-mode .cms-layout-canvas-toolbar.mobile-tools-open{max-height:42dvh}
+ .cms-layout-focus-mode .cms-layout-canvas-toolbar button{min-height:44px}
+ .cms-layout-focus-mode .cms-layout-preview-caption{display:none}
+}
