@@ -94,7 +94,7 @@
 /* Inactive floating section inspector reveals the preview underneath. */
 @media(hover:hover) and (pointer:fine){
  .visual-editor-ui .visual-editor-panel{opacity:1;transition:opacity 140ms ease;}
- .visual-editor-ui .visual-editor-panel:not(:hover):not(:focus-within){opacity:.2;transition:opacity 220ms ease 180ms;}
- .visual-editor-ui .visual-editor-panel:hover,.visual-editor-ui .visual-editor-panel:focus-within{opacity:1;transition:opacity 80ms ease;}
+ .visual-editor-ui .visual-editor-panel[data-faded=true]:not(:hover):not(:has(:focus-visible,input:focus,textarea:focus,select:focus,[contenteditable=true]:focus)){opacity:.2;transition:opacity 220ms ease 180ms;}
+ .visual-editor-ui .visual-editor-panel:hover,.visual-editor-ui .visual-editor-panel:has(:focus-visible,input:focus,textarea:focus,select:focus,[contenteditable=true]:focus){opacity:1;transition:opacity 80ms ease;}
 }
 @media(prefers-reduced-motion:reduce){.visual-editor-ui .visual-editor-panel{transition:none!important}}
