@@ -1,0 +1,6 @@
+Você solicitou a redefinição de senha da sua conta Studio.
+
+Para criar uma nova senha, acesse:
+{{ protocol }}://{{ domain }}{% url 'studio-reset-confirm' uidb64=uid token=token %}
+
+Se não solicitou a recuperação, ignore esta mensagem. Sua senha atual continuará válida.
