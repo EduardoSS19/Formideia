@@ -73,9 +73,9 @@ const LAYOUT_PREVIEW_CHOICES = {
   section_spacing: ['compact', 'comfortable', 'spacious'],
   gallery_columns: ['2', '3', '4'],
   default_gallery_view: ['lista', 'grade'],
-  presentation_mode: ['editorial', 'lista', 'grade', 'carousel', 'immersive', 'masonry', 'filmstrip', 'timeline', 'stack', 'spotlight', 'brutalist', 'museum', 'cinematic', 'swiss', 'tattoo-book'],
+  presentation_mode: ['editorial', 'lista', 'grade', 'carousel', 'immersive', 'masonry', 'filmstrip', 'timeline', 'stack', 'spotlight', 'brutalist', 'museum', 'cinematic', 'swiss', 'tattoo-book', 'curtain-reveal', 'page-turn', 'scroll-layers', 'accordion-gallery', 'polaroid', 'diptych'],
   gallery_view_count: ['1', '2'],
-  gallery_secondary_mode: ['editorial', 'lista', 'grade', 'carousel', 'immersive', 'masonry', 'filmstrip', 'timeline', 'stack', 'spotlight', 'brutalist', 'museum', 'cinematic', 'swiss', 'tattoo-book'],
+  gallery_secondary_mode: ['editorial', 'lista', 'grade', 'carousel', 'immersive', 'masonry', 'filmstrip', 'timeline', 'stack', 'spotlight', 'brutalist', 'museum', 'cinematic', 'swiss', 'tattoo-book', 'curtain-reveal', 'page-turn', 'scroll-layers', 'accordion-gallery', 'polaroid', 'diptych'],
   navigation_mode: ['curtain', 'dropdown', 'sidebar', 'rail', 'dock', 'index', 'topbar'],
   heading_font: ['fraunces', 'playfair', 'space-grotesk', 'cormorant', 'archivo-black'],
   body_font: ['dm-sans', 'manrope', 'ibm-plex', 'lora', 'source-sans'],
@@ -1108,6 +1108,7 @@ export default function App() {
       <div className="site-shell composer-shell" {...layoutAttributes}>
         {isLayoutPreview && !isCompactLayoutPreview && <div className="layout-preview-banner" role="status">PRÉVIA DE COMPOSIÇÃO · {conteudo.previewContentMode==='fill'?'conteúdo real + exemplos':conteudo.previewContentMode==='example'?'conteúdo fictício':'meu conteúdo'} · não publicado</div>}
         {layout.page_schema.engine!=='modular'&&<FundoFantasma frames={conteudo.frames} />}
+        {layout.page_schema.engine==='modular'&&['atmosphere','horizon','strata'].includes(layout.page_schema.recipe)&&<FundoFantasma frames={conteudo.frames.length?conteudo.frames:(isLayoutPreview?(conteudo.categorias||[]).flatMap(c=>c.obras||[]).map(w=>w.imagem).filter(v=>typeof v==='string'&&v):[])}/>}
         <PageRenderer pages={layout.page_schema.pages} data={{...conteudo, sobre, layout}} preview={isLayoutPreview} renderCustomSection={(section,id)=><PortfolioCustomSections key={id} sections={[{...section,id}]} preview={isLayoutPreview} examples={conteudo.previewSectionExamples} contentMode={conteudo.previewContentMode}/>}/>
         {visualEditing&&isLayoutPreview&&<VisualEditor layout={layout} focusedCanvas={visualFocus} contentMode={conteudo.previewContentMode}/>}
       </div>
