@@ -8,7 +8,7 @@ from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_http_methods, require_GET
 
 from .models import StudioTemplate
-from portfolio.models import ArtistProfile
+from portfolio.tenant_content import legacy_profile
 
 
 class StudioTemplateForm(forms.ModelForm):
@@ -132,7 +132,7 @@ def manage_template_detail(request, template_id):
 @never_cache
 def published_partners(request):
     """List only the currently published portfolio; tenant routing is not live yet."""
-    profile = ArtistProfile.objects.order_by("pk").first()
+    profile = legacy_profile()
     if not profile or not profile.show_in_partners:
         return JsonResponse({"results": []})
     image_url = profile.photo_url
