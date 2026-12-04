@@ -30,7 +30,7 @@ def cms_reusable_images(request):
         candidates.extend((work.title + " · foto " + str(item.position + 1), _image_url(item.image, "")) for item in work.gallery_images.all())
         for title, url in candidates:
             if url and url.startswith(("https://", "http://", "/media/", "/static/")):
-                results.append({"title": title, "url": request.build_absolute_uri(url)})
+                results.append({"title": title, "url": url})
             if len(results) >= 150:
                 return JsonResponse({"results": results, "limited": True})
     return JsonResponse({"results": results, "limited": False})
