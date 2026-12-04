@@ -162,3 +162,29 @@
 .modular-site .variant-pathway{grid-template-columns:minmax(0,1fr)}.variant-pathway .signature-index{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));counter-reset:steps}.variant-pathway .signature-index a{display:flex;flex-direction:column;align-items:flex-start;min-height:100px;border:1px solid var(--linha);border-radius:30px 8px 8px 8px;padding:16px;background:var(--azul-medio)}.variant-pathway .signature-index small{font-size:24px}
 .modular-site .variant-stage{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);border-block:4px solid currentColor}.variant-stage .signature-copy h1{font-size:clamp(2rem,9cqi,8rem);line-height:.93}.variant-stage .signature-visual{border-inline-start:2px solid currentColor;padding:16px}.variant-stage .signature-visual .modular-media{aspect-ratio:1}
 @container(max-width:720px){.modular-site .modular-hero:is(.variant-atlas,.variant-console,.variant-market,.variant-newspaper,.variant-orbit,.variant-projection,.variant-blueprint,.variant-pathway,.variant-stage){grid-template-columns:minmax(0,1fr)!important;min-height:0}.signature-index{grid-template-columns:minmax(0,1fr)!important}.variant-stage .signature-visual{border-inline-start:0}}
+
+/* Novel collection experiences; all share the same media and item-detail renderer. */
+.composer-site.modular-site .gallery-contact-sheet .modular-contact-sheet{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)!important}
+.modular-sheet-index{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,92px),1fr));gap:8px;min-width:0;align-content:start}
+.modular-sheet-index button{display:grid;gap:5px;min-width:0;max-width:100%;padding:5px;border:1px solid var(--linha);background:var(--azul-medio);color:inherit;text-align:left;overflow-wrap:anywhere;font:inherit;cursor:pointer}
+.modular-sheet-index button[aria-pressed=true]{outline:2px solid currentColor;outline-offset:-2px}
+.modular-sheet-index img{width:100%;aspect-ratio:1;object-fit:contain}
+.modular-sheet-index span{font-size:.72rem;line-height:1.35}
+.modular-archive>details{min-width:0;border-block-end:1px solid var(--linha);padding:8px 0}
+.modular-archive>details>summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;cursor:pointer;padding:10px;list-style:none;overflow-wrap:anywhere}
+.modular-archive>details>summary::-webkit-details-marker{display:none}
+.modular-archive>details[open]>summary>span:last-child{transform:rotate(45deg)}
+.modular-archive>details>.modular-work{margin:12px 0}
+.composer-site.modular-site .gallery-diptych .modular-works.obras-lista{grid-template-columns:repeat(12,minmax(0,1fr))!important}
+.modular-site .gallery-diptych .modular-work:nth-child(4n+1),.modular-site .gallery-diptych .modular-work:nth-child(4n){grid-column:span 8}
+.modular-site .gallery-diptych .modular-work:nth-child(4n+2),.modular-site .gallery-diptych .modular-work:nth-child(4n+3){grid-column:span 4}
+.modular-site .gallery-diptych .modular-work:last-child:nth-child(odd){grid-column:1/-1}
+.modular-site .gallery-diptych .modular-media{aspect-ratio:var(--portfolio-artwork-ratio,4/5)}
+.modular-site .gallery-diptych .modular-work:nth-child(4n+1) .modular-media,.modular-site .gallery-diptych .modular-work:nth-child(4n) .modular-media{aspect-ratio:var(--portfolio-artwork-ratio,16/10)}
+/* Keep flex/grid children and long labels inside the actual containing section. */
+.composer-site.modular-site :is(.composer-section,.composer-section header,.composer-business-items,.composer-business-items article,.composer-business-items article>div,.signature-copy,.signature-visual,.signature-index,.signature-index a,.modular-gallery-header>div,.modular-collection,.modular-work-copy,.modular-work,.modular-spotlight-index,.modular-archive>details){box-sizing:border-box;min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere}
+.composer-site.modular-site :is(.composer-section img,.composer-section video,.composer-section iframe){max-inline-size:100%}
+.composer-site.modular-site :is(h1,h2,h3,p,summary,dt,dd,a,button){overflow-wrap:anywhere;min-inline-size:0}
+.composer-site.modular-site .modular-media-controls{max-width:calc(100% - .8rem);box-sizing:border-box;flex-wrap:wrap}
+.composer-site.modular-site .signature-chapters{max-inline-size:100%}
+@container(max-width:680px){.composer-site.modular-site .gallery-contact-sheet .modular-contact-sheet,.composer-site.modular-site .gallery-diptych .modular-works.obras-lista{grid-template-columns:minmax(0,1fr)!important}.composer-site.modular-site .gallery-diptych .modular-work{grid-column:1!important}}

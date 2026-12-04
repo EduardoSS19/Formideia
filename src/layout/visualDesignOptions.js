@@ -1,3 +1,5 @@
+export const MODULAR_ONLY_GALLERY_MODES=new Set(["contact-sheet","accordion-gallery","diptych"])
+export const supportsGalleryMode=(mode,schema)=>!MODULAR_ONLY_GALLERY_MODES.has(mode)||schema?.engine==='modular'
 export const GALLERY_VIEW_OPTIONS = [
   ['editorial','Editorial','Leitura vertical tradicional'],
   ['lista','Lista editorial','Obras em sequência com espaço para contexto'],
@@ -14,6 +16,9 @@ export const GALLERY_VIEW_OPTIONS = [
   ['cinematic','Cinematográfico','Abertura em tela cheia e sequência visual panorâmica'],
   ['swiss','Grid suíço','Sistema tipográfico modular e composição rigorosa'],
   ['tattoo-book','Flashbook','Catálogo de flashes com linguagem de estúdio e disponibilidade'],
+  ["contact-sheet","Mesa de seleção","Miniaturas navegáveis e uma obra ativa em tamanho amplo."],
+  ["accordion-gallery","Arquivo expansível","Abra fichas de projetos individualmente para explorar detalhes."],
+  ["diptych","Dípticos","Sequência de pares com proporções alternadas e respiro editorial."],
 ]
 // Only modes whose public renderer consumes gallery_columns expose this field.
 export const EXPLORABLE_SECTION_TYPES=new Set(['gallery','tattoo-flash'])

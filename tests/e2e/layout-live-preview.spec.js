@@ -777,7 +777,7 @@ test('largura, posição e enquadramento são alterações reais e não apenas a
 })
 
 test('explorações renderizam os blocos reais de todos os modelos com coleção',async({page})=>{
- test.setTimeout(120000)
+ test.setTimeout(240000)
  await openLiveLayoutPreview(page)
  await page.setViewportSize({width:1440,height:900})
  const horizontal=new Set(['carousel','filmstrip','cinematic'])
@@ -813,5 +813,36 @@ test('coleção assinatura possui nove direções reais e navegação para seç�
   await expect(hero.locator('.signature-index a').first()).toBeVisible()
   const href=await hero.locator('.signature-index a').first().getAttribute('href')
   await expect(page.locator(href)).toBeAttached()
+ }
+})
+
+test('novas explorações preservam o conteúdo, permitem selecionar e cabem em telas estreitas',async({page})=>{
+ test.setTimeout(90000)
+ await openLiveLayoutPreview(page)
+ const model=LAYOUT_PRESETS.find(item=>item.id==='atlas-explorer')
+ const schema=buildPresetPageSchema(model)
+ for(const width of [1440,768,390]){
+  await page.setViewportSize({width,height:900})
+  for(const mode of ['contact-sheet','accordion-gallery','diptych']){
+   await sendSettings(page,{...model.settings,page_schema:schema,presentation_mode:mode,gallery_view_count:'1'},'page',mode,false,model.id)
+   const gallery=page.locator('.modular-gallery').first()
+   await expect(gallery).toHaveAttribute('data-gallery-experience',mode)
+   const collection=gallery.locator('.modular-collection').first()
+   await expect(collection.locator('.modular-work').first()).toBeVisible()
+   if(mode==='contact-sheet'){
+    const buttons=collection.getByRole('group',{name:'Selecionar item da coleção'}).getByRole('button')
+    await expect(buttons.first()).toHaveAttribute('aria-pressed','true')
+    if(await buttons.count()>1){await buttons.nth(1).click();await expect(buttons.nth(1)).toHaveAttribute('aria-pressed','true')}
+   }
+   if(mode==='accordion-gallery'){
+    const detail=collection.locator('.modular-archive>details').first()
+    await expect(detail).toHaveAttribute('open','')
+    await detail.locator('summary').click()
+    await expect(detail).not.toHaveAttribute('open','')
+    await detail.locator('summary').click()
+    await expect(detail.locator('.modular-work')).toBeVisible()
+   }
+   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true)
+  }
  }
 })
