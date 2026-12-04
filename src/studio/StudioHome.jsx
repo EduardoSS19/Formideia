@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import './StudioHome.css'
+import {modelPreviewBase,useModelCaptures} from '../layout/modelCaptures.js'
 import { LAYOUT_PRESETS, studioDemoUrl } from '../layout/layoutPresets.js'
 import { SITE_FAMILIES, SITE_BLOCKS } from '../layout/siteLibrary.js'
 import { ADAPTIVE_VARIANTS } from '../layout/adaptiveLibrary.js'
@@ -32,6 +33,14 @@ function ModelArtwork({ shape, index }) {
   </div>
 }
 
+function StudioModelCaptures({item,index,onOpen}){
+ const [captures,setCaptures]=useModelCaptures(item.id)
+ const [active,setActive]=useState(0)
+ const slide=captures[active%captures.length]
+ if(!slide)return item.demo?<button className="studio-model-fallback" type="button" onClick={onOpen}>Visualizar site completo ↗</button>:<ModelArtwork shape={item.shape} index={index}/>
+ const step=direction=>setActive(current=>(current+direction+captures.length)%captures.length)
+ return <div className="studio-capture-carousel" aria-label={'Capturas de '+item.name}><div className="studio-capture-media"><button className="studio-capture-image" type="button" onClick={onOpen} aria-label={'Explorar site completo de '+item.name}><img src={modelPreviewBase+slide.file} alt={slide.title} loading="lazy" onError={()=>setCaptures([])}/></button>{captures.length>1&&<><button type="button" className="studio-capture-arrow previous" aria-label="Captura anterior" onClick={()=>step(-1)}>‹</button><button type="button" className="studio-capture-arrow next" aria-label="Próxima captura" onClick={()=>step(1)}>›</button></>}</div><div className="studio-capture-caption"><span aria-live="polite">{active%captures.length+1}/{captures.length} · {slide.title}</span><div className="studio-capture-dots" role="group" aria-label="Escolher seção">{captures.map((capture,i)=><button key={capture.file} type="button" aria-label={'Ver captura '+(i+1)+': '+capture.title} aria-pressed={active%captures.length===i} onClick={()=>setActive(i)}/>)}</div></div></div>
+}
 export function StudioHome() {
   const [catalog, setCatalog] = useState(experiences)
   const [partners,setPartners]=useState([])
@@ -106,7 +115,7 @@ export function StudioHome() {
       <div className="studio-section-heading"><div><p className="studio-section-label">02 / A CASA DOS MODELOS</p><h2>Uma estrutura.<br/><em>Muitas possibilidades.</em></h2></div><p>Quatro pontos de partida, quatro maneiras de mostrar o que você faz. Explore as demonstrações ou descubra outras experiências no catálogo.</p></div>
       {expanded&&<div className="studio-model-filters"><div><label htmlFor="studio-family">O que você quer criar?</label><select id="studio-family" value={family} onChange={event=>{setFamily(event.target.value);setPage(0)}}>{[...SITE_FAMILIES,...(catalog.some(item=>item.family==='custom')?[['custom','Outras experiências']]:[])].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></div><div><label htmlFor="studio-search">Buscar inspiração</label><input id="studio-search" value={query} onChange={event=>{setQuery(event.target.value);setPage(0)}} placeholder="Ex.: arte, negócio, currículo"/></div><small aria-live="polite">{visibleCatalog.length} possibilidades</small></div>}
       <div className="studio-model-grid">{displayed.length ? displayed.map((item, index) => <article className="studio-model-card" key={item.id}>
-        <ModelArtwork shape={item.shape} index={index}/>
+        <StudioModelCaptures item={item} index={index} onOpen={()=>setDemo(item)}/>
         <div className="studio-model-info"><div className="studio-model-overline"><span>{item.number} / {item.kind}</span><span>EXPERIÊNCIA</span></div><h3>{item.name}</h3><p>{item.description}</p><div className="studio-tags">{item.tags.map(tag => <span key={tag}>{tag}</span>)}</div>{item.demo&&<div className="studio-model-actions"><button type="button" onClick={()=>setDemo(item)}>Explorar demonstração ↗</button><a href={item.demo} target="_blank" rel="noreferrer">Abrir em nova aba</a></div>}</div>
       </article>) : <p className="studio-model-note">Nenhum modelo corresponde a esta busca. Experimente outro termo.</p>}</div>
       {expanded&&pageCount>1&&<nav className="studio-catalog-pagination" aria-label="Páginas de modelos"><button type="button" disabled={currentPage===0} onClick={()=>changePage(currentPage-1)}>Anterior</button><span aria-live="polite">Página {currentPage+1} de {pageCount}</span><button type="button" disabled={currentPage===pageCount-1} onClick={()=>changePage(currentPage+1)}>Próxima</button></nav>}

@@ -1607,7 +1607,8 @@ test('carrossel de capturas usa imagens reais e retorna à prévia viva',async({
  // generated files, provide the live preview instead of fabricated images.
  if(!process.env.CI&&!(await captures.isVisible()))test.skip(true,'Gere as capturas com scripts/generate-model-previews.mjs')
  await expect(captures).toBeVisible()
- await captures.click()
+ await expect(card.getByRole('button',{name:'Próxima captura'})).toBeVisible()
+ await card.getByRole('button',{name:'Próxima captura'}).click()
  const image=card.locator('img.cms-model-capture')
  await expect(image).toBeVisible()
  await expect.poll(()=>image.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true)
@@ -1618,4 +1619,18 @@ test('carrossel de capturas usa imagens reais e retorna à prévia viva',async({
  await expect(image).toHaveAttribute('src',first)
  await card.getByRole('button',{name:'Prévia viva',exact:true}).click()
  await expect(card.locator('iframe[title^="Miniatura real"]')).toBeVisible()
+})
+
+test('catálogo público também exibe as capturas reais e suas setas',async({page})=>{
+ await page.goto('/studio',{waitUntil:'domcontentloaded'})
+ const card=page.locator('.studio-model-card').first()
+ const image=card.locator('.studio-capture-image img')
+ if(!process.env.CI&&!(await image.isVisible()))test.skip(true,'Gere as capturas primeiro')
+ await expect(image).toBeVisible()
+ await expect.poll(()=>image.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true)
+ const first=await image.getAttribute('src')
+ await card.getByRole('button',{name:'Próxima captura'}).click()
+ await expect(image).not.toHaveAttribute('src',first)
+ await card.getByRole('button',{name:'Captura anterior'}).click()
+ await expect(image).toHaveAttribute('src',first)
 })
