@@ -68,7 +68,7 @@ function Section({ section, data, preview, galleryMode, onGalleryModeChange, ren
     const secondaryMode=data.layout?.gallery_secondary_mode
     const hasAlternate=data.layout?.gallery_view_count==='2'&&secondaryMode&&secondaryMode!==data.layout?.presentation_mode
     const modeLabel=mode=>({
-      editorial:'Editorial',lista:'Lista editorial',grade:'Grade visual',carousel:'Carrossel horizontal',immersive:'Imersivo',masonry:'Mosaico irregular',filmstrip:'Filme contínuo',timeline:'Linha do tempo',stack:'Cartas empilhadas',spotlight:'Obra em destaque',brutalist:'Brutalista',museum:'Museu contemporâneo',cinematic:'Cinematográfico',swiss:'Grid suíço','tattoo-book':'Catálogo de flashes','contact-sheet':'Mesa de seleção','accordion-gallery':'Arquivo expansível','diptych':'Dípticos','page-turn':'Livro interativo','curtain-reveal':'Cortinas','scroll-layers':'Camadas','polaroid':'Polaroides',
+      editorial:'Editorial',lista:'Lista editorial',grade:'Grade visual',carousel:'Carrossel horizontal',immersive:'Imersivo',masonry:'Mosaico irregular',filmstrip:'Filme contínuo',timeline:'Linha do tempo',stack:'Cartas empilhadas',spotlight:'Obra em destaque',brutalist:'Brutalista',museum:'Museu contemporâneo',cinematic:'Cinematográfico',swiss:'Grid suíço','tattoo-book':'Catálogo de flashes','contact-sheet':'Mesa de seleção','accordion-gallery':'Arquivo expansível','diptych':'Dípticos','coverflow':'Carrossel de capas','reel':'Carrossel de projeção','shelf':'Carrossel de vitrine','page-turn':'Livro interativo','curtain-reveal':'Cortinas','scroll-layers':'Camadas','polaroid':'Polaroides',
     }[mode]||'Visualização')
     const viewMode=galleryMode||data.layout?.presentation_mode||'editorial'
     if(modular){
