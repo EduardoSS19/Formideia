@@ -371,3 +371,40 @@
 .modular-site .art-atmosphere .modular-hero-copy{margin:0;width:100%;padding:0}
 .modular-site .art-atmosphere h1{font-size:clamp(2rem,5cqi,5rem);font-weight:400}
 @media(max-width:700px){.art-act,.art-folio,.art-fragments,.art-strata,.art-atmosphere{grid-template-columns:minmax(0,1fr)}.art-folio-cover{border-right:0;border-bottom:1px solid var(--linha)}.art-act-bottom,.art-horizon-caption{align-items:flex-start;flex-direction:column}.art-horizon>.modular-media{aspect-ratio:16/10}.art-fragments-board{padding:8px}.art-fragments-board figure{transform:none!important}.art-atmosphere-image{max-width:400px;margin-inline:auto}.art-act-window{border-width:4px}}
+
+/* Carousel families use different geometry and controls, not the generic list. */
+.carousel-experience{width:100%;min-width:0;isolation:isolate;touch-action:pan-y}
+.carousel-experience-controls{display:flex;gap:12px;align-items:center;margin-block:18px}
+.carousel-experience-controls>button{flex:none;min-width:44px;min-height:44px}
+.carousel-experience-thumbs{display:flex;flex:1;min-width:0;overflow-x:auto;gap:8px;padding:4px}
+.composer-site.modular-site .carousel-experience-thumbs button{flex:0 0 56px;height:44px;padding:2px;opacity:.55}
+.carousel-experience-thumbs button[aria-pressed=true]{outline:2px solid var(--cor-destaque);opacity:1}
+.carousel-experience-thumbs img{width:100%;height:100%;object-fit:cover}
+.carousel-experience-count{font:500 .8rem var(--portfolio-navigation-font);text-align:right;color:var(--layout-muted)}
+.coverflow-stage{display:grid;grid-template-columns:minmax(0,.65fr) minmax(0,1.35fr) minmax(0,.65fr);align-items:center;perspective:1100px;gap:0;padding:clamp(8px,3vw,48px) 0;overflow:hidden}
+.coverflow-center{position:relative;z-index:2;box-shadow:0 24px 48px #0005;animation:coverflow-arrive .45s ease-out}
+.composer-site.modular-site .coverflow-side{padding:0;border:0;opacity:.72;transition:transform .35s,opacity .35s;min-width:0}
+.coverflow-side.side-left{transform:translateX(12%) rotateY(32deg) scale(.9)}
+.coverflow-side.side-right{transform:translateX(-12%) rotateY(-32deg) scale(.9)}
+.coverflow-side:hover{opacity:1}
+.coverflow-caption{text-align:center;max-width:68ch;margin:auto}
+.coverflow-caption h3{font-size:clamp(1.6rem,4vw,3.5rem);margin:.4rem 0}
+.coverflow-caption details{text-align:left;margin-top:1rem}
+.carousel-coverflow .carousel-experience-controls>button{border-radius:50%}
+@keyframes coverflow-arrive{from{transform:scale(.96);opacity:.65}to{transform:scale(1);opacity:1}}
+.carousel-reel{background:var(--azul-medio);color:var(--layout-surface-text);padding:clamp(12px,3vw,42px);border:1px solid var(--linha)}
+.reel-stage{animation:reel-enter .5s ease-out;min-width:0}
+.reel-stage[data-direction="-1"]{animation-name:reel-back}
+.reel-stage .modular-media{aspect-ratio:21/9}
+.reel-stage .modular-work-copy{padding:clamp(12px,2vw,28px) 0}
+.carousel-reel .carousel-experience-controls>button{border-radius:0;border:1px solid currentColor}
+@keyframes reel-enter{from{transform:translateX(14px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes reel-back{from{transform:translateX(-14px);opacity:.4}to{transform:none;opacity:1}}
+.shelf-track{display:flex;align-items:start;gap:clamp(12px,3vw,40px);overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 0 24px;touch-action:pan-x pan-y}
+.shelf-item{flex:0 0 min(65%,420px);min-width:0;scroll-snap-align:center}
+.shelf-item:nth-child(even){flex-basis:min(42%,280px);margin-top:clamp(12px,5vw,64px)}
+.shelf-item .modular-media{aspect-ratio:4/5}
+.shelf-item:nth-child(even) .modular-media{aspect-ratio:1}
+.carousel-shelf .carousel-experience-controls>button{border:0;border-bottom:2px solid currentColor;border-radius:0}
+@media(max-width:650px){.coverflow-stage{grid-template-columns:minmax(0,.25fr) minmax(0,1fr) minmax(0,.25fr)}.shelf-item{flex-basis:78%}.shelf-item:nth-child(even){flex-basis:62%}.reel-stage .modular-media{aspect-ratio:16/10}}
+@media(prefers-reduced-motion:reduce){.coverflow-center,.reel-stage{animation:none}.coverflow-side{transition:none}}
