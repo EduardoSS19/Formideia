@@ -331,7 +331,7 @@ function getLayoutPreviewDemo(layout = {}, previewPresetId = null) {
     'motion-screen':{nome:'Frame Aberto',frase:'Audiovisual · Motion · Experimentação',bio:'Coletivo de audiovisual e animação. Cria narrativas em movimento, estudos de ritmo e experiências visuais para projetos culturais.'},
     'craft-object':{nome:'Ateliê Matéria',frase:'Cerâmica · Objetos · Design artesanal',bio:'Ateliê de objetos autorais em pequena série. Investiga o gesto manual, a textura dos materiais e a relação entre forma e uso.'}
   }
-  const businessModel=SITE_MODELS.find(model=>model.id===preset)
+  const businessModel=LAYOUT_PRESETS.find(model=>model.id===preset&&Array.isArray(model.profile))
   const profile = {...profiles[variant],...(profilesByPreset[preset]||{}),...(businessModel?{nome:businessModel.profile[0],frase:businessModel.profile[1],bio:businessModel.description+' Site fictício para experimentar as seções.',email:'',instagram:'',foto:''}:{})}
   const worksByPreset={
     'architecture-journal':[['Casa entre jardins','Residência · Estudo de luz e ventilação'],['Pavilhão aberto','Equipamento cultural · Estrutura e paisagem'],['Interiores em camadas','Interiores · Materialidade e circulação'],['Praça de encontros','Espaço público · Percursos e vegetação']],

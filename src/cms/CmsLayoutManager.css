@@ -1320,3 +1320,7 @@
 .cms-starter-number{font-size:11px;color:var(--cms-muted,#aaa99f);min-width:15px;text-align:center}
 .cms-starter-order li button{min-width:36px;min-height:36px;padding:4px}
 @media(max-width:600px){.cms-starter-order li button{min-width:44px;min-height:44px}.cms-starter-library-tools{align-items:stretch}}
+
+.cms-layout-focus-mode .cms-layout-canvas-toolbar .cms-preview-options-toggle{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;padding:6px 8px;background:transparent;min-height:32px}
+.cms-layout-focus-mode .cms-preview-options-toggle svg{flex:none}
+@media(min-width:901px){.cms-layout-focus-mode .cms-preview-options-toggle{order:20;margin-inline-start:4px;border-left:1px solid var(--cms-line);padding-inline-start:10px}}

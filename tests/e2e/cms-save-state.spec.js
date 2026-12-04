@@ -425,7 +425,7 @@ test('modelos prontos alteram somente a direção visual e não criam conteúdo 
   await expect(fullPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'lista')
 
   await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Modelos/ }).click()
-  await expect(page.locator('.cms-layout-preset-card')).toHaveCount(21)
+  await expect(page.locator('.cms-layout-preset-card')).toHaveCount(30)
   const tattooPreset = page.locator('.cms-layout-preset-card').filter({ hasText: 'Caderno de flashes' })
   await tattooPreset.getByRole('button', { name: /Visualizar modelo/ }).click()
   await expect(inlinePreview).toContainText('Caderno de flashes')
@@ -980,7 +980,7 @@ test('studio apresenta os modelos reais do CMS e a demonstração não carrega d
  await page.route('**/api/portfolio/',route=>{requests.push(route.request().url());return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({sobre:{nome:'Conteúdo privado do teste'},categorias:[],layout:{}})})})
  await page.goto('/studio',{waitUntil:'domcontentloaded'})
  await expect(page.locator('.studio-model-card')).toHaveCount(4)
- await page.getByRole('button',{name:/Explorar todos os 21 modelos/}).click()
+ await page.getByRole('button',{name:/Explorar todos os 30 modelos/}).click()
  await expect(page.locator('.studio-model-card')).toHaveCount(6)
  await page.getByLabel('O que você quer criar?').selectOption('business')
  await expect(page.locator('.studio-model-card')).toHaveCount(2)

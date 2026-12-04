@@ -800,3 +800,18 @@ test('explorações renderizam os blocos reais de todos os modelos com coleção
   }
  }
 })
+
+test('coleção assinatura possui nove direções reais e navegação para seções existentes',async({page})=>{
+ test.setTimeout(90000)
+ const signatures=LAYOUT_PRESETS.filter(model=>model.signature)
+ expect(signatures).toHaveLength(9)
+ for(const model of signatures){
+  await page.goto('/?layout_preview=1&studio_demo='+model.id,{waitUntil:'domcontentloaded'})
+  const hero=page.locator('.modular-hero')
+  await expect(hero).toBeVisible()
+  await expect(hero).toHaveAttribute('data-hero-variant',buildPresetPageSchema(model).pages[0].sections[0].settings.variant)
+  await expect(hero.locator('.signature-index a').first()).toBeVisible()
+  const href=await hero.locator('.signature-index a').first().getAttribute('href')
+  await expect(page.locator(href)).toBeAttached()
+ }
+})
