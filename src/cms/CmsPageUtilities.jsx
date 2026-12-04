@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react'
 
-export function CmsImagePicker({onSelect}){
- const [open,setOpen]=useState(false),[query,setQuery]=useState(''),[items,setItems]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState(''),[limited,setLimited]=useState(false)
+export function CmsImagePicker({onSelect,initiallyOpen=false}){
+ const [open,setOpen]=useState(initiallyOpen),[query,setQuery]=useState(''),[items,setItems]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState(''),[limited,setLimited]=useState(false)
  useEffect(()=>{
   if(!open)return
   const controller=new AbortController()
