@@ -1211,3 +1211,36 @@
  .cms-model-demo-controls small{display:none}
  .cms-model-demo-stage{padding:0}
 }
+
+/* A compact, discoverable tool dock; labels are never truncated. */
+.cms-editor-hint-toggle{display:none}
+.cms-layout-focus-mode .cms-editor-hint-toggle{display:inline-flex;align-items:center;justify-content:center;width:30px;min-width:30px;font-weight:700}
+.cms-editor-hint{position:absolute;bottom:calc(100% + 9px);left:0;width:min(286px,calc(100vw - 32px));box-sizing:border-box;background:var(--cms-panel,#191a17);color:var(--cms-text,#f2f0e8);border:1px solid var(--cms-line,#444a40);border-radius:10px;box-shadow:0 6px 24px #0005;padding:12px;display:grid;gap:6px;text-align:left;z-index:17}
+.cms-editor-hint header,.cms-editor-hint footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cms-editor-hint header small{font-size:10px;color:var(--cms-muted)}
+.cms-editor-hint strong{font-size:14px;line-height:1.35}
+.cms-editor-hint p{font-size:12px;color:var(--cms-muted);margin:0;line-height:1.5}
+.cms-editor-hint footer button{white-space:normal}
+@media(min-width:901px){
+ .cms-layout-page.cms-layout-focus-mode,.cms-layout-page.cms-layout-focus-mode.cms-layout-focus-collapsed{grid-template-columns:60px minmax(0,1fr)}
+ .cms-layout-focus-mode>.cms-focus-rail{padding:10px 6px;gap:5px;overflow:visible;align-items:center;background:transparent;border-right:0;z-index:35}
+ .cms-layout-focus-mode>.cms-focus-rail button{position:relative;display:grid;grid-template-columns:1fr;place-items:center;min-height:44px;width:44px;padding:8px;border-radius:9px;background:var(--cms-panel,#191a17)}
+ .cms-layout-focus-mode>.cms-focus-rail .cms-workspace-nav-copy{display:none}
+ .cms-layout-focus-mode>.cms-focus-rail .cms-focus-rail-symbol{display:grid;place-items:center;line-height:1;color:var(--cms-text)}
+ .cms-layout-focus-mode>.cms-focus-rail button::after{content:attr(data-tool-label);position:absolute;left:calc(100% + 9px);top:50%;transform:translateY(-50%);opacity:0;visibility:hidden;white-space:nowrap;padding:7px 10px;background:var(--cms-panel,#191a17);color:var(--cms-text,#f2f0e8);border:1px solid var(--cms-line,#444a40);border-radius:7px;font-size:12px;pointer-events:none;box-shadow:0 4px 12px #0005}
+ .cms-layout-focus-mode>.cms-focus-rail button:is(:hover,:focus-visible)::after{opacity:1;visibility:visible}
+ .cms-layout-focus-mode>.cms-focus-rail button.active{border-color:var(--cms-focus,#b6c58d);background:#b6c58d20}
+ .cms-layout-focus-mode>.cms-layout-workspace{left:66px;width:min(276px,calc(100vw - 86px));top:68px;bottom:auto;max-height:calc(100% - 130px);padding:10px}
+ .cms-layout-focus-mode>.cms-layout-workspace .cms-layout-form{gap:8px}
+ .cms-layout-focus-mode>.cms-layout-workspace .cms-focus-panel-heading{padding:6px 0}
+ .cms-layout-focus-mode.cms-model-gallery-open>.cms-layout-workspace{left:auto;top:auto;bottom:auto;max-height:none;width:100%;padding:24px clamp(20px,3vw,42px)}
+ .cms-layout-focus-mode .cms-layout-canvas-toolbar{gap:5px;padding:4px 6px}
+ .cms-layout-focus-mode .cms-preview-options{width:min(320px,calc(100vw - 90px));padding:10px;gap:8px}
+}
+@media(max-width:900px){
+ .cms-layout-focus-mode .cms-layout-canvas-toolbar:not(.mobile-tools-open)>.cms-editor-hint-toggle{display:inline-flex}
+ .cms-layout-focus-mode .cms-layout-canvas-toolbar:not(.mobile-tools-open)>.cms-editor-hint{display:none}
+ .cms-layout-focus-mode .cms-layout-canvas-toolbar.mobile-tools-open{position:relative;overflow:visible}
+ .cms-layout-focus-mode .cms-layout-canvas-toolbar.mobile-tools-open>.cms-editor-hint{display:none}
+ .cms-layout-focus-mode>.cms-focus-rail .cms-focus-rail-symbol svg{width:20px;height:20px}
+}
