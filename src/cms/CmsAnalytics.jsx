@@ -14,7 +14,7 @@ function Metric({ label, value, detail }) {
   )
 }
 
-export function CmsAnalytics({ data, compact = false }) {
+export function CmsAnalytics({ data, compact = false, onRetry }) {
   const historical = data?.historical
   const topArtworks = historical?.top_artworks || []
   const countries = historical?.countries || []
@@ -30,11 +30,11 @@ export function CmsAnalytics({ data, compact = false }) {
         {data?.realtime?.status === 'ok' && <span className="cms-analytics-live"><i /> AO VIVO</span>}
       </div>
       {!data ? (
-        <p className="cms-analytics-state">Carregando dados de acesso…</p>
+        <p className="cms-analytics-state" role="status">Carregando dados de acesso…</p>
       ) : data.status === 'not_configured' ? (
-        <p className="cms-analytics-state">A conexão com o Google Analytics ainda não está configurada no servidor.</p>
+        <p className="cms-analytics-state">As estatísticas ainda não foram configuradas. Entre em contato com a equipe da plataforma se precisar de ajuda.</p>
       ) : data.status !== 'ok' ? (
-        <p className="cms-analytics-state">Não foi possível consultar o Google Analytics agora. Os dados do seu acervo continuam disponíveis normalmente.</p>
+        <div className="cms-analytics-state" role="status">Não foi possível consultar as estatísticas agora. Seu acervo continua disponível. {onRetry&&<button type="button" onClick={onRetry}>Tentar novamente</button>}</div>
       ) : (
         <>
           <div className="cms-analytics-grid">
@@ -53,7 +53,7 @@ export function CmsAnalytics({ data, compact = false }) {
           {!compact && historical?.status === 'ok' && (
             <div className="cms-analytics-breakdown">
               <section><h3>Obras mais abertas</h3>
-                {topArtworks.length ? topArtworks.map(item => <div className="cms-analytics-row" key={item.name}><span>{item.name}</span><strong>{formatNumber(item.clicks)}</strong></div>) : <p className="cms-analytics-footnote">{historical.artwork_dimension_status === 'not_registered' ? 'Registre artwork_name como dimensão personalizada de evento no GA4 para ver o ranking por obra.' : 'Ainda não há cliques de obras no período.'}</p>}
+                {topArtworks.length ? topArtworks.map(item => <div className="cms-analytics-row" key={item.name}><span>{item.name}</span><strong>{formatNumber(item.clicks)}</strong></div>) : <p className="cms-analytics-footnote">{historical.artwork_dimension_status === 'not_registered' ? 'O ranking por obra ainda precisa ser habilitado pela equipe da plataforma.' : 'Ainda não há cliques de obras no período.'}</p>}
               </section>
               <section><h3>Origem dos acessos</h3>
                 {sources.length ? sources.map(item => <div className="cms-analytics-row" key={item.name}><span>{item.name}</span><strong>{formatNumber(item.sessions)} visitas</strong></div>) : <p className="cms-analytics-footnote">Sem dados de origem neste período.</p>}
