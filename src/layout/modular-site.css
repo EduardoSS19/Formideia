@@ -243,3 +243,38 @@
 .modular-site[data-site-recipe="horizon"] .gallery-diptych .modular-work .modular-media{aspect-ratio:21/9}
 .modular-site[data-site-recipe="perspective"] .modular-archive>details[open]>.modular-work{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:center}
 @container(max-width:650px){.modular-site[data-site-recipe="perspective"] .modular-archive>details[open]>.modular-work{grid-template-columns:1fr}}
+
+/* Dedicated interactive stages; do not inherit list/gallery geometry. */
+.composer-site.modular-site .experience-stage{position:relative;min-width:0;max-width:100%;background:var(--azul-escuro);color:inherit;padding:clamp(12px,3vw,40px);border:1px solid var(--linha);isolation:isolate}
+.experience-stage-top,.experience-navigation{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.experience-stage-top{font:600 .72rem/1.4 var(--portfolio-navigation-font,monospace);letter-spacing:.14em;padding-bottom:16px}
+.experience-scene{position:relative;min-width:0;isolation:isolate;overflow:hidden;perspective:1400px}
+.composer-site.modular-site .experience-scene>.modular-work{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:stretch;gap:0;padding:0;margin:0;position:relative;background:var(--azul-medio);color:var(--layout-surface-text);border-radius:0}
+.experience-scene .modular-media{aspect-ratio:4/3;min-height:100%;align-self:stretch}
+.experience-scene .modular-work-copy{padding:clamp(16px,4vw,56px);align-self:center}
+.experience-scene .modular-work-copy h3{font-size:clamp(1.5rem,3vw,3rem)}
+.experience-navigation{margin-top:16px}
+.experience-navigation>button{flex:none;min-width:44px;min-height:44px;border-radius:50%}
+.experience-thumbnails{display:flex;overflow-x:auto;gap:8px;min-width:0;max-width:100%;padding:4px}
+.composer-site.modular-site .experience-thumbnails button{flex:0 0 64px;height:48px;padding:2px;opacity:.65}
+.experience-thumbnails button[aria-pressed=true]{opacity:1;outline:2px solid currentColor;outline-offset:2px}
+.experience-thumbnails img{width:100%;height:100%;object-fit:cover;display:block}
+.experience-counter{display:block;margin-top:10px;font-size:.8rem;color:var(--layout-muted)}
+.experience-book .experience-scene{overflow:visible;perspective:1600px}
+.experience-book .experience-scene>.modular-work{transform-origin:left center;animation:experience-page-forward .75s cubic-bezier(.2,.7,.2,1) both;box-shadow:0 16px 32px #0003}
+.experience-book .experience-scene[data-direction="-1"]>.modular-work{transform-origin:right center;animation-name:experience-page-back}
+.experience-book .experience-scene>.modular-work:after{content:'';position:absolute;left:61.5%;top:0;bottom:0;width:12px;pointer-events:none;background:linear-gradient(90deg,#0002,transparent)}
+@keyframes experience-page-forward{from{transform:rotateY(-82deg);opacity:.35}to{transform:rotateY(0);opacity:1}}
+@keyframes experience-page-back{from{transform:rotateY(82deg);opacity:.35}to{transform:rotateY(0);opacity:1}}
+.experience-curtain .experience-scene>.modular-work{animation:experience-scene-enter .85s ease-out both}
+.experience-drape{position:absolute;z-index:5;inset:0;background:linear-gradient(105deg,var(--azul-escuro),var(--azul-medio),var(--azul-escuro));pointer-events:none;transform-origin:bottom;animation:experience-drape-drop .95s cubic-bezier(.7,0,.2,1) forwards}
+@keyframes experience-drape-drop{0%,12%{transform:translateY(0)}100%{transform:translateY(102%)}}
+@keyframes experience-scene-enter{from{transform:translateY(-16px);opacity:.6}to{transform:translateY(0);opacity:1}}
+.composer-site.modular-site .experience-layers{position:relative;isolation:isolate;padding-bottom:12vh;display:block}
+.composer-site.modular-site .experience-layer{position:sticky;top:clamp(64px,10vh,100px);margin-bottom:18vh;min-height:clamp(300px,65vh,650px);background:var(--azul-medio);color:var(--layout-surface-text);box-shadow:0 -14px 36px #0003;border:1px solid var(--linha);padding:clamp(12px,3vw,36px);z-index:calc(var(--layer-index) + 1)}
+.experience-layer-number{font:600 clamp(1rem,3vw,2.5rem)/1 var(--portfolio-heading-font);margin-bottom:12px}
+.composer-site.modular-site .experience-layer .modular-work{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:center;position:static;padding:0;margin:0;box-shadow:none;background:transparent}
+.experience-progress{position:relative;text-align:right;color:var(--layout-muted);font-size:.8rem}
+.composer-site.modular-site .experience-stage .modular-media,.composer-site.modular-site .experience-layer .modular-media{animation:none!important;clip-path:none!important}
+@media(max-width:700px){.composer-site.modular-site .experience-scene>.modular-work,.composer-site.modular-site .experience-layer .modular-work{grid-template-columns:minmax(0,1fr)}.experience-book .experience-scene>.modular-work:after{display:none}.experience-scene .modular-media{min-height:0}.composer-site.modular-site .experience-layer{position:relative;top:auto;min-height:0;margin-bottom:24px}}
+@media(prefers-reduced-motion:reduce){.experience-scene>.modular-work,.experience-drape{animation:none!important;transform:none!important}.experience-drape{display:none}.composer-site.modular-site .experience-layer{position:relative;top:auto;margin-bottom:24px}}
