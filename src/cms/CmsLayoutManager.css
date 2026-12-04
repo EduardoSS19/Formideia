@@ -1453,3 +1453,9 @@
 
 /* The rail remains readable while switching tools, including after a rightward exit. */
 .cms-layout-focus-mode:has(>.cms-focus-rail:hover)>.cms-layout-workspace{opacity:1!important;transition:opacity 80ms ease}
+
+/* Non-focus layout uses the same controls as focus mode; older mobile rules must not hide the toggle. */
+.cms-layout-page .cms-layout-canvas-toolbar.canvas-controls-open>.cms-preview-options-toggle{display:inline-flex!important;visibility:visible}
+.cms-layout-page:not(.cms-layout-focus-mode) .cms-layout-workspace-nav{position:relative;top:auto;z-index:1;scroll-margin-block:18px}
+.cms-layout-page:not(.cms-layout-focus-mode) :is(.cms-layout-field,.cms-layout-field-toggle,.cms-layout-option,.cms-layout-palette,.cms-layout-color-field,.cms-layout-preset-card){scroll-margin-block:24px}
+.cms-layout-page .cms-layout-canvas-toolbar .cms-preview-options button{white-space:normal;overflow-wrap:normal}
