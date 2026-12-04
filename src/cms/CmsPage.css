@@ -1925,3 +1925,19 @@
 .cms-help-faq summary{cursor:pointer;min-height:32px;font-weight:650;color:#d5dfac}.cms-help-faq p{color:#c2c6b7;margin:8px 0}
 .cms-quick-help :focus-visible{outline:2px solid #d5dfac;outline-offset:3px}
 @media(max-width:560px){.cms-quick-help{padding:16px}.cms-help-results button{padding:10px}.cms-help-trigger{min-height:44px}}
+
+
+/* Tablet and mobile reflow: long profile names must not push the toolbar
+   beyond its grid column, including just above the mobile breakpoint. */
+.cms-shell .cms-topbar{height:auto;min-height:76px;flex-wrap:wrap;gap:10px;padding-block:12px}
+.cms-shell .cms-breadcrumb{flex:1 1 160px;min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal;line-height:1.5}
+.cms-shell .cms-top-actions{flex:0 1 auto;min-width:0;max-width:100%;flex-wrap:wrap;gap:8px}
+.cms-shell .cms-top-actions>*{min-width:0;max-width:100%;white-space:normal}
+.cms-shell .cms-library-heading>div,.cms-shell .cms-library-heading-actions,.cms-shell .cms-welcome>div:first-child{min-width:0;max-width:100%}
+.cms-shell .cms-library-heading-actions{flex-wrap:wrap}
+.cms-shell .cms-library-tools{min-width:0;flex-wrap:wrap}
+.cms-shell .cms-search{min-width:0}
+.cms-shell .cms-library-tools select{min-width:0;max-width:100%}
+.cms-shell .cms-nav-group button{min-width:0;max-width:100%}
+@media(max-width:1050px){.cms-shell .cms-topbar{align-items:flex-start}.cms-shell .cms-breadcrumb{flex-basis:100%}.cms-shell .cms-top-actions{width:100%}.cms-shell .cms-library-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.cms-shell .cms-search{grid-column:1/-1}}
+@media(max-width:380px){.cms-shell .cms-library-tools{grid-template-columns:minmax(0,1fr)}}
