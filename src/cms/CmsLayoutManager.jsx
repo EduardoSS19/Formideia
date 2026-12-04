@@ -217,9 +217,9 @@ export function CmsLayoutManager(){
   const [settings,setSettings]=useState(DEFAULTS),[saved,setSaved]=useState(DEFAULTS),[canChange,setCanChange]=useState(false)
   const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
   const [previewOpen,setPreviewOpen]=useState(false)
-  const [visualEditing,setVisualEditing]=useState(false)
-  const [focusMode,setFocusMode]=useState(false)
-  const [focusSidebarOpen,setFocusSidebarOpen]=useState(true)
+  const [visualEditing,setVisualEditing]=useState(true)
+  const [focusMode,setFocusMode]=useState(true)
+  const [focusSidebarOpen,setFocusSidebarOpen]=useState(()=>window.innerWidth>760)
   const focusExitRef=useRef(null)
   const focusReturnRef=useRef(null)
   const focusWorkspaceRef=useRef(null)
@@ -602,17 +602,17 @@ export function CmsLayoutManager(){
     focusReturnRef.current=event?.currentTarget||document.activeElement
     closeOptionPreview();setPreviewOpen(false);setFocusSidebarOpen(window.innerWidth>760);setVisualEditing(canChange);setFocusMode(true)
   }
-  const exitFocus=()=>{closeOptionPreview();setFocusMode(false)}
+  const exitFocus=()=>{closeOptionPreview();setVisualEditing(false);setFocusMode(false)}
   useEffect(()=>{
-    if(!focusMode)return undefined
+    if(!focusMode||loading)return undefined
     const previous={body:document.body.style.overflow,html:document.documentElement.style.overflow}
     document.body.style.overflow='hidden';document.documentElement.style.overflow='hidden'
     const frame=window.requestAnimationFrame(()=>focusExitRef.current?.focus({preventScroll:true}))
     const key=event=>{if(event.key==='Escape'&&!event.defaultPrevented){event.preventDefault();exitFocus()}}
     const message=event=>{if(event.origin===window.location.origin&&event.source===inlinePreviewIframeRef.current?.contentWindow&&event.data?.type==='cms-visual-editor:focus-exit')exitFocus()}
     window.addEventListener('keydown',key);window.addEventListener('message',message)
-    return()=>{window.cancelAnimationFrame(frame);document.body.style.overflow=previous.body;document.documentElement.style.overflow=previous.html;window.removeEventListener('keydown',key);window.removeEventListener('message',message);focusReturnRef.current?.focus?.({preventScroll:true})}
-  },[focusMode])
+    return()=>{window.cancelAnimationFrame(frame);document.body.style.overflow=previous.body;document.documentElement.style.overflow=previous.html;window.removeEventListener('keydown',key);window.removeEventListener('message',message);(focusReturnRef.current?.isConnected?focusReturnRef.current:document.querySelector('.cms-layout-heading-actions .cms-primary-button'))?.focus?.({preventScroll:true})}
+  },[focusMode,loading])
   useEffect(()=>{if(focusMode&&focusSidebarOpen)focusWorkspaceRef.current?.scrollTo({top:0,behavior:'instant'})},[activeWorkspace,focusMode,focusSidebarOpen])
   const closeOptionPreview=()=>{if(hoverCloseTimerRef.current)window.clearTimeout(hoverCloseTimerRef.current);hoverCloseTimerRef.current=null;hoverReferenceRef.current=null;setHoverPreviewMounted(false);setHoveredOption(null)}
   const scheduleOptionPreviewClose=(event)=>{
@@ -867,7 +867,7 @@ export function CmsLayoutManager(){
 
   if(loading)return <div className="cms-loading">Carregando opções de layout…</div>
   return <section className={"cms-layout-page"+(focusMode?" cms-layout-focus-mode":"")+(focusMode&&!focusSidebarOpen?" cms-layout-focus-collapsed":"")} role={focusMode?"dialog":undefined} aria-modal={focusMode?true:undefined} aria-label={focusMode?"Editor em foco":undefined}>
-    {focusMode&&<header className="cms-layout-focus-header"><div className="cms-layout-focus-title"><button type="button" ref={focusExitRef} className="cms-secondary-link" onClick={exitFocus}>← Sair do modo foco</button><div><strong>Editor em foco</strong><small>{hasChanges?"Alterações não salvas":"Tudo salvo"}</small></div></div><div className="cms-layout-focus-actions"><button type="button" className="cms-secondary-link" aria-controls="cms-layout-focus-sidebar" aria-expanded={focusSidebarOpen} onClick={()=>{closeOptionPreview();setFocusSidebarOpen(value=>!value)}}>{focusSidebarOpen?"Recolher menu":"Mostrar menu"}</button><button type="button" className="cms-primary-button" disabled={!canChange||saving||!hasChanges} onClick={save}>{saving?"Salvando…":"Salvar design"}</button></div></header>}
+    {focusMode&&<header className="cms-layout-focus-header"><div className="cms-layout-focus-title"><button type="button" ref={focusExitRef} className="cms-secondary-link" onClick={exitFocus}>← Voltar ao dashboard</button><div><strong>Editor em foco</strong><small>{hasChanges?"Alterações não salvas":"Tudo salvo"}</small></div></div><div className="cms-layout-focus-actions"><button type="button" className="cms-secondary-link" aria-controls="cms-layout-focus-sidebar" aria-expanded={focusSidebarOpen} onClick={()=>{closeOptionPreview();setFocusSidebarOpen(value=>!value)}}>{focusSidebarOpen?"Recolher menu":"Mostrar menu"}</button><button type="button" className="cms-primary-button" disabled={!canChange||saving||!hasChanges} onClick={save}>{saving?"Salvando…":"Salvar design"}</button></div></header>}
     <header className="cms-library-heading"><div><p className="cms-eyebrow">APARÊNCIA DO PORTFÓLIO</p><h1>Layout<span>.</span></h1><p>Personalize a composição e as cores vendo o resultado antes de salvar.</p></div>
       <div className="cms-layout-heading-actions"><button type="button" className="cms-primary-button" onClick={enterFocus}>⛶ Modo foco</button><button type="button" className="cms-secondary-link cms-layout-preview-toggle" onClick={()=>setPreviewOpen(value=>!value)}>{previewOpen?'Ocultar janela flutuante':'◉ Abrir janela flutuante'}</button><a className="cms-secondary-link" href="/" target="_blank" rel="noreferrer">Site publicado ↗</a></div>
     </header>
