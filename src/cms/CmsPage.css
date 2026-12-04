@@ -1882,3 +1882,25 @@
  .cms-shell .cms-stat-card{min-height:100px}
 }
 @media(prefers-reduced-motion:reduce){.cms-shell :is(.cms-nav button,.cms-start-steps button,.cms-work-image img,.cms-layout-option,.cms-layout-workspace-nav button){transition:none!important;animation:none!important}}
+
+
+/* A prominent creative entry point for both existing and new artists. */
+.cms-creative-launch{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;padding:clamp(18px,3vw,32px);margin:0 0 22px;border:1px solid #626c4d;border-radius:14px;background:linear-gradient(135deg,#252c20,#1b2018);overflow:hidden}
+.cms-creative-copy{min-width:0;align-self:center}
+.cms-creative-copy .cms-eyebrow{color:#d5dfac}
+.cms-creative-copy h2{font-size:clamp(23px,3vw,34px);line-height:1.2;margin:0 0 12px;letter-spacing:-.035em}
+.cms-creative-copy>p:not(.cms-eyebrow){font-size:14px;line-height:1.65;color:#c4c9b8;margin:0 0 18px;max-width:52ch}
+.cms-creative-illustration{position:relative;min-height:160px;display:grid;place-items:center}
+.cms-creative-window{width:90%;max-width:280px;aspect-ratio:1.6;border:1px solid #abb68d;border-radius:10px;background:#e2e3d3;transform:rotate(-4deg);box-shadow:0 12px 36px #10150e99}
+.cms-creative-window-top{height:17px;display:flex;gap:4px;align-items:center;padding:0 9px;border-bottom:1px solid #b8bdaa}
+.cms-creative-window-top i{width:5px;height:5px;border-radius:50%;background:#7f8a72}
+.cms-creative-window-inner{display:grid;grid-template-columns:1.2fr 1fr;grid-template-rows:1fr 1fr;gap:5px;padding:9px;height:calc(100% - 17px)}
+.cms-creative-window-inner i{border-radius:3px;background:linear-gradient(140deg,#8d9c75,#cfaa8d)}
+.cms-creative-window-inner i:nth-child(2){background:linear-gradient(135deg,#314740,#9bac94)}
+.cms-creative-window-inner i:nth-child(3){background:#b9b9a5}
+.cms-creative-window-inner i:nth-child(4){background:linear-gradient(135deg,#c8ab84,#e2d8bf)}
+.cms-creative-swatch{position:absolute;bottom:5px;right:5%;display:flex;gap:5px;padding:7px;border-radius:8px;background:#181c14;box-shadow:0 5px 18px #0005}
+.cms-creative-swatch i{width:22px;height:22px;border-radius:5px;background:#c9d39a}.cms-creative-swatch i:nth-child(2){background:#bd9782}.cms-creative-swatch i:nth-child(3){background:#718d84}
+.cms-shell .cms-confirm-dialog{max-height:calc(100dvh - 32px);overflow-y:auto}
+.cms-shell .cms-confirm-dialog footer button{min-height:44px}
+@media(max-width:700px){.cms-creative-launch{grid-template-columns:minmax(0,1fr);gap:8px}.cms-creative-illustration{min-height:125px}.cms-creative-window{max-width:190px}.cms-creative-copy .cms-primary-button{width:100%;justify-content:space-between}.cms-creative-swatch{right:14%}}
