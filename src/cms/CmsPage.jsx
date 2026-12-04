@@ -594,7 +594,7 @@ export function CmsPage() {
           ) : isProfile ? (
             <CmsProfileManager />
           ) : isLayout ? (
-            <CmsLayoutManager />
+            <CmsLayoutManager onOpenPages={()=>navigateSection('pages')} />
           ) : isPages ? (
             <CmsPagesManager />
           ) : isCategories ? (

@@ -161,6 +161,12 @@ X_FRAME_OPTIONS = "SAMEORIGIN"
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 
+# Shared production cache for anti-abuse limits. Local memory remains available
+# in development; configure REDIS_URL for coordinated multi-worker limits.
+CONTACT_REDIS_URL = os.environ.get("REDIS_URL", "")
+if CONTACT_REDIS_URL:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": CONTACT_REDIS_URL}}
+
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
 if RESEND_API_KEY:
     _default_email_backend = "config.email_backends.ResendEmailBackend"

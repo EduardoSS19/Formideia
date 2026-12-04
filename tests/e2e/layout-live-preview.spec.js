@@ -1,3 +1,5 @@
+import { LAYOUT_PRESETS, buildPresetPageSchema } from '../../src/layout/layoutPresets.js'
+import { GALLERY_VIEW_OPTIONS } from '../../src/layout/visualDesignOptions.js'
 import { test, expect } from '@playwright/test'
 
 const image = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 80 100%22%3E%3Crect width=%2280%22 height=%22100%22 fill=%22%231e6688%22/%3E%3C/svg%3E'
@@ -772,4 +774,136 @@ test('largura, posição e enquadramento são alterações reais e não apenas a
  await expect(page.locator('.composer-gallery .obra-imagem img').first()).toHaveCSS('object-fit','cover')
  await sendSettings(page,{page_schema:schema,content_width:'compact',content_position:'right'},'page','lista')
  await expect.poll(async()=>(await section.boundingBox()).x).toBeGreaterThan(compact.x+250)
+})
+
+test('explorações renderizam os blocos reais de todos os modelos com coleção',async({page})=>{
+ test.setTimeout(240000)
+ await openLiveLayoutPreview(page)
+ await page.setViewportSize({width:1440,height:900})
+ const horizontal=new Set(['carousel','filmstrip','cinematic'])
+ for(const preset of LAYOUT_PRESETS){
+  const schema=buildPresetPageSchema(preset)
+  const sections=schema.pages[0].sections.filter(section=>['gallery','tattoo-flash'].includes(section.type))
+  if(!sections.length)continue
+  for(const [mode] of GALLERY_VIEW_OPTIONS){
+   await sendSettings(page,{...preset.settings,page_schema:schema,presentation_mode:mode,gallery_view_count:'1'},'page',mode,false,preset.id)
+   for(const section of sections){
+    const gallery=page.locator('#'+section.id)
+    await expect(gallery).toHaveAttribute('data-gallery-experience',mode)
+    const works=gallery.locator('.modular-works').first()
+    await expect(works).toBeVisible()
+    await expect(works).toHaveCSS('display',horizontal.has(mode)?'flex':'grid')
+    if(mode==='spotlight')await expect(gallery.locator('.modular-spotlight-index button').first()).toBeVisible()
+    if(horizontal.has(mode))await expect(gallery.getByRole('button',{name:'Próximos itens'}).first()).toBeVisible()
+    expect(await gallery.locator('.modular-work').count(),preset.id+' '+mode).toBeGreaterThan(0)
+   }
+  }
+ }
+})
+
+test('coleção assinatura possui nove direções reais e navegação para seções existentes',async({page})=>{
+ test.setTimeout(90000)
+ const signatures=LAYOUT_PRESETS.filter(model=>model.signature)
+ expect(signatures).toHaveLength(9)
+ for(const model of signatures){
+  await page.goto('/?layout_preview=1&studio_demo='+model.id,{waitUntil:'domcontentloaded'})
+  const hero=page.locator('.modular-hero')
+  await expect(hero).toBeVisible()
+  await expect(hero).toHaveAttribute('data-hero-variant',buildPresetPageSchema(model).pages[0].sections[0].settings.variant)
+  await expect(hero.locator('.signature-index a').first()).toBeVisible()
+  const href=await hero.locator('.signature-index a').first().getAttribute('href')
+  await expect(page.locator(href)).toBeAttached()
+ }
+})
+
+test('novas explorações preservam o conteúdo, permitem selecionar e cabem em telas estreitas',async({page})=>{
+ test.setTimeout(90000)
+ await openLiveLayoutPreview(page)
+ const model=LAYOUT_PRESETS.find(item=>item.id==='atlas-explorer')
+ const schema=buildPresetPageSchema(model)
+ for(const width of [1440,768,390]){
+  await page.setViewportSize({width,height:900})
+  for(const mode of ['contact-sheet','accordion-gallery','diptych']){
+   await sendSettings(page,{...model.settings,page_schema:schema,presentation_mode:mode,gallery_view_count:'1'},'page',mode,false,model.id)
+   const gallery=page.locator('.modular-gallery').first()
+   await expect(gallery).toHaveAttribute('data-gallery-experience',mode)
+   const collection=gallery.locator('.modular-collection').first()
+   await expect(collection.locator('.modular-work').first()).toBeVisible()
+   if(mode==='contact-sheet'){
+    const buttons=collection.getByRole('group',{name:'Selecionar item da coleção'}).getByRole('button')
+    await expect(buttons.first()).toHaveAttribute('aria-pressed','true')
+    if(await buttons.count()>1){await buttons.nth(1).click();await expect(buttons.nth(1)).toHaveAttribute('aria-pressed','true')}
+   }
+   if(mode==='accordion-gallery'){
+    const detail=collection.locator('.modular-archive>details').first()
+    await expect(detail).toHaveAttribute('open','')
+    await detail.locator(':scope > summary').click()
+    await expect(detail).not.toHaveAttribute('open','')
+    await detail.locator(':scope > summary').click()
+    await expect(detail.locator('.modular-work')).toBeVisible()
+   }
+   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true)
+  }
+ }
+})
+
+test('os 30 modelos respeitam a largura real das seções e dos títulos em três resoluções',async({page})=>{
+ test.setTimeout(180000)
+ expect(LAYOUT_PRESETS).toHaveLength(30)
+ for(const preset of LAYOUT_PRESETS){
+  await page.goto('/?layout_preview=1&studio_demo='+preset.id,{waitUntil:'domcontentloaded'})
+  await expect(page.locator('.composer-site')).toBeVisible()
+  for(const width of [1440,768,320]){
+   await page.setViewportSize({width,height:900})
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+   const issues=await page.evaluate(()=>{
+    const failures=[]
+    if(document.documentElement.scrollWidth>innerWidth+2)failures.push('overflow horizontal da página')
+    for(const section of document.querySelectorAll('.composer-section')){
+     const r=section.getBoundingClientRect()
+     if(r.left < -2 || r.right>innerWidth+2)failures.push(section.id+': seção fora da tela')
+     for(const title of section.querySelectorAll('h1,h2,h3')){
+      if(title.closest('.modular-works')&&getComputedStyle(title.closest('.modular-works')).overflowX==='auto')continue
+      if(title.getClientRects().length&&title.scrollWidth>title.clientWidth+2)failures.push(section.id+': título extrapola o container')
+     }
+    }
+    return failures
+   })
+   expect.soft(issues,preset.id+' / '+width).toEqual([])
+  }
+ }
+})
+
+test('contato modular herda a direção do modelo, apresenta campos completos e não envia na demonstração',async({page})=>{
+ await page.goto('/?layout_preview=1&studio_demo=signal-console',{waitUntil:'domcontentloaded'})
+ const contact=page.locator('.adaptive-contact')
+ await expect(contact).toHaveAttribute('data-contact-style','technical')
+ await expect(contact.getByRole('heading',{level:2})).toBeVisible()
+ await expect(contact.locator('.adaptive-channels')).toBeVisible()
+ let sends=0
+ await page.route('**/api/contact/',route=>{sends++;return route.fulfill({status:200,body:'{}'})})
+ const form=contact.locator('form')
+ await form.getByLabel(/Nome/).fill('Ana')
+ await form.getByLabel(/E-mail/).fill('ana@example.com')
+ await form.getByLabel(/Telefone/).fill('51999999999')
+ await form.getByLabel(/Mensagem/).fill('Mensagem demonstrativa.')
+ await form.getByRole('button',{name:/Enviar mensagem|Solicitar orçamento/}).click()
+ await expect(form.getByRole('status')).toContainText('nenhuma mensagem foi enviada')
+ expect(sends).toBe(0)
+ for(const width of [1440,768,320]){
+  await page.setViewportSize({width,height:900})
+  await expect.poll(()=>contact.evaluate(section=>section.scrollWidth<=section.clientWidth+2)).toBe(true)
+ }
+})
+
+test('modelos fotográficos usam fundos reais com possibilidade de desativar',async({page})=>{
+ await page.goto('/?layout_preview=1&studio_demo=photographer',{waitUntil:'domcontentloaded'})
+ const hero=page.locator('.modular-hero')
+ await expect(hero).toHaveAttribute('data-hero-backdrop','immersive')
+ await expect(hero.locator('.modular-hero-backdrop img')).toBeVisible()
+ await expect(hero.getByRole('heading',{level:1})).toBeVisible()
+ await page.setViewportSize({width:390,height:844})
+ await expect.poll(()=>hero.evaluate(node=>node.scrollWidth<=node.clientWidth+2)).toBe(true)
+ await page.goto('/?layout_preview=1&studio_demo=signal-console',{waitUntil:'domcontentloaded'})
+ await expect(page.locator('.modular-hero')).toHaveAttribute('data-hero-backdrop','none')
 })

@@ -60,9 +60,9 @@ LAYOUT_SETTING_CHOICES = {
     "section_spacing": {"compact", "comfortable", "spacious"},
     "gallery_columns": {"2", "3", "4"},
     "default_gallery_view": {"lista", "grade"},
-    "presentation_mode": {"editorial", "lista", "grade", "carousel", "immersive", "masonry", "filmstrip", "timeline", "stack", "spotlight", "brutalist", "museum", "cinematic", "swiss", "tattoo-book"},
+    "presentation_mode": {"editorial", "lista", "grade", "carousel", "immersive", "masonry", "filmstrip", "timeline", "stack", "spotlight", "brutalist", "museum", "cinematic", "swiss", "tattoo-book", "contact-sheet","accordion-gallery","diptych"},
     "gallery_view_count": {"1", "2"},
-    "gallery_secondary_mode": {"editorial", "lista", "grade", "carousel", "immersive", "masonry", "filmstrip", "timeline", "stack", "spotlight", "brutalist", "museum", "cinematic", "swiss", "tattoo-book"},
+    "gallery_secondary_mode": {"editorial", "lista", "grade", "carousel", "immersive", "masonry", "filmstrip", "timeline", "stack", "spotlight", "brutalist", "museum", "cinematic", "swiss", "tattoo-book", "contact-sheet","accordion-gallery","diptych"},
     "navigation_mode": {"curtain", "dropdown", "sidebar", "rail", "dock", "index", "topbar"},
     "heading_font": {"fraunces", "playfair", "space-grotesk", "cormorant", "archivo-black"},
     "body_font": {"dm-sans", "manrope", "ibm-plex", "lora", "source-sans"},
@@ -187,6 +187,14 @@ def normalize_layout_settings(value, legacy_profile=False):
         normalized[key] = source.get(key) if isinstance(source.get(key), bool) else DEFAULT_LAYOUT_SETTINGS[key]
     normalized["custom_sections"] = normalize_custom_sections(source.get("custom_sections", []))
     normalized["page_schema"] = normalize_page_schema(source.get("page_schema"))
+    # The three new experiences require the modular collection renderer.
+    if (normalized["page_schema"] or {}).get("engine") != "modular":
+        modular_only = {"contact-sheet", "accordion-gallery", "diptych"}
+        if normalized["presentation_mode"] in modular_only:
+            normalized["presentation_mode"] = "editorial"
+        if normalized["gallery_secondary_mode"] in modular_only:
+            normalized["gallery_secondary_mode"] = "grade" if normalized["presentation_mode"] != "grade" else "lista"
+
     normalized["home_seo"] = normalize_seo(source.get("home_seo"))
     for theme in ("dark", "light"):
         for key in ("color_background", "color_surface", "color_text", "color_muted", "color_accent"):

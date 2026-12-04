@@ -317,7 +317,7 @@ test('studio apresenta curadoria limitada, catálogo paginado e planos sem cobra
   await page.getByRole('button',{name:'Próxima',exact:true}).click()
   await expect(page.locator('.studio-catalog-pagination')).toContainText('Página 2 de')
   await page.locator('#studio-family').selectOption('business')
-  await expect(cards).toHaveCount(2)
+  await expect(cards).toHaveCount(4)
   await page.locator('#studio-search').fill('sem-resultado-xyz')
   await expect(cards).toHaveCount(0)
   await expect(page.getByText('Nenhum modelo corresponde a esta busca.')).toBeVisible()

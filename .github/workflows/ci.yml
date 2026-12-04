@@ -61,6 +61,8 @@ jobs:
               - 'package.json'
               - 'package-lock.json'
               - 'vite.config.*'
+              - 'scripts/generate-model-previews.mjs'
+              - 'Dockerfile'
             cms:
               - 'src/cms/CmsContentManager.jsx'
               - 'src/cms/CmsWorkEditor.jsx'
@@ -236,8 +238,15 @@ jobs:
           mkdir -p node_modules/@playwright
           ln -s "$(dirname "$PLAYWRIGHT_TEST_PACKAGE")" node_modules/@playwright/test
 
+      - name: Generate and validate real model captures
+        if: needs.changes.outputs.cms == 'true' || github.event_name == 'workflow_dispatch'
+        timeout-minutes: 5
+        env:
+          STRICT_MODEL_PREVIEWS: "1"
+        run: node scripts/generate-model-previews.mjs public/model-previews
+
       - name: Run CMS browser tests
-        if: ${{ !cancelled() && (needs.changes.outputs.cms == 'true' || github.event_name == 'workflow_dispatch') }}
+        if: ${{ success() && (needs.changes.outputs.cms == 'true' || github.event_name == 'workflow_dispatch') }}
         timeout-minutes: 8
         shell: bash
         env:
@@ -249,7 +258,7 @@ jobs:
           node "$PLAYWRIGHT_CLI" test tests/e2e/cms-content.spec.js tests/e2e/cms-save-state.spec.js tests/e2e/layout-live-preview.spec.js tests/e2e/composable-page-renderer.spec.js --project=chromium-desktop --workers=1 --retries=0 --timeout=45000 --output=test-results/cms --reporter=list,junit
 
       - name: Run mobile CMS accessibility regression
-        if: ${{ !cancelled() && (needs.changes.outputs.cms == 'true' || github.event_name == 'workflow_dispatch') }}
+        if: ${{ success() && (needs.changes.outputs.cms == 'true' || github.event_name == 'workflow_dispatch') }}
         timeout-minutes: 4
         shell: bash
         env:
@@ -261,7 +270,7 @@ jobs:
           node "$PLAYWRIGHT_CLI" test tests/e2e/cms-save-state.spec.js --grep 'CMS acessível:' --project=webkit-iphone --project=chromium-android --workers=2 --retries=0 --timeout=45000 --output=test-results/cms-mobile --reporter=list,junit
 
       - name: Run navigation desktop and mobile tests
-        if: ${{ !cancelled() && (needs.changes.outputs.navigation == 'true' || github.event_name == 'workflow_dispatch') }}
+        if: ${{ success() && (needs.changes.outputs.navigation == 'true' || github.event_name == 'workflow_dispatch') }}
         timeout-minutes: 15
         shell: bash
         env:
@@ -273,7 +282,7 @@ jobs:
           node "$PLAYWRIGHT_CLI" test tests/e2e/editorial-navigation.spec.js --project=chromium-desktop --project=webkit-iphone --workers=2 --retries=0 --timeout=45000 --output=test-results/navigation --reporter=list,junit
 
       - name: Run gallery desktop and mobile regression tests
-        if: ${{ !cancelled() && (needs.changes.outputs.gallery == 'true' || github.event_name == 'workflow_dispatch') }}
+        if: ${{ success() && (needs.changes.outputs.gallery == 'true' || github.event_name == 'workflow_dispatch') }}
         timeout-minutes: 15
         shell: bash
         env:

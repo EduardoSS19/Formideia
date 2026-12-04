@@ -73,9 +73,9 @@ const LAYOUT_PREVIEW_CHOICES = {
   section_spacing: ['compact', 'comfortable', 'spacious'],
   gallery_columns: ['2', '3', '4'],
   default_gallery_view: ['lista', 'grade'],
-  presentation_mode: ['editorial', 'lista', 'grade', 'carousel', 'immersive', 'masonry', 'filmstrip', 'timeline', 'stack', 'spotlight', 'brutalist', 'museum', 'cinematic', 'swiss', 'tattoo-book'],
+  presentation_mode: ['editorial', 'lista', 'grade', 'carousel', 'immersive', 'masonry', 'filmstrip', 'timeline', 'stack', 'spotlight', 'brutalist', 'museum', 'cinematic', 'swiss', 'tattoo-book', 'contact-sheet', 'accordion-gallery', 'diptych'],
   gallery_view_count: ['1', '2'],
-  gallery_secondary_mode: ['editorial', 'lista', 'grade', 'carousel', 'immersive', 'masonry', 'filmstrip', 'timeline', 'stack', 'spotlight', 'brutalist', 'museum', 'cinematic', 'swiss', 'tattoo-book'],
+  gallery_secondary_mode: ['editorial', 'lista', 'grade', 'carousel', 'immersive', 'masonry', 'filmstrip', 'timeline', 'stack', 'spotlight', 'brutalist', 'museum', 'cinematic', 'swiss', 'tattoo-book', 'contact-sheet', 'accordion-gallery', 'diptych'],
   navigation_mode: ['curtain', 'dropdown', 'sidebar', 'rail', 'dock', 'index', 'topbar'],
   heading_font: ['fraunces', 'playfair', 'space-grotesk', 'cormorant', 'archivo-black'],
   body_font: ['dm-sans', 'manrope', 'ibm-plex', 'lora', 'source-sans'],
@@ -113,7 +113,7 @@ function parseLayoutPreview(raw) {
         sections: page.sections.filter(section => section && typeof section.id === 'string' && /^[a-z0-9-]{1,48}$/.test(section.id) && allowedBlocks.includes(section.type)).slice(0, 40).map(section => {
           const source = section.settings && typeof section.settings === 'object' && !Array.isArray(section.settings) ? section.settings : {}
           const settings = {}
-          ;['email','phone','address','hours','booking_url','map_url','mobile_align','mobile_spacing','variant','gallery_mode','gallery_columns','title','eyebrow','body','align','width','position','spacing','artwork_ratio','artwork_fit','layout','category_key','work_title','cta_label','cta_url','image_url','alt','caption','ratio','custom_section_id'].forEach(key => {
+          ;['email','phone','address','hours','booking_url','map_url','mobile_align','mobile_spacing','variant','background_style','gallery_mode','gallery_columns','title','eyebrow','body','align','width','position','spacing','artwork_ratio','artwork_fit','layout','category_key','work_title','cta_label','cta_url','image_url','alt','caption','ratio','custom_section_id'].forEach(key => {
             if (typeof source[key] === 'string' && source[key].length <= 5000 && (!['cta_url','image_url','booking_url','map_url'].includes(key) || safeUrl(source[key]))) settings[key] = source[key]
           })
           ;['show_description','show_image','show_bio'].forEach(key => { if (typeof source[key] === 'boolean') settings[key] = source[key] })
@@ -331,7 +331,7 @@ function getLayoutPreviewDemo(layout = {}, previewPresetId = null) {
     'motion-screen':{nome:'Frame Aberto',frase:'Audiovisual · Motion · Experimentação',bio:'Coletivo de audiovisual e animação. Cria narrativas em movimento, estudos de ritmo e experiências visuais para projetos culturais.'},
     'craft-object':{nome:'Ateliê Matéria',frase:'Cerâmica · Objetos · Design artesanal',bio:'Ateliê de objetos autorais em pequena série. Investiga o gesto manual, a textura dos materiais e a relação entre forma e uso.'}
   }
-  const businessModel=SITE_MODELS.find(model=>model.id===preset)
+  const businessModel=LAYOUT_PRESETS.find(model=>model.id===preset&&Array.isArray(model.profile))
   const profile = {...profiles[variant],...(profilesByPreset[preset]||{}),...(businessModel?{nome:businessModel.profile[0],frase:businessModel.profile[1],bio:businessModel.description+' Site fictício para experimentar as seções.',email:'',instagram:'',foto:''}:{})}
   const worksByPreset={
     'architecture-journal':[['Casa entre jardins','Residência · Estudo de luz e ventilação'],['Pavilhão aberto','Equipamento cultural · Estrutura e paisagem'],['Interiores em camadas','Interiores · Materialidade e circulação'],['Praça de encontros','Espaço público · Percursos e vegetação']],
@@ -665,7 +665,7 @@ export default function App() {
       const requestedMode=['real','fill','example'].includes(event.data.previewContentMode)?event.data.previewContentMode:null
       const isPresetDemo = previewRoute && (event.data.previewDemo === true || (event.data.previewDemo !== false && (Boolean(event.data.previewPresetId) || (Array.isArray(safeSettings.custom_sections) && safeSettings.custom_sections.length > 0))))
       const mode=requestedMode||(isPresetDemo?'example':event.data.previewDemo===false?'real':null)
-      const originalContent=layoutPreviewOriginalContentRef.current
+      const originalContent=event.data.previewIsolated===true&&previewRoute?{categorias:[],referencias:[],frames:[],redes:[],sobre:null,marca:'',previewSectionExamples:null}:layoutPreviewOriginalContentRef.current
       setConteudo(current => {
         const nextLayout = { ...(event.data.snapshot === true ? DEFAULT_LAYOUT_SETTINGS : current.layout), ...safeSettings, ...(previewRoute && previewGalleryMode ? { preview_gallery_mode: previewGalleryMode } : {}) }
         const projection=mode&&originalContent?projectPreviewContent(originalContent,mode==='real'?null:getLayoutPreviewDemo(nextLayout,event.data.previewPresetId),mode):{}

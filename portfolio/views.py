@@ -7,7 +7,11 @@ from django.conf import settings
 from django.core import signing
 from django.core.exceptions import ValidationError
 from django.core.signing import BadSignature, SignatureExpired
-from django.core.mail import EmailMessage
+from django.core.mail import EmailMultiAlternatives
+from django.core.cache import cache
+from django.utils.crypto import salted_hmac
+from django.template.loader import render_to_string
+from django.core.exceptions import RequestDataTooBig
 from django.core.validators import validate_email
 from django.db.models import Prefetch, Q
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
@@ -239,8 +243,29 @@ def portfolio_data(request):
     return JsonResponse(payload)
 
 
+def _contact_quota(key, limit, seconds):
+    cache.add(key, 0, timeout=seconds)
+    return cache.incr(key) <= limit
+
+
+def _release_contact_lock(key):
+    try:
+        cache.delete(key)
+    except Exception:
+        logger.warning("Contact lock could not be released.")
+
+
 @require_POST
 def contact(request):
+    try:
+        if int(request.META.get("CONTENT_LENGTH") or 0) > 65536 or (request.content_type == "application/json" and len(request.body) > 65536):
+            return JsonResponse({"erro": "Dados enviados muito extensos."}, status=413)
+    except (ValueError, RequestDataTooBig):
+        return JsonResponse({"erro": "Dados enviados muito extensos."}, status=413)
+    if request.content_type not in {"application/json", "application/x-www-form-urlencoded", "multipart/form-data"}:
+        return JsonResponse({"erro": "Formato inválido."}, status=415)
+    if request.FILES:
+        return JsonResponse({"erro": "Anexos não são aceitos."}, status=400)
     try:
         if request.content_type == "application/json":
             data = json.loads(request.body)
@@ -255,10 +280,15 @@ def contact(request):
     if str(data.get("website", "")).strip():
         return JsonResponse({"status": "ok"})
 
-    nome = " ".join(str(data.get("nome", "")).splitlines()).strip()
+    if any(not isinstance(data.get(key, ""), str) for key in ("nome", "email", "assunto", "mensagem", "telefone")):
+        return JsonResponse({"erro": "Os dados enviados são inválidos."}, status=400)
+    nome = " ".join(data.get("nome", "").splitlines()).strip()
     email = str(data.get("email", "")).strip()
     assunto = " ".join(str(data.get("assunto", "")).splitlines()).strip()
-    mensagem = str(data.get("mensagem", "")).strip()
+    mensagem = data.get("mensagem", "").strip()
+    telefone = " ".join(data.get("telefone", "").splitlines()).strip()
+    if len(telefone) > 80 or any("\x00" in value for value in (nome, email, assunto, mensagem, telefone)):
+        return JsonResponse({"erro": "Os dados enviados são inválidos."}, status=400)
 
     if not nome or len(nome) > 120:
         return JsonResponse({"erro": "Informe um nome com até 120 caracteres."}, status=400)
@@ -284,15 +314,38 @@ def contact(request):
         logger.error("Contato não enviado: configuração SMTP incompleta.")
         return JsonResponse({"erro": "O envio de e-mail está temporariamente indisponível."}, status=503)
 
+    # Never trust client-provided forwarding headers or destination addresses.
+    # Store only keyed hashes in the cache, scoped to the resolved site.
+    scope = str(profile.pk)
+    sender = salted_hmac("contact-sender", email.lower()).hexdigest()
+    address = salted_hmac("contact-address", request.META.get("REMOTE_ADDR", "unknown")).hexdigest()
+    fingerprint = salted_hmac("contact-message", json.dumps([scope, email.lower(), assunto, mensagem], ensure_ascii=False)).hexdigest()
+    duplicate_key = "contact:duplicate:" + fingerprint
+    try:
+        if cache.get(duplicate_key) == "sent":
+            return JsonResponse({"status": "ok"})
+        if not all((
+            _contact_quota("contact:sender:" + scope + ":" + sender, 5, 600),
+            _contact_quota("contact:address:" + scope + ":" + address, 30, 600),
+            _contact_quota("contact:site:" + scope, 60, 3600),
+        )) or not cache.add(duplicate_key, "sending", timeout=120):
+            response = JsonResponse({"erro": "Muitas tentativas. Aguarde antes de enviar novamente."}, status=429)
+            response["Retry-After"] = "600"
+            return response
+    except Exception:
+        logger.warning("Contact anti-abuse cache unavailable.")
+        return JsonResponse({"erro": "O contato está temporariamente indisponível."}, status=503)
+
     titulo = assunto or f"Mensagem de {nome}"
     corpo = (
         f"Nome: {nome}\n"
         f"E-mail: {email}\n"
-        f"Assunto: {assunto or 'Não informado'}\n\n"
+        f"Assunto: {assunto or 'Não informado'}\n"
+        f"Telefone: {telefone or 'Não informado'}\n\n"
         f"Mensagem:\n{mensagem}"
     )
-    mensagem_email = EmailMessage(
-        subject=f"Contato pelo portfólio: {titulo}",
+    mensagem_email = EmailMultiAlternatives(
+        subject=f"Contato pelo site: {titulo}",
         body=corpo,
         from_email=settings.DEFAULT_FROM_EMAIL,
         to=[profile.contact_email],
@@ -300,15 +353,25 @@ def contact(request):
     )
 
     try:
+        mensagem_email.attach_alternative(render_to_string("portfolio/contact_email.html", {
+            "site_name": profile.name, "name": nome, "email": email, "phone": telefone,
+            "subject": assunto or "Não informado", "message": mensagem,
+        }), "text/html")
         enviada = mensagem_email.send(fail_silently=False)
     except (OSError, SMTPException, ValueError):
+        _release_contact_lock(duplicate_key)
         logger.exception("Falha ao enviar mensagem recebida pelo formulário de contato.")
         return JsonResponse({"erro": "Não foi possível enviar a mensagem agora."}, status=503)
 
     if enviada != 1:
+        _release_contact_lock(duplicate_key)
         logger.error("O backend de e-mail não confirmou o envio da mensagem de contato.")
         return JsonResponse({"erro": "Não foi possível enviar a mensagem agora."}, status=503)
 
+    try:
+        cache.set(duplicate_key, "sent", timeout=120)
+    except Exception:
+        logger.warning("Contact duplicate marker could not be saved.")
     return JsonResponse({"status": "ok"})
 
 

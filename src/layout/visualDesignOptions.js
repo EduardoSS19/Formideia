@@ -1,3 +1,5 @@
+export const MODULAR_ONLY_GALLERY_MODES=new Set(["contact-sheet","accordion-gallery","diptych"])
+export const supportsGalleryMode=(mode,schema)=>!MODULAR_ONLY_GALLERY_MODES.has(mode)||schema?.engine==='modular'
 export const GALLERY_VIEW_OPTIONS = [
   ['editorial','Editorial','Leitura vertical tradicional'],
   ['lista','Lista editorial','Obras em sequência com espaço para contexto'],
@@ -6,16 +8,30 @@ export const GALLERY_VIEW_OPTIONS = [
   ['immersive','Imersivo','Obras em painéis grandes'],
   ['masonry','Mosaico irregular','Mural com alturas variadas'],
   ['filmstrip','Filme contínuo','Uma tira horizontal de obras, como créditos visuais'],
-  ['timeline','Linha do tempo','Projetos em sequência cronológica horizontal'],
-  ['stack','Cartas empilhadas','Cartões grandes que se sobrepõem durante a rolagem'],
+  ['timeline','Linha do tempo','Projetos em sequência numerada com leitura vertical'],
+  ['stack','Cartas empilhadas','Cartões grandes com efeito de camadas durante a rolagem'],
   ['spotlight','Obra em destaque','Uma obra protagonista por tela, com texto em painel'],
   ['brutalist','Brutalista','Tipografia monumental, grid assimétrico e contraste gráfico intenso'],
   ['museum','Museu contemporâneo','Obras curatoriais em escala monumental e ritmo de catálogo'],
   ['cinematic','Cinematográfico','Abertura em tela cheia e sequência visual panorâmica'],
   ['swiss','Grid suíço','Sistema tipográfico modular e composição rigorosa'],
   ['tattoo-book','Flashbook','Catálogo de flashes com linguagem de estúdio e disponibilidade'],
+  ["contact-sheet","Mesa de seleção","Miniaturas navegáveis e uma obra ativa em tamanho amplo."],
+  ["accordion-gallery","Arquivo expansível","Abra fichas de projetos individualmente para explorar detalhes."],
+  ["diptych","Dípticos","Sequência de pares com proporções alternadas e respiro editorial."],
 ]
 // Only modes whose public renderer consumes gallery_columns expose this field.
+export const EXPLORABLE_SECTION_TYPES=new Set(['gallery','tattoo-flash'])
+export const GALLERY_FIELDS=new Set(['presentation_mode','gallery_view_count','gallery_secondary_mode','gallery_columns','artwork_ratio','artwork_fit','artwork_scale','artwork_gap','caption_style'])
+export const hasExplorableGallery=schema=>!schema||Boolean(schema.pages?.some(page=>page.sections.some(section=>EXPLORABLE_SECTION_TYPES.has(section.type))))
+export function inheritGalleryModes(schema){
+ if(!schema?.pages)return schema
+ return {...schema,pages:schema.pages.map(page=>({...page,sections:page.sections.map(section=>{
+  if(!EXPLORABLE_SECTION_TYPES.has(section.type)||!section.settings?.gallery_mode)return section
+  const {gallery_mode,...settings}=section.settings
+  return {...section,settings}
+ })}))}
+}
 export const COLUMN_GALLERY_MODES=new Set(['grade','masonry','brutalist'])
 export const SIDE_CAPTION_MODES=new Set(['editorial','lista','stack','spotlight'])
 export const FIELDS = [
@@ -33,7 +49,7 @@ export const FIELDS = [
   {group:'composition',name:'hero_size',title:'Altura da apresentação',description:'Controla o espaço reservado ao cabeçalho inicial.',options:[['compact','Compacta','Chega mais rápido ao conteúdo'],['large','Expandida','Dá destaque à identidade']]},
   {group:'composition',name:'section_spacing',title:'Espaçamento entre seções',description:'Ajusta o ritmo vertical entre as partes do portfólio.',options:[['compact','Compacto','Mais conteúdo na tela'],['comfortable','Confortável','Equilíbrio e respiro'],['spacious','Generoso','Mais espaço entre projetos']]},
   {group:'composition',name:'gallery_columns',title:'Colunas da galeria',description:'Ajusta a grade, o mosaico ou a composição brutalista nas telas maiores. Em telas pequenas, a galeria se adapta automaticamente.',options:[['2','2 colunas','Imagens maiores'],['3','3 colunas','Equilíbrio'],['4','4 colunas','Visão panorâmica']]},
-  {group:'experience',name:'presentation_mode',title:'Forma principal de explorar as obras',description:'Escolha a experiência inicial da galeria. Grade e lista são apenas duas possibilidades entre vários formatos.',options:GALLERY_VIEW_OPTIONS},
+  {group:'experience',name:'presentation_mode',title:'Forma principal de explorar as obras',description:'Escolha a experiência inicial de todas as galerias e coleções. Esta escolha substitui formatos individuais; você pode personalizá-los novamente em cada seção.',options:GALLERY_VIEW_OPTIONS},
   {group:'experience',name:'gallery_view_count',title:'Quantidade de experiências de galeria',description:'Ofereça uma única apresentação ou permita que o visitante alterne entre duas experiências escolhidas por você.',options:[['1','Uma experiência','O visitante explora as obras de uma única maneira.'],['2','Duas experiências','O visitante pode alternar entre dois formatos de galeria.']]},
   {group:'experience',name:'gallery_secondary_mode',title:'Segunda forma de explorar',description:'Escolha a experiência alternativa. O seletor público só aparece quando duas experiências estão habilitadas.',options:GALLERY_VIEW_OPTIONS},
   {group:'experience',name:'navigation_mode',title:'Estilo de navegação',description:'A navegação pode ser uma camada, uma lista persistente ou um índice editorial.',options:[['topbar','Barra horizontal','Links visíveis no topo; ideal para negócios e serviços'],['curtain','Cortina','Abertura imersiva com tipografia expressiva'],['dropdown','Menu suspenso','Lista compacta junto ao botão'],['sidebar','Painel lateral','Gaveta com índice legível e espaço para muitos links'],['rail','Trilho numerado','Índice vertical persistente e marca visível'],['dock','Dock flutuante','Acesso discreto na base da tela'],['index','Índice editorial','Capítulos numerados em uma composição editorial']]},
@@ -60,7 +76,7 @@ export const LOCAL_FIELDS=[
  {name:'spacing',title:'Espaçamento desta seção',options:[['','Herdar do portfólio'],['compact','Compacto'],['comfortable','Confortável'],['spacious','Generoso']]},
 ]
 export const TYPE_FIELDS={
- hero:[{name:'variant',title:'Composição da abertura',options:HERO_VARIANTS}],
+ hero:[{name:'variant',title:'Composição da abertura',options:HERO_VARIANTS},{name:'background_style',title:'Imagem de fundo',options:[['none','Sem fundo fotográfico'],['ambient','Atmosfera suave'],['immersive','Capa imersiva'],['poster','Contraste gráfico']]}],
  ...Object.fromEntries(Object.entries(SITE_BLOCKS).map(([id,block])=>[id,[{name:'layout',title:'Formato da seção',options:block.layouts.map(value=>[value,BLOCK_LAYOUT_LABELS[value]])}]])),
  gallery:[{name:'gallery_columns',title:'Colunas desta galeria',options:[['','Herdar do site'],['2','Duas'],['3','Três'],['4','Quatro']]},{name:'gallery_mode',title:'Experiência desta galeria',options:[['','Herdar do site'],...GALLERY_VIEW_OPTIONS.map(([value,label])=>[value,label])]}, {name:'artwork_ratio',title:'Proporção das obras desta seção',options:[['','Herdar'],['auto','Do modelo'],['landscape','Paisagem'],['square','Quadrada'],['portrait','Retrato'],['panorama','Panorâmica']]},{name:'artwork_fit',title:'Enquadramento desta seção',options:[['','Herdar'],['auto','Do modelo'],['contain','Imagem inteira'],['cover','Preencher']]}],
  about:[{name:'layout',title:'Formato da apresentação',options:[['','Padrão'],...ADAPTIVE_VARIANTS.about]}],
@@ -70,13 +86,14 @@ export const TYPE_FIELDS={
  'rich-text':[{name:'layout',title:'Formato do texto',options:ADAPTIVE_VARIANTS['rich-text']}],
  'featured-work':[{name:'layout',title:'Formato do destaque',options:ADAPTIVE_VARIANTS['featured-work']}],
  image:[{name:'layout',title:'Apresentação da imagem',options:ADAPTIVE_VARIANTS.image},{name:'ratio',title:'Formato da imagem',options:[['landscape','Horizontal'],['portrait','Vertical'],['square','Quadrado']]}],
- 'tattoo-flash':[{name:'layout',title:'Design da coleção',options:[['','Padrão'],['cards','Cartões'],['list','Lista']]}],
+ 'tattoo-flash':[{name:'gallery_mode',title:'Experiência desta coleção',options:[['','Herdar do site'],...GALLERY_VIEW_OPTIONS.map(([value,label])=>[value,label])]},{name:'gallery_columns',title:'Colunas desta coleção',options:[['','Herdar do site'],['2','Duas'],['3','Três'],['4','Quatro']]}],
  custom:[{name:'layout',title:'Design da coleção',options:[['','Padrão'],['cards','Cartões'],['list','Lista']]}],
 }
 export const GLOBAL_FIELDS_BY_SECTION={
  hero:['hero_alignment','hero_size','heading_font','heading_scale'],
  about:['show_bio_image','show_bio','body_font','body_scale'],
  gallery:['presentation_mode','gallery_view_count','gallery_secondary_mode','gallery_columns','section_spacing','artwork_scale','artwork_gap','caption_style'],
+ 'tattoo-flash':['presentation_mode','gallery_view_count','gallery_secondary_mode','gallery_columns','section_spacing','artwork_scale','artwork_gap','caption_style'],
  references:['show_references'],
  contact:['show_contact'],
  navigation:['navigation_mode','navigation_font'],
