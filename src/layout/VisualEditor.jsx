@@ -14,7 +14,7 @@ const legacyTargets=[
  {id:'references',type:'references',selector:'#Referências'},
  {id:'contact',type:'contact',selector:'#Contato'},
 ]
-const LIBRARY_GROUPS=[['all','Todas',[]],['intro','Apresentação e conteúdo',['hero','about','rich-text','image','articles','press']],['business','Produtos e serviços',['service-list','services','pricing','features','menu']],['work','Projetos e galerias',['gallery','featured-work','process','tattoo-flash','healed-work']],['trust','Confiança e trajetória',['references','credentials','exhibitions','testimonials','faq']],['contact','Contato e conversão',['contact','cta','tattoo-booking','footer']],['people','Equipe e eventos',['team','studio-team','events','guest-spots']]]
+const LIBRARY_GROUPS=[['all','Todas',[]],['intro','Apresentação e conteúdo',['hero','about','rich-text','image','articles','press','resources']],['business','Produtos e serviços',['service-list','services','pricing','features','menu','programs']],['work','Projetos e galerias',['gallery','featured-work','process','tattoo-flash','healed-work']],['trust','Confiança e trajetória',['references','credentials','exhibitions','testimonials','faq','client-stories','partners','milestones']],['contact','Contato e conversão',['contact','cta','tattoo-booking','footer','locations']],['people','Equipe e eventos',['team','studio-team','events','guest-spots','opportunities']]]
 const titleFor=section=>section?.settings?.title||VISUAL_SECTION_TYPES[section?.type]||'Navegação'
 const targetFor=section=>section?.selector?document.querySelector(section.selector):document.getElementById(section?.id)
 export function VisualEditor({layout,focusedCanvas=false,contentMode='real'}){

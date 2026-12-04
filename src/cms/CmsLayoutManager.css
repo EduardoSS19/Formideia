@@ -1306,3 +1306,17 @@
  .cms-layout-focus-mode .cms-layout-focus-actions{width:100%;justify-content:flex-end;flex-wrap:wrap;gap:4px}
  .cms-layout-focus-mode .cms-layout-focus-actions>button{min-width:0;max-width:100%;padding:6px;font-size:11px}
 }
+
+/* Build the initial page from a broad catalog, then arrange it explicitly. */
+.cms-starter-library-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.cms-starter-library-tools input{flex:1;min-width:150px;padding:9px 10px;color:inherit;background:var(--cms-panel-2,#262a24);border:1px solid var(--cms-line,#444a40);border-radius:7px;font:inherit}
+.cms-starter-section>span:nth-child(2){flex:1;min-width:0}
+.cms-starter-recommended{font-size:10px;color:var(--cms-muted,#aaa99f);white-space:nowrap}
+.cms-starter-order{list-style:none;padding:0;margin:0 0 16px;display:grid;gap:8px;max-height:45dvh;overflow:auto}
+.cms-starter-order li{display:flex;align-items:center;gap:9px;padding:8px;border:1px solid var(--cms-line,#444a40);border-radius:8px;cursor:grab;background:var(--cms-panel-2,#262a24)}
+.cms-starter-order li:active{cursor:grabbing}
+.cms-starter-order li strong{flex:1;min-width:0;font-size:13px;overflow-wrap:anywhere}
+.cms-starter-grip{font-size:22px;color:var(--cms-muted,#aaa99f)}
+.cms-starter-number{font-size:11px;color:var(--cms-muted,#aaa99f);min-width:15px;text-align:center}
+.cms-starter-order li button{min-width:36px;min-height:36px;padding:4px}
+@media(max-width:600px){.cms-starter-order li button{min-width:44px;min-height:44px}.cms-starter-library-tools{align-items:stretch}}

@@ -1,7 +1,7 @@
 """Composable, allow-listed page composition schema."""
 import re
 
-SITE_BLOCK_TYPES = {"service-list", "credentials", "team", "faq", "pricing", "events", "articles", "features", "menu", "cta"}
+SITE_BLOCK_TYPES = {"service-list", "credentials", "team", "faq", "pricing", "events", "articles", "features", "menu", "cta", "client-stories", "partners", "programs", "resources", "opportunities", "locations", "milestones"}
 PAGE_SECTION_TYPES = SITE_BLOCK_TYPES | {"hero", "about", "gallery", "featured-work", "rich-text", "image", "references", "contact", "footer", "tattoo-flash", "custom"}
 MODULAR_HERO_VARIANTS = {"masthead","split-media","chapter","image-cover","minimal","catalog","poster","profile","service","storefront","product","mission"}
 MODULAR_GALLERY_MODES = {"editorial","lista","grade","carousel","immersive","masonry","filmstrip","timeline","stack","spotlight","brutalist","museum","cinematic","swiss","tattoo-book"}
