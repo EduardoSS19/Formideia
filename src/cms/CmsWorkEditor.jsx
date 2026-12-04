@@ -1,3 +1,4 @@
+import { CmsGalleryAlt } from './CmsGalleryAlt.jsx'
 import { useCmsDraftGuard } from './useCmsDraftGuard.js'
 import { useEffect, useState } from 'react'
 import { useCmsConfirm } from './useCmsConfirm.jsx'
@@ -10,6 +11,7 @@ const SECTIONS = [
       { name: 'title', label: 'Nome da obra', required: true, placeholder: 'Ex.: Entrelaços', help: 'Use o título pelo qual você identifica ou apresenta esta obra.' },
       { name: 'category', label: 'Categoria', type: 'category', required: true, help: 'Escolha em qual seção do portfólio esta obra deve aparecer.' },
       { name: 'year', label: 'Ano de criação', type: 'number', placeholder: 'Ex.: 2024', help: 'Informe o ano em que a obra foi concluída ou iniciada.' },
+      { name: 'image_alt', label: 'Descrição alternativa da capa', help: 'Descreva o conteúdo visual para quem utiliza leitores de tela.', placeholder: 'Ex.: Formas geométricas em tons de azul' },
       { name: 'description', label: 'Descrição', type: 'textarea', wide: true, placeholder: 'Conte um pouco sobre esta obra…', help: 'Texto de apresentação que ajuda o visitante a compreender a obra.' },
       { name: 'detail', label: 'Observações adicionais', type: 'textarea', wide: true, placeholder: 'Informações complementares, referências ou curiosidades…', help: 'Use para detalhes que não se encaixam nos demais campos.' },
     ],
@@ -429,7 +431,7 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
     try {
       await onSave(payload, { addAnother })
       if (isNew && addAnother) {
-        setForm(current => ({ ...current, id: null, title: '', description: '', detail: '', technique: '', material: '', support: '', year: '', height: '', width: '', depth: '', price: '', availability: '', series: '', edition: '', print_run: '', signed: null, creation_location: '', condition: '', exhibitions: '', is_share_image: false, image_url: '', position: Number(payload.position || 0) + 1, published: false }))
+        setForm(current => ({ ...current, id: null, title: '', image_alt: '', description: '', detail: '', technique: '', material: '', support: '', year: '', height: '', width: '', depth: '', price: '', availability: '', series: '', edition: '', print_run: '', signed: null, creation_location: '', condition: '', exhibitions: '', is_share_image: false, image_url: '', position: Number(payload.position || 0) + 1, published: false }))
         setCreated(false)
         setSaved(false)
         setDirty(false)
@@ -504,8 +506,8 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
               onDrop={event => { event.preventDefault(); const source = gallery.findIndex(image => image.id === draggingGalleryId); const target = gallery.findIndex(image => image.id === item.id); reorderGalleryItems(source, target); setDraggingGalleryId(null); setDragOverGalleryId(null) }}
               onDragEnd={() => { setDraggingGalleryId(null); setDragOverGalleryId(null) }}
             >
-              <div className="cms-gallery-thumb">{item.url ? <img src={item.url} alt={'Imagem adicional ' + (index + 1) + ' de ' + (work.title || 'obra')} loading="lazy" /> : <span>Imagem indisponível</span>}<small>{String(index + 1).padStart(2, '0')}</small></div>
-              <div className="cms-gallery-item-actions">
+              <div className="cms-gallery-thumb">{item.url ? <img src={item.url} alt={item.alt_text || ('Imagem adicional ' + (index + 1) + ' de ' + (work.title || 'obra'))} loading="lazy" /> : <span>Imagem indisponível</span>}<small>{String(index + 1).padStart(2, '0')}</small></div>
+              <CmsGalleryAlt workId={work.id} item={item} onSaved={updated=>setGallery(current=>current.map(image=>image.id===updated.id?updated:image))}/><div className="cms-gallery-item-actions">
                 <button type="button" aria-label="Mover imagem para a esquerda" title="Mover para a esquerda" disabled={index === 0 || galleryBusyId === item.id} onClick={() => moveGalleryItem(index, -1)}>←</button>
                 <button type="button" aria-label="Mover imagem para a direita" title="Mover para a direita" disabled={index === gallery.length - 1 || galleryBusyId === item.id} onClick={() => moveGalleryItem(index, 1)}>→</button>
                 <label className="cms-gallery-replace">Substituir<input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => replaceGalleryItem(item, event)} disabled={galleryBusyId === item.id} /></label>
