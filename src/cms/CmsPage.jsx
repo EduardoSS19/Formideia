@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { CmsDraftContext } from './useCmsDraftGuard.js'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './CmsPage.css'
 import { CmsFutureModules } from './CmsFutureModules.jsx'
 import { CmsWorkEditor } from './CmsWorkEditor.jsx'
@@ -83,6 +84,19 @@ export function CmsPage() {
   const [error, setError] = useState(null)
   const [forbidden, setForbidden] = useState(false)
   const [section, setSection] = useState('overview')
+  const draftRegistry = useRef(new Map())
+  const navigateSection = async (next, resetWork = false) => {
+    if (next === section && !resetWork) return
+    const pending = [...draftRegistry.current.values()]
+    if (pending.some(item=>item.busy)) {
+      await confirm({title:'Operação em andamento',message:'Aguarde o salvamento ou envio de arquivos terminar antes de sair desta área.',confirmLabel:'Entendi'})
+      return
+    }
+    if (pending.some(item=>item.dirty) && !(await confirm({title:'Sair sem salvar?',message:'Você tem alterações que ainda não foram salvas. Para mantê-las, cancele e salve antes de sair.',confirmLabel:'Sair e descartar',variant:'danger'}))) return
+    if(resetWork){setSelectedWork(null);setCreatingWork(false);setEditError(null)}
+    setSection(next)
+    window.scrollTo({top:0,behavior:'instant'})
+  }
   const [selectedWork, setSelectedWork] = useState(null)
   const [editLoading, setEditLoading] = useState(false)
   const [editError, setEditError] = useState(null)
@@ -511,7 +525,7 @@ export function CmsPage() {
   const isFuture = section === 'future'
 
   return (
-    <div className="cms-shell">
+    <CmsDraftContext.Provider value={draftRegistry}><div className="cms-shell">
       <a className="cms-skip-link" href="#cms-main">Ir para o conteúdo do painel</a>
       <aside className="cms-sidebar">
         <a className="cms-brand" href="/" aria-label="Voltar ao portfólio">
@@ -522,29 +536,29 @@ export function CmsPage() {
         <nav className="cms-nav" aria-label="Menu do painel">
           <div className="cms-nav-group">
             <span className="cms-nav-group-label">PAINEL</span>
-            <button type="button" aria-current={isOverview ? 'page' : undefined} className={isOverview ? 'active' : ''} onClick={() => setSection('overview')}><span aria-hidden="true">◫</span> Visão geral</button>
+            <button type="button" aria-current={isOverview ? 'page' : undefined} className={isOverview ? 'active' : ''} onClick={() => navigateSection('overview')}><span aria-hidden="true">◫</span> Visão geral</button>
           </div>
           <div className="cms-nav-group">
             <span className="cms-nav-group-label">CONTEÚDO</span>
-            <button type="button" aria-current={isLibrary ? 'page' : undefined} className={isLibrary ? 'active' : ''} onClick={() => { setSelectedWork(null); setCreatingWork(false); setSection('library') }}><span aria-hidden="true">▦</span> Obras <span className="cms-nav-count">{formatNumber(overview?.works?.total)}</span></button>
-            <button type="button" aria-current={isCategories ? 'page' : undefined} className={isCategories ? 'active' : ''} onClick={() => setSection('categories')}><span aria-hidden="true">▤</span> Categorias</button>
-            <button type="button" aria-current={isPages ? 'page' : undefined} className={isPages ? 'active' : ''} onClick={() => setSection('pages')}><span aria-hidden="true">☷</span> Páginas</button>
-            <button type="button" aria-current={isContent ? 'page' : undefined} className={isContent ? 'active' : ''} onClick={() => setSection('content')}><span aria-hidden="true">↗</span> Sessões e conteúdo</button>
-            <button type="button" aria-current={isMedia ? 'page' : undefined} className={isMedia ? 'active' : ''} onClick={() => setSection('media')}><span aria-hidden="true">▧</span> Mídias</button>
+            <button type="button" aria-current={isLibrary ? 'page' : undefined} className={isLibrary ? 'active' : ''} onClick={() => navigateSection('library', true)}><span aria-hidden="true">▦</span> Obras <span className="cms-nav-count">{formatNumber(overview?.works?.total)}</span></button>
+            <button type="button" aria-current={isCategories ? 'page' : undefined} className={isCategories ? 'active' : ''} onClick={() => navigateSection('categories')}><span aria-hidden="true">▤</span> Categorias</button>
+            <button type="button" aria-current={isPages ? 'page' : undefined} className={isPages ? 'active' : ''} onClick={() => navigateSection('pages')}><span aria-hidden="true">☷</span> Páginas</button>
+            <button type="button" aria-current={isContent ? 'page' : undefined} className={isContent ? 'active' : ''} onClick={() => navigateSection('content')}><span aria-hidden="true">↗</span> Sessões e conteúdo</button>
+            <button type="button" aria-current={isMedia ? 'page' : undefined} className={isMedia ? 'active' : ''} onClick={() => navigateSection('media')}><span aria-hidden="true">▧</span> Mídias</button>
           </div>
           <div className="cms-nav-group">
             <span className="cms-nav-group-label">APARÊNCIA</span>
-            <button type="button" aria-current={isLayout ? 'page' : undefined} className={isLayout ? 'active' : ''} onClick={() => setSection('layout')}><span aria-hidden="true">▧</span> Design do site</button>
+            <button type="button" aria-current={isLayout ? 'page' : undefined} className={isLayout ? 'active' : ''} onClick={() => navigateSection('layout')}><span aria-hidden="true">▧</span> Design do site</button>
           </div>
           <div className="cms-nav-group">
             <span className="cms-nav-group-label">IDENTIDADE</span>
-            <button type="button" aria-current={isProfile ? 'page' : undefined} className={isProfile ? 'active' : ''} onClick={() => setSection('profile')}><span aria-hidden="true">◉</span> Perfil e presença</button>
+            <button type="button" aria-current={isProfile ? 'page' : undefined} className={isProfile ? 'active' : ''} onClick={() => navigateSection('profile')}><span aria-hidden="true">◉</span> Perfil e presença</button>
           </div>
           <div className="cms-nav-group">
             <span className="cms-nav-group-label">DESEMPENHO</span>
-            <button type="button" aria-current={isAnalytics ? 'page' : undefined} className={isAnalytics ? 'active' : ''} onClick={() => setSection('analytics')}><span aria-hidden="true">◷</span> Estatísticas</button>
+            <button type="button" aria-current={isAnalytics ? 'page' : undefined} className={isAnalytics ? 'active' : ''} onClick={() => navigateSection('analytics')}><span aria-hidden="true">◷</span> Estatísticas</button>
           </div>
-          <div className="cms-nav-group"><span className="cms-nav-group-label">EXPANSÃO</span><button type="button" aria-current={isFuture?'page':undefined} className={isFuture?'active':''} onClick={()=>setSection('future')}><span aria-hidden="true">＋</span> Recursos futuros</button></div>
+          <div className="cms-nav-group"><span className="cms-nav-group-label">EXPANSÃO</span><button type="button" aria-current={isFuture?'page':undefined} className={isFuture?'active':''} onClick={()=>navigateSection('future')}><span aria-hidden="true">＋</span> Recursos futuros</button></div>
         </nav>
         <div className="cms-sidebar-bottom">
           <span className="cms-online-dot" />
@@ -558,7 +572,7 @@ export function CmsPage() {
           <div className="cms-breadcrumb">{artistName || "MEU PORTFÓLIO"} <span aria-hidden="true">/</span> {isOverview ? 'VISÃO GERAL' : isCategories ? 'CATEGORIAS' : isProfile ? 'PERFIL' : isLayout ? 'LAYOUT' : isPages ? 'PÁGINAS' : isContent ? 'CONTEÚDO' : isMedia ? 'MÍDIAS' : isAnalytics ? 'ESTATÍSTICAS' : isFuture ? 'RECURSOS FUTUROS' : 'BIBLIOTECA'}</div>
           <div className="cms-top-actions">
             <span className="cms-live-label"><i /> Site publicado</span>
-            <button className="cms-home-shortcut" type="button" onClick={() => { setSelectedWork(null); setCreatingWork(false); setEditError(null); setSection('overview') }}>← Início do painel</button>
+            <button className="cms-home-shortcut" type="button" onClick={() => navigateSection('overview', true)}>← Início do painel</button>
             <a href="/" target="_blank" rel="noreferrer">Ver portfólio ↗</a>
           </div>
         </header>
@@ -717,6 +731,6 @@ export function CmsPage() {
       </main>
       {showBackToTop && <button className="cms-back-to-top" type="button" onClick={scrollDashboardToTop} aria-label="Voltar ao topo do painel" title="Voltar ao topo">↑<span>Topo</span></button>}
       {dialogNode}
-    </div>
+    </div></CmsDraftContext.Provider>
   )
 }
