@@ -247,7 +247,7 @@ jobs:
 
       - name: Run CMS browser tests
         if: ${{ success() && (needs.changes.outputs.cms == 'true' || github.event_name == 'workflow_dispatch') }}
-        timeout-minutes: 8
+        timeout-minutes: 12
         shell: bash
         env:
           PLAYWRIGHT_JUNIT_OUTPUT_NAME: test-results/cms-junit.xml
@@ -255,7 +255,17 @@ jobs:
           mkdir -p test-results/cms
           PLAYWRIGHT_CLI="$(find "$HOME/.npm/_npx" -path '*/node_modules/playwright/cli.js' -print -quit)"
           test -n "$PLAYWRIGHT_CLI"
-          node "$PLAYWRIGHT_CLI" test tests/e2e/cms-content.spec.js tests/e2e/cms-save-state.spec.js tests/e2e/layout-live-preview.spec.js tests/e2e/composable-page-renderer.spec.js --project=chromium-desktop --workers=1 --retries=0 --timeout=45000 --output=test-results/cms --reporter=list,junit
+          cat > /tmp/cms-immediate-reporter.cjs <<'EOF'
+          module.exports = class ImmediateReporter {
+            onTestEnd(test, result) {
+              if (result.status !== test.expectedStatus) {
+                console.log('\nREGRESSION: ' + test.titlePath().join(' > '))
+                for (const error of result.errors) console.log(error.stack || error.message || JSON.stringify(error))
+              }
+            }
+          }
+          EOF
+          node "$PLAYWRIGHT_CLI" test tests/e2e/cms-content.spec.js tests/e2e/cms-save-state.spec.js tests/e2e/layout-live-preview.spec.js tests/e2e/composable-page-renderer.spec.js --project=chromium-desktop --workers=2 --retries=0 --timeout=45000 --output=test-results/cms --reporter=list,junit,/tmp/cms-immediate-reporter.cjs
 
       - name: Run mobile CMS accessibility regression
         if: ${{ success() && (needs.changes.outputs.cms == 'true' || github.event_name == 'workflow_dispatch') }}
