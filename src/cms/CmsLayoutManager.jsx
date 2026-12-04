@@ -456,7 +456,7 @@ export function CmsLayoutManager(){
   const buildHoverPreviewState=(option)=>{
     if(!option)return {settings,focus:previewFocus,previewMode,animatePreview:false}
     const nextSettings={...settings,[option.name]:option.value,...(option.patch||{})}
-    const nextMode=['presentation_mode','gallery_secondary_mode'].includes(option.name)?option.value:(nextSettings.presentation_mode||previewMode)
+    const nextMode=['presentation_mode','default_gallery_view','gallery_secondary_mode'].includes(option.name)?option.value:(nextSettings.presentation_mode||nextSettings.default_gallery_view||previewMode)
     const focus=['gallery_columns','presentation_mode','gallery_view_count','gallery_secondary_mode'].includes(option.name)?'gallery':['hero_alignment','hero_size'].includes(option.name)?'hero':['show_bio','show_bio_image'].includes(option.name)?'bio':option.name==='show_references'?'references':option.name==='show_contact'?'contact':option.name==='navigation_mode'?'navigation':'page'
     return {settings:nextSettings,focus,previewMode:nextMode,animatePreview:true}
   }
@@ -642,10 +642,10 @@ export function CmsLayoutManager(){
     setSettings(nextSettings)
     // Publica o estado calculado do clique imediatamente nos dois documentos.
     // O efeito pós-commit continua como sincronização de segurança.
-    if(name==='presentation_mode')setPreviewMode(value)
-    const nextFocus=['gallery_columns','presentation_mode','gallery_view_count','gallery_secondary_mode','content_width','section_spacing'].includes(name)?'gallery':['hero_alignment','hero_size'].includes(name)?'hero':['show_bio','show_bio_image'].includes(name)?(((name==='show_bio'?value:nextSettings.show_bio)!==false||(name==='show_bio_image'?value:nextSettings.show_bio_image)!==false)?'bio':'page'):name==='show_references'?(value?'references':'page'):name==='show_contact'?(value?'contact':'page'):name==='navigation_mode'?'navigation':'page'
+    if(['presentation_mode','default_gallery_view'].includes(name))setPreviewMode(value)
+    const nextFocus=['gallery_columns','presentation_mode','default_gallery_view','gallery_view_count','gallery_secondary_mode','content_width','section_spacing'].includes(name)?'gallery':['hero_alignment','hero_size'].includes(name)?'hero':['show_bio','show_bio_image'].includes(name)?(((name==='show_bio'?value:nextSettings.show_bio)!==false||(name==='show_bio_image'?value:nextSettings.show_bio_image)!==false)?'bio':'page'):name==='show_references'?(value?'references':'page'):name==='show_contact'?(value?'contact':'page'):name==='navigation_mode'?'navigation':'page'
     setPreviewFocus(nextFocus)
-    const immediatePayload={settings:nextSettings,focus:nextFocus,previewMode:name==='presentation_mode'?value:previewMode,previewDemo:false,animatePreview:false,revision:++previewRevisionRef.current}
+    const immediatePayload={settings:nextSettings,focus:nextFocus,previewMode:['presentation_mode','default_gallery_view'].includes(name)?value:previewMode,previewDemo:false,animatePreview:false,revision:++previewRevisionRef.current}
     inlinePreviewPayloadRef.current=immediatePayload
     sendPreviewUpdate(previewIframeRef.current?.contentWindow,immediatePayload)
     sendPreviewUpdate(inlinePreviewIframeRef.current?.contentWindow,immediatePayload)
