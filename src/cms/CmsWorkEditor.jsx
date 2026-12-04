@@ -11,7 +11,7 @@ const SECTIONS = [
       { name: 'title', label: 'Nome da obra', required: true, placeholder: 'Ex.: Entrelaços', help: 'Use o título pelo qual você identifica ou apresenta esta obra.' },
       { name: 'category', label: 'Categoria', type: 'category', required: true, help: 'Escolha em qual seção do portfólio esta obra deve aparecer.' },
       { name: 'year', label: 'Ano de criação', type: 'number', placeholder: 'Ex.: 2024', help: 'Informe o ano em que a obra foi concluída ou iniciada.' },
-      { name: 'image_alt', label: 'Descrição alternativa da capa', help: 'Descreva o conteúdo visual para quem utiliza leitores de tela.', placeholder: 'Ex.: Formas geométricas em tons de azul' },
+      { name: 'image_alt', maxLength:250, label: 'Descrição alternativa da capa', help: 'Descreva o conteúdo visual para quem utiliza leitores de tela.', placeholder: 'Ex.: Formas geométricas em tons de azul' },
       { name: 'description', label: 'Descrição', type: 'textarea', wide: true, placeholder: 'Conte um pouco sobre esta obra…', help: 'Texto de apresentação que ajuda o visitante a compreender a obra.' },
       { name: 'detail', label: 'Observações adicionais', type: 'textarea', wide: true, placeholder: 'Informações complementares, referências ou curiosidades…', help: 'Use para detalhes que não se encaixam nos demais campos.' },
     ],
@@ -68,6 +68,7 @@ function Field({ field, value, categories, onChange }) {
     id,
     value: value ?? '',
     required: field.required,
+    maxLength: field.maxLength,
     'aria-describedby': field.help ? id + '-help' : undefined,
     onChange: event => onChange(field.name, event.target.value),
   }
