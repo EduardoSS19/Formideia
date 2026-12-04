@@ -555,13 +555,15 @@ export function CmsLayoutManager({initialWorkspace='models'}){
   // O conteúdo demonstrativo é uma escolha de visualização, não um segundo layout.
   const startPresetExperiment=preset=>{
     if(!presetExperimentRef.current)presetExperimentRef.current={settings,previewingPresetId,contentMode,previewSecondary,editingTheme}
-    if(preset.id!==previewingPresetId){
+    const changingModel=preset.id!==previewingPresetId||settings.page_schema?.recipe!==preset.id
+    if(changingModel){
+      setPreviewPageId(null)
       setSettings(current=>buildPresetSettings(current,preset))
       setPreviewSecondary(false)
       setEditingTheme(preset.settings.default_theme==='claro'?'light':'dark')
     }
     setPreviewingPresetId(preset.id)
-    if(preset.id!==previewingPresetId)setContentMode('fill')
+    if(changingModel&&!settings.page_schema)setContentMode('fill')
     setIsComparingPreset(true)
     setPreviewFocus('page')
     closeOptionPreview()
@@ -616,7 +618,10 @@ export function CmsLayoutManager({initialWorkspace='models'}){
   useLayoutEffect(()=>{
     const ready=event=>{
       if(event.origin!==window.location.origin||event.data?.type!=='cms-layout-preview:ready')return
-      if(event.source===inlinePreviewIframeRef.current?.contentWindow||event.source===previewIframeRef.current?.contentWindow)sendPreviewUpdate(event.source,inlinePreviewPayloadRef.current)
+      if(event.source===inlinePreviewIframeRef.current?.contentWindow||event.source===previewIframeRef.current?.contentWindow){
+        if(event.source===inlinePreviewIframeRef.current?.contentWindow){try{const id=new URL(event.source.location.href).searchParams.get('layout_preview_page');if(id&&previewPages.some(p=>p.id===id)&&id!==selectedPreviewPage?.id)setPreviewPageId(id)}catch{}}
+        sendPreviewUpdate(event.source,inlinePreviewPayloadRef.current)
+      }
     }
     window.addEventListener('message',ready)
     return()=>window.removeEventListener('message',ready)
