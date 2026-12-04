@@ -19,7 +19,7 @@ export function AdaptiveContact({section,settings,data,preview,attributes,style}
  const mode=Object.hasOwn(labels,settings.layout)?settings.layout:'stacked'
  const info=channels(data,settings,preview)
  const configured=Boolean(data.sobre?.email||data.sobre?.formulario)
- const form=['stacked','split','quote'].includes(mode)||((mode==='booking'&&!info.booking||mode==='location')&&(configured||info.demo))
+ const form=['stacked','split','quote'].includes(mode)||(mode==='booking'&&!info.booking&&(configured||info.demo))
  const showForm=form&&(configured||preview&&info.demo)
  const signature=data.layout?.page_schema?.recipe||''
  const styleGroup=({'atlas-explorer':'index','signal-console':'technical','blueprint-practice':'technical','paper-trail':'editorial','editorial-journal':'editorial','orbit-community':'round','market-window':'round','course-path':'round','campaign-stage':'poster','brutalist-type':'poster','cinema-archive':'editorial','motion-screen':'editorial','tattoo-flashbook':'editorial'})[signature]||'quiet'

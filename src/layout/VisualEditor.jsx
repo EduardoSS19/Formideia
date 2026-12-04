@@ -49,7 +49,7 @@ export function VisualEditor({layout,focusedCanvas=false,contentMode='real'}){
   return()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('scroll',update);window.removeEventListener('resize',update)}
  },[page,layout])
  useEffect(()=>{
-  if(!modular||!page||contentMode!=='real')return undefined
+  if(!modular||!page||contentMode==='example')return undefined
   const edit=event=>{
    const target=event.target.closest?.('h1,h2,.modular-hero-copy p,.modular-about>div>p');if(!target||target.closest('.visual-editor-ui'))return
    const root=target.closest('[data-visual-section]'),section=page.sections.find(item=>item.id===root?.dataset.visualSection)
@@ -74,7 +74,7 @@ export function VisualEditor({layout,focusedCanvas=false,contentMode='real'}){
    const target=event.target
    if(!target?.closest||target.closest('.visual-editor-ui'))return
    const actionLink=target.closest('a[data-visual-field]')
-   if(actionLink&&modular&&contentMode==='real'&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){
+   if(actionLink&&modular&&contentMode!=='example'&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){
     const hit=sections.find(section=>targetFor(section)?.contains(actionLink))
     const field=actionLink.dataset.visualField
     if(hit&&['cta_label','booking_url','map_url'].includes(field)&&SECTION_CONTENT_FIELDS[hit.type]?.includes(field)){
@@ -87,7 +87,7 @@ export function VisualEditor({layout,focusedCanvas=false,contentMode='real'}){
    if(!hit){setSelected(null);setSelectedField(null);setAdding(false);send('canvas-select');return}
    const root=targetFor(hit)
    const heading=target.closest('h1,h2')
-   const field=modular&&contentMode==='real'&&hit.type==='image'?'image_url':modular&&contentMode==='real'&&hit.type!=='custom'&&heading&&root?.querySelector('h1,h2')===heading?'title':null
+   const field=modular&&contentMode!=='example'&&hit.type==='image'?'image_url':modular&&contentMode!=='example'&&hit.type!=='custom'&&heading&&root?.querySelector('h1,h2')===heading?'title':null
    setSelectedField(field);setSelected(hit.id);setAdding(false);setRemoveConfirm(null);send('canvas-select')
   }
   document.addEventListener('click',pick)
@@ -135,7 +135,7 @@ export function VisualEditor({layout,focusedCanvas=false,contentMode='real'}){
    {page&&<div className="visual-editor-structure-actions">   {active&&active.type!=='navigation'&&<div className="visual-editor-actions"><button type="button" disabled={page.sections.length>=40} onClick={()=>sectionCommand('duplicate')}>Duplicar seção</button><button type="button" onClick={()=>setRemoveConfirm(active.id)}>Remover seção</button>{removeConfirm===active.id&&<><span>Remover esta seção do rascunho?</span><button type="button" onClick={()=>{sectionCommand('remove');setRemoveConfirm(null);setSelected(null)}}>Confirmar remoção</button><button type="button" onClick={()=>setRemoveConfirm(null)}>Cancelar</button></>}</div>}
    <button type="button" disabled={page.sections.length>=40} onClick={()=>{if(adding){setAdding(false);setInsertTarget(null)}else openLibrary()}}>＋ Adicionar seção</button>
    {adding&&<div className="visual-editor-actions visual-section-library">{insertTarget&&<p role="status">{insertTarget.label}</p>}<label>Finalidade<select aria-label="Finalidade da seção" value={libraryGroup} onChange={e=>{setLibraryGroup(e.target.value);setNewVariant('')}}>{LIBRARY_GROUPS.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><input aria-label="Buscar seção" placeholder="Buscar seção…" value={sectionSearch} onChange={e=>{setSectionSearch(e.target.value);setNewVariant('')}}/><select aria-label="Tipo de seção" value={libraryType} onChange={event=>{setNewType(event.target.value);setNewVariant('')}}>{availableSections.map(item=><option key={item.type} value={item.type}>{item.title}</option>)}</select>{!libraryType?<p>Nenhuma seção encontrada.</p>:<p>{availableSections.find(item=>item.type===libraryType)?.description}</p>}{libraryVariants.length>0&&<div className="visual-variant-library">{libraryVariants.map(([id,label],i)=><button key={id} type="button" aria-pressed={newVariant===id} onClick={()=>setNewVariant(id)}><span aria-hidden="true" className={'visual-variant-thumb shape-'+i}><i/><i/><i/></span>{label}</button>)}</div>}<button type="button" disabled={!libraryType||page.sections.length>=40} onClick={()=>{sectionCommand('add',{value:libraryType,variant:libraryVariants.some(([id])=>id===newVariant)?newVariant:undefined,...(insertTarget?{sectionId:insertTarget.id,position:insertTarget.position}:{})});setAdding(false);setInsertTarget(null)}}>Adicionar ao rascunho</button></div>}</div>}
-   {modular&&contentMode==='real'&&active&&active.type!=='navigation'&&<details key={active.id+'-content-'+(selectedField||'section')} className="visual-option-group" open={Boolean(selectedField)||undefined}><summary>Editar conteúdo</summary>{active.type==='image'&&<button type="button" onClick={()=>sectionCommand('choose-image')}>Escolher imagem da biblioteca</button>}{(SECTION_CONTENT_FIELDS[active.type]||['title','eyebrow','body']).map(name=><label className={"visual-content-field"+(selectedField===name?" is-selected":"")} key={active.id+name}>{CONTENT_FIELDS[name]}{name==='body'?<textarea key={active.settings?.[name]||''} defaultValue={active.settings?.[name]||''} rows={4} onBlur={e=>sectionCommand('content',{name,value:e.target.value})}/>:<input key={active.settings?.[name]||''} defaultValue={active.settings?.[name]||''} placeholder={name==='image_url'?'https://…':undefined} onBlur={e=>sectionCommand('content',{name,value:e.target.value})}/>}</label>)}</details>}
+   {modular&&contentMode!=='example'&&active&&active.type!=='navigation'&&<details key={active.id+'-content-'+(selectedField||'section')} className="visual-option-group" open={Boolean(selectedField)||undefined}><summary>Editar conteúdo</summary>{active.type==='image'&&<button type="button" onClick={()=>sectionCommand('choose-image')}>Escolher imagem da biblioteca</button>}{(SECTION_CONTENT_FIELDS[active.type]||['title','eyebrow','body']).map(name=><label className={"visual-content-field"+(selectedField===name?" is-selected":"")} key={active.id+name}>{CONTENT_FIELDS[name]}{name==='body'?<textarea key={active.settings?.[name]||''} defaultValue={active.settings?.[name]||''} rows={4} onBlur={e=>sectionCommand('content',{name,value:e.target.value})}/>:<input key={active.settings?.[name]||''} defaultValue={active.settings?.[name]||''} placeholder={name==='image_url'?'https://…':undefined} onBlur={e=>sectionCommand('content',{name,value:e.target.value})}/>}</label>)}</details>}
    {locals.length>0&&<><p>Personalização desta seção</p>{locals.map(field=>options(field,'local'))}</>}
    {specialist.length>0&&<><p>Design especializado</p>{specialist.map(field=>options(field,'custom'))}</>}
    {globals.length>0&&<><p>Configurações gerais do portfólio</p>{globals.map(field=>options(field,'global'))}</>}

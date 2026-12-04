@@ -188,3 +188,16 @@
 .composer-site.modular-site .modular-media-controls{max-width:calc(100% - .8rem);box-sizing:border-box;flex-wrap:wrap}
 .composer-site.modular-site .signature-chapters{max-inline-size:100%}
 @container(max-width:680px){.composer-site.modular-site .gallery-contact-sheet .modular-contact-sheet,.composer-site.modular-site .gallery-diptych .modular-works.obras-lista{grid-template-columns:minmax(0,1fr)!important}.composer-site.modular-site .gallery-diptych .modular-work{grid-column:1!important}}
+
+/* Optional photographic backdrops: the foreground keeps the theme's
+   accessible text colors; an opaque gradient separates text from imagery. */
+.modular-site .modular-hero[data-hero-backdrop]:not([data-hero-backdrop=none]){position:relative;isolation:isolate;overflow:hidden;min-height:clamp(320px,64svh,780px)}
+.modular-hero-backdrop{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:var(--azul-escuro)}
+.modular-hero-backdrop img{width:100%;height:100%;object-fit:cover;object-position:center}
+.modular-hero-backdrop:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,var(--azul-escuro) 0%,var(--azul-escuro) 38%,transparent 100%)}
+[data-hero-backdrop=ambient] .modular-hero-backdrop img{opacity:.24;filter:blur(2px);transform:scale(1.04)}
+[data-hero-backdrop=immersive] .modular-hero-backdrop img{opacity:.8}
+[data-hero-backdrop=poster] .modular-hero-backdrop img{filter:grayscale(1) contrast(1.15);opacity:.35}
+.modular-site .modular-hero[data-hero-backdrop]:not([data-hero-backdrop=none]) .modular-hero-copy{background:var(--azul-escuro);padding:clamp(12px,2.4cqi,32px);min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.modular-site .modular-hero[data-hero-backdrop]:not([data-hero-backdrop=none]) .signature-index{background:var(--azul-escuro);padding:8px}
+@container(max-width:700px){.modular-hero-backdrop:after{background:linear-gradient(0deg,var(--azul-escuro) 10%,transparent 100%)}.modular-site .modular-hero[data-hero-backdrop]:not([data-hero-backdrop=none]){min-height:0}}

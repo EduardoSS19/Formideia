@@ -1347,3 +1347,21 @@
 .cms-model-capture-dots button{min-width:22px;min-height:28px;padding:0;border:0;background:transparent!important;display:grid;place-items:center}
 .cms-model-capture-dots button:after{content:'';width:8px;height:8px;border-radius:50%;border:1px solid currentColor}
 .cms-model-capture-dots button[aria-pressed=true]:after{background:currentColor}
+
+/* Image-led showroom: remove the heavy stack of individual card buttons. */
+.cms-layout-page .cms-layout-preset-card,.cms-layout-focus-mode.cms-model-gallery-open .cms-layout-preset-card{display:flex;flex-direction:column;gap:0!important;padding:0!important;border:0!important;background:transparent;box-shadow:none;min-width:0}
+.cms-layout-page .cms-layout-preset-grid,.cms-layout-focus-mode.cms-model-gallery-open .cms-layout-preset-grid{gap:clamp(24px,4vw,52px) clamp(16px,3vw,32px)}
+.cms-model-preview-shell{gap:5px}
+.cms-model-rendered-card{border-radius:14px;border:1px solid var(--cms-line);box-shadow:0 10px 30px #0002}
+.cms-model-card-details{display:flex;flex-direction:column;flex:1;min-width:0;padding:10px 2px 20px;border-bottom:1px solid var(--cms-line);gap:10px}
+.cms-model-card-details .cms-layout-preset-copy{display:grid;gap:5px;flex:1}
+.cms-model-card-details .cms-layout-preset-copy>strong{font-size:clamp(18px,2vw,24px);letter-spacing:-.04em;line-height:1.18}
+.cms-model-card-details .cms-layout-preset-copy>small{font-size:10px;letter-spacing:.06em;text-transform:uppercase}
+.cms-model-card-details .cms-layout-preset-copy p{margin:0;line-height:1.5}
+.cms-model-card-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:center}
+.cms-model-card-actions .cms-layout-preset-apply{grid-column:1/-1;min-height:40px;background:var(--cms-focus,#b6c58d);color:#171d15;border:1px solid transparent;border-radius:8px}
+.cms-model-card-actions .cms-model-live-toggle{background:transparent!important;color:var(--cms-text)!important;border:1px solid var(--cms-line)!important;min-height:36px!important;font-size:12px}
+.cms-model-card-actions .cms-model-favorite{width:auto!important;min-height:36px;margin:0;white-space:nowrap}
+.cms-model-capture-controls{justify-content:space-between}.cms-model-capture-controls>button{border:0;background:transparent}
+.cms-model-capture-nav{flex:1 1 100%;gap:4px}
+.cms-model-capture-overlay button{border-radius:50%;width:34px;height:34px;background:#172019bb;backdrop-filter:blur(8px)}

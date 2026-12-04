@@ -113,7 +113,7 @@ function parseLayoutPreview(raw) {
         sections: page.sections.filter(section => section && typeof section.id === 'string' && /^[a-z0-9-]{1,48}$/.test(section.id) && allowedBlocks.includes(section.type)).slice(0, 40).map(section => {
           const source = section.settings && typeof section.settings === 'object' && !Array.isArray(section.settings) ? section.settings : {}
           const settings = {}
-          ;['email','phone','address','hours','booking_url','map_url','mobile_align','mobile_spacing','variant','gallery_mode','gallery_columns','title','eyebrow','body','align','width','position','spacing','artwork_ratio','artwork_fit','layout','category_key','work_title','cta_label','cta_url','image_url','alt','caption','ratio','custom_section_id'].forEach(key => {
+          ;['email','phone','address','hours','booking_url','map_url','mobile_align','mobile_spacing','variant','background_style','gallery_mode','gallery_columns','title','eyebrow','body','align','width','position','spacing','artwork_ratio','artwork_fit','layout','category_key','work_title','cta_label','cta_url','image_url','alt','caption','ratio','custom_section_id'].forEach(key => {
             if (typeof source[key] === 'string' && source[key].length <= 5000 && (!['cta_url','image_url','booking_url','map_url'].includes(key) || safeUrl(source[key]))) settings[key] = source[key]
           })
           ;['show_description','show_image','show_bio'].forEach(key => { if (typeof source[key] === 'boolean') settings[key] = source[key] })

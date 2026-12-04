@@ -895,3 +895,15 @@ test('contato modular herda a direção do modelo, apresenta campos completos e 
   await expect.poll(()=>contact.evaluate(section=>section.scrollWidth<=section.clientWidth+2)).toBe(true)
  }
 })
+
+test('modelos fotográficos usam fundos reais com possibilidade de desativar',async({page})=>{
+ await page.goto('/?layout_preview=1&studio_demo=photographer',{waitUntil:'domcontentloaded'})
+ const hero=page.locator('.modular-hero')
+ await expect(hero).toHaveAttribute('data-hero-backdrop','immersive')
+ await expect(hero.locator('.modular-hero-backdrop img')).toBeVisible()
+ await expect(hero.getByRole('heading',{level:1})).toBeVisible()
+ await page.setViewportSize({width:390,height:844})
+ await expect.poll(()=>hero.evaluate(node=>node.scrollWidth<=node.clientWidth+2)).toBe(true)
+ await page.goto('/?layout_preview=1&studio_demo=signal-console',{waitUntil:'domcontentloaded'})
+ await expect(page.locator('.modular-hero')).toHaveAttribute('data-hero-backdrop','none')
+})

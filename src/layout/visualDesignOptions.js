@@ -76,7 +76,7 @@ export const LOCAL_FIELDS=[
  {name:'spacing',title:'Espaçamento desta seção',options:[['','Herdar do portfólio'],['compact','Compacto'],['comfortable','Confortável'],['spacious','Generoso']]},
 ]
 export const TYPE_FIELDS={
- hero:[{name:'variant',title:'Composição da abertura',options:HERO_VARIANTS}],
+ hero:[{name:'variant',title:'Composição da abertura',options:HERO_VARIANTS},{name:'background_style',title:'Imagem de fundo',options:[['none','Sem fundo fotográfico'],['ambient','Atmosfera suave'],['immersive','Capa imersiva'],['poster','Contraste gráfico']]}],
  ...Object.fromEntries(Object.entries(SITE_BLOCKS).map(([id,block])=>[id,[{name:'layout',title:'Formato da seção',options:block.layouts.map(value=>[value,BLOCK_LAYOUT_LABELS[value]])}]])),
  gallery:[{name:'gallery_columns',title:'Colunas desta galeria',options:[['','Herdar do site'],['2','Duas'],['3','Três'],['4','Quatro']]},{name:'gallery_mode',title:'Experiência desta galeria',options:[['','Herdar do site'],...GALLERY_VIEW_OPTIONS.map(([value,label])=>[value,label])]}, {name:'artwork_ratio',title:'Proporção das obras desta seção',options:[['','Herdar'],['auto','Do modelo'],['landscape','Paisagem'],['square','Quadrada'],['portrait','Retrato'],['panorama','Panorâmica']]},{name:'artwork_fit',title:'Enquadramento desta seção',options:[['','Herdar'],['auto','Do modelo'],['contain','Imagem inteira'],['cover','Preencher']]}],
  about:[{name:'layout',title:'Formato da apresentação',options:[['','Padrão'],...ADAPTIVE_VARIANTS.about]}],
