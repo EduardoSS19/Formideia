@@ -637,16 +637,23 @@ export function CmsLayoutManager(){
     const scrollBeforeInteraction=optionScrollBeforeInteractionRef.current
     optionScrollBeforeInteractionRef.current=null
     const key=COLOR_FIELDS.some(([field])=>field===name)?colorKey(name):name
-    setSettings(current=>{const next={...current,[key]:value};if((name==='presentation_mode'||name==='gallery_view_count')&&next.gallery_secondary_mode===next.presentation_mode)next.gallery_secondary_mode=GALLERY_VIEW_OPTIONS.find(([mode])=>mode!==next.presentation_mode)?.[0]||'carousel';return next})
+    const nextSettings={...settings,[key]:value}
+    if((name==='presentation_mode'||name==='gallery_view_count')&&nextSettings.gallery_secondary_mode===nextSettings.presentation_mode)nextSettings.gallery_secondary_mode=GALLERY_VIEW_OPTIONS.find(([mode])=>mode!==nextSettings.presentation_mode)?.[0]||'carousel'
+    setSettings(nextSettings)
+    // Publica o estado calculado do clique imediatamente nos dois documentos.
+    // O efeito pós-commit continua como sincronização de segurança.
+    if(name==='presentation_mode')setPreviewMode(value)
+    const nextFocus=['gallery_columns','presentation_mode','gallery_view_count','gallery_secondary_mode','content_width','section_spacing'].includes(name)?'gallery':['hero_alignment','hero_size'].includes(name)?'hero':['show_bio','show_bio_image'].includes(name)?(((name==='show_bio'?value:nextSettings.show_bio)!==false||(name==='show_bio_image'?value:nextSettings.show_bio_image)!==false)?'bio':'page'):name==='show_references'?(value?'references':'page'):name==='show_contact'?(value?'contact':'page'):name==='navigation_mode'?'navigation':'page'
+    setPreviewFocus(nextFocus)
+    const immediatePayload={settings:nextSettings,focus:nextFocus,previewMode:name==='presentation_mode'?value:previewMode,previewDemo:false,animatePreview:false,revision:++previewRevisionRef.current}
+    inlinePreviewPayloadRef.current=immediatePayload
+    sendPreviewUpdate(previewIframeRef.current?.contentWindow,immediatePayload)
+    sendPreviewUpdate(inlinePreviewIframeRef.current?.contentWindow,immediatePayload)
     // Selecting an already-visible radio must not jump the whole CMS page.
     if(scrollBeforeInteraction!==null){
       window.requestAnimationFrame(()=>window.scrollTo({top:scrollBeforeInteraction,behavior:'instant'}))
     }
     closeOptionPreview()
-    if(name==='presentation_mode')setPreviewMode(value)
-    const hasBio=(name==='show_bio'?value:settings.show_bio)!==false||(name==='show_bio_image'?value:settings.show_bio_image)!==false
-    const focus=['gallery_columns','presentation_mode','gallery_view_count','gallery_secondary_mode','content_width','section_spacing'].includes(name)?'gallery':['hero_alignment','hero_size'].includes(name)?'hero':['show_bio','show_bio_image'].includes(name)?(hasBio?'bio':'page'):name==='show_references'?(value?'references':'page'):name==='show_contact'?(value?'contact':'page'):name==='navigation_mode'?'navigation':'page'
-    setPreviewFocus(focus)
     setError('');setNotice('')
   }
   const paletteIsActive=palette=>{
