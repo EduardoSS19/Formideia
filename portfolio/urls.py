@@ -6,6 +6,7 @@ from .tenant_content import legacy_cms_allowed
 from tenancy.views import site_registry
 
 from .cms_analytics import cms_analytics
+from .cms_utilities import cms_reusable_images, cms_export
 from .cms_layout_api import cms_layout, cms_layout_history
 from .cms_media_api import cms_media_library, cms_media_move
 from .cms_content_api import cms_content, cms_content_detail, cms_content_toggle
@@ -20,6 +21,8 @@ urlpatterns = [
     path("cms/sites/", site_registry, name="cms-sites"),
     path("cms/overview/", cms_overview, name="cms-overview"),
     path("cms/media/", cms_media_library, name="cms-media-library"),
+    path("cms/media/reusable/", cms_reusable_images, name="cms-reusable-images"),
+    path("cms/export/", cms_export, name="cms-export"),
     path("cms/media/move/", cms_media_move, name="cms-media-move"),
     path("cms/content/", cms_content, name="cms-content"),
     path("cms/content/<str:content_type>/<int:item_id>/", cms_content_detail, name="cms-content-detail"),
