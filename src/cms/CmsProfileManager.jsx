@@ -1,3 +1,4 @@
+import { useCmsDraftGuard } from './useCmsDraftGuard.js'
 import { useEffect, useState } from 'react'
 
 function readCookie(name) {
@@ -154,14 +155,16 @@ export function CmsProfileManager() {
     }
   }
 
+  const currentValues = Object.fromEntries(FIELDS.map(field => [field.name, profile?.[field.name] ?? (field.type === 'checkbox' ? true : '')]))
+  const hasChanges = savedValues !== null && JSON.stringify(currentValues) !== JSON.stringify(savedValues)
+  useCmsDraftGuard(hasChanges || Boolean(photoFile || brandFile), saving || uploadingPhoto || uploadingBrand)
+
   if (loading) return <div className="cms-loading">Carregando perfil…</div>
   if (error && !profile) return <div className="cms-error" role="alert">{error}</div>
   if (!profile) return null
 
   const canSave = profile.id ? permissions.canChange : permissions.canAdd
   const photo = profile.photo || profile.photo_url
-  const currentValues = Object.fromEntries(FIELDS.map(field => [field.name, profile[field.name] ?? (field.type === 'checkbox' ? true : '')]))
-  const hasChanges = savedValues !== null && JSON.stringify(currentValues) !== JSON.stringify(savedValues)
   const discardChanges = () => {
     setProfile(current => ({ ...current, ...savedValues }))
     setError('')
