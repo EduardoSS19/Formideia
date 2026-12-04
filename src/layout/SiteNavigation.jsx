@@ -70,7 +70,7 @@ export function SiteNavigation({pages,activePage,profile,mode,preview,data}){
   return()=>{cancelAnimationFrame(frame);document.documentElement.style.overflow=previous}
  },[modal,compact])
  const recipe=data.layout?.page_schema?.recipe
- const modelMenuLabel=({atmosphere:'Ensaios',act:'Em cena',folio:'Capítulos',strata:'Projetos',fragments:'Arquivo',horizon:'Roteiro',perspective:'Planta'})[recipe]
+ const modelMenuLabel=({photographer:'Ensaios','photo-filmstrip':'Fotogramas','motion-screen':'Projeções','craft-object':'Coleção','tattoo-artist':'Trabalhos',atmosphere:'Ensaios',act:'Em cena',folio:'Capítulos',strata:'Projetos',fragments:'Arquivo',horizon:'Roteiro',perspective:'Planta'})[recipe]
  const selected=entries.find(item=>item.anchor===activeAnchor)?.label||activePage.title
  return <nav ref={nav} className={'composer-navigation composer-nav-v2 nav-style-'+mode+(expanded?' is-open':'')+(collapsible?' is-collapsible':'')} aria-label="Navegação do portfólio" data-navigation-mode={mode}>
   <div className="composer-navigation-bar">
