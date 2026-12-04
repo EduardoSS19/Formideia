@@ -719,7 +719,7 @@ export function CmsLayoutManager(){
   // requests originate in the iframe; the existing validated CMS save owns persistence.
   useEffect(()=>{
     const handleVisualEdit=event=>{
-      if(event.origin!==window.location.origin||event.source!==inlinePreviewIframeRef.current?.contentWindow||!visualEditing||!canChange||saving)return
+      if(event.origin!==window.location.origin||event.source!==inlinePreviewIframeRef.current?.contentWindow||showPublished||!visualEditing||!canChange||saving)return
       const message=event.data
       if(message?.type!=='cms-visual-editor:command')return
       const {action,pageId,sectionId,name,value}=message
