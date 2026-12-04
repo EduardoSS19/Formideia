@@ -846,3 +846,30 @@ test('novas explorações preservam o conteúdo, permitem selecionar e cabem em 
   }
  }
 })
+
+test('os 30 modelos respeitam a largura real das seções e dos títulos em três resoluções',async({page})=>{
+ test.setTimeout(180000)
+ expect(LAYOUT_PRESETS).toHaveLength(30)
+ for(const preset of LAYOUT_PRESETS){
+  await page.goto('/?layout_preview=1&studio_demo='+preset.id,{waitUntil:'domcontentloaded'})
+  await expect(page.locator('.composer-site')).toBeVisible()
+  for(const width of [1440,768,320]){
+   await page.setViewportSize({width,height:900})
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+   const issues=await page.evaluate(()=>{
+    const failures=[]
+    if(document.documentElement.scrollWidth>innerWidth+2)failures.push('overflow horizontal da página')
+    for(const section of document.querySelectorAll('.composer-section')){
+     const r=section.getBoundingClientRect()
+     if(r.left < -2 || r.right>innerWidth+2)failures.push(section.id+': seção fora da tela')
+     for(const title of section.querySelectorAll('h1,h2,h3')){
+      if(title.closest('.modular-works')&&getComputedStyle(title.closest('.modular-works')).overflowX==='auto')continue
+      if(title.getClientRects().length&&title.scrollWidth>title.clientWidth+2)failures.push(section.id+': título extrapola o container')
+     }
+    }
+    return failures
+   })
+   expect.soft(issues,preset.id+' / '+width).toEqual([])
+  }
+ }
+})
