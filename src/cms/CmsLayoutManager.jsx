@@ -625,7 +625,7 @@ export function CmsLayoutManager({initialWorkspace='models'}){
     }
     window.addEventListener('message',ready)
     return()=>window.removeEventListener('message',ready)
-  },[])
+  },[previewPages,selectedPreviewPage?.id])
 
   // Compare the actual draft and the proposed change inside one passive iframe.
   // Start the dwell time only after the iframe has applied the before state.
