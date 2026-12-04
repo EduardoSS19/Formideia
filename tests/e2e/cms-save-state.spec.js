@@ -547,3 +547,43 @@ test('opções de visualização oferecem modos artísticos além de lista e gra
   await expect(secondary.getByRole('radio', { name: /Mosaico irregular/ })).toBeVisible()
   await expect(secondary.getByRole('radio', { name: /Grade visual/ })).toBeVisible()
 })
+
+test('voltar aos modelos após personalizar continua atualizando a prévia completa', async ({ page }) => {
+  await mockDashboard(page)
+  await page.route('**/api/cms/layout/', route => route.fulfill({
+    status:200,contentType:'application/json',body:JSON.stringify({settings:{presentation_mode:'lista',gallery_view_count:'2',gallery_secondary_mode:'grade',custom_sections:[]},permissions:{canChange:true}}),
+  }))
+  await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Luli Becker',frase:'Artista visual',bio:'Portfólio real'},layout:{presentation_mode:'lista'}})}))
+  await page.goto('/painel',{waitUntil:'domcontentloaded'})
+  await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+  const tabs=page.getByRole('navigation',{name:'Seções de aparência'})
+  const inline=page.locator('.cms-layout-inline-preview')
+  const frame=page.frameLocator('iframe[title^="Prévia completa do portfólio"]')
+  const selectModel=async(title,mode)=>{
+    await tabs.getByRole('button',{name:/Modelos/}).click()
+    await page.locator('.cms-layout-preset-card').filter({hasText:title}).getByRole('button',{name:/Visualizar modelo/}).click()
+    await expect(frame.locator('.composer-site')).toHaveAttribute('data-gallery-mode',mode)
+    await expect(frame.locator('.composer-gallery')).toBeVisible()
+    await inline.getByRole('button',{name:'Confirmar este layout'}).click()
+    await expect(frame.locator('.composer-site')).toHaveAttribute('data-gallery-mode',mode)
+    await expect(frame.locator('.composer-hero h1')).toHaveText('Luli Becker')
+  }
+  await selectModel('Caderno de flashes','tattoo-book')
+  await tabs.getByRole('button',{name:/Experiência/}).click()
+  await page.locator('input[name="presentation_mode"][value="lista"]').click()
+  await expect(page.locator('input[name="presentation_mode"][value="lista"]')).toBeChecked()
+  await expect(frame.locator('.composer-site')).toHaveAttribute('data-gallery-mode','lista')
+  await tabs.getByRole('button',{name:/Composição/}).click()
+  await page.locator('input[name="hero_alignment"][value="center"]').click()
+  await expect(frame.locator('.site-shell')).toHaveAttribute('data-layout-hero-align','center')
+  // Brand navigation must retain preview mode instead of opening the immutable public site.
+  await expect(frame.locator('.composer-brand')).toHaveAttribute('href',/layout_preview_live=1/)
+  await frame.locator('.composer-brand').click()
+  await expect(frame.locator('.composer-site')).toHaveAttribute('data-gallery-mode','lista')
+  await selectModel('Estudo de caso / design','swiss')
+  await tabs.getByRole('button',{name:/Experiência/}).click()
+  await expect(page.locator('input[name="presentation_mode"][value="swiss"]')).toBeChecked()
+  await selectModel('Ateliê / obra em série','masonry')
+  await tabs.getByRole('button',{name:/Experiência/}).click()
+  await expect(page.locator('input[name="presentation_mode"][value="masonry"]')).toBeChecked()
+})

@@ -877,3 +877,11 @@
 .cms-layout-preview-panel.floating iframe{pointer-events:none!important}
 .cms-layout-preview-panel.floating .cms-layout-preview-window-actions button,
 .cms-layout-preview-panel.floating .cms-preview-resize-handle{pointer-events:auto}
+
+/* Desktop hover is a visual-only overlay: old high-specificity rules must never intercept radio clicks. */
+@media (min-width: 601px) {
+  .cms-layout-hover-preview-floating.cms-layout-hover-preview .cms-layout-hover-preview-heading,
+  .cms-layout-hover-preview-floating.cms-layout-hover-preview .cms-layout-hover-preview-heading button,
+  .cms-layout-hover-preview-floating.cms-layout-hover-preview .cms-layout-hover-preview-frame,
+  .cms-layout-hover-preview-floating.cms-layout-hover-preview iframe {pointer-events:none!important}
+}
