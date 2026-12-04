@@ -1,3 +1,4 @@
+import { useCmsDraftGuard } from './useCmsDraftGuard.js'
 import { useEffect, useState } from 'react'
 import { useCmsConfirm } from './useCmsConfirm.jsx'
 
@@ -143,6 +144,7 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
   const [videoNotice, setVideoNotice] = useState('')
   const [draggingVideoId, setDraggingVideoId] = useState(null)
   const [dragOverVideoId, setDragOverVideoId] = useState(null)
+  useCmsDraftGuard(dirty || Boolean(videoUrl.trim()) || editingVideoId!==null, saving || publishing || uploadingCover || galleryUploading || videoAdding || galleryBusyId!==null || videoBusyId!==null)
 
   useEffect(() => {
     if (!work.id) return
