@@ -331,3 +331,16 @@ test('studio apresenta curadoria limitada, catálogo paginado e planos sem cobra
   await page.setViewportSize({width:375,height:667})
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true)
 })
+
+
+test('studio respeita a preferência de parceiros sem fallback fixo', async ({page})=>{
+  await page.route('**/api/studio/templates/',route=>route.fulfill({json:{results:[]}}))
+  await page.route('**/api/studio/partners/',route=>route.fulfill({json:{results:[]}}))
+  await page.goto('/studio')
+  await expect(page.locator('#planos')).toBeVisible()
+  await expect(page.locator('#projetos')).toHaveCount(0)
+  await page.unroute('**/api/studio/partners/')
+  await page.route('**/api/studio/partners/',route=>route.fulfill({json:{results:[{id:1,name:'Artista autorizado',description:'Bio pública',discipline:'Arte',portfolioUrl:'/',imageUrl:''}]}}))
+  await page.reload()
+  await expect(page.locator('#projetos')).toContainText('Artista autorizado')
+})
