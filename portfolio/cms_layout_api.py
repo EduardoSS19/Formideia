@@ -2,12 +2,14 @@
 import json
 
 from django.http import JsonResponse
+from django.db import transaction
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_http_methods
 
 from .layout_settings import is_valid_layout_setting, normalize_layout_settings
 from .tenant_content import legacy_profile
+from .models import ArtistProfile, LayoutRevision
 
 
 def _staff_required(view):
@@ -48,8 +50,46 @@ def cms_layout(request):
     for key, value in payload.items():
         if not is_valid_layout_setting(key, value):
             return JsonResponse({"error": "invalid_layout_setting", "field": key}, status=400)
-    settings = normalize_layout_settings(profile.layout_settings, legacy_profile=True)
-    settings.update({key: value.lower() if "_color_" in key else value for key, value in payload.items()})
-    profile.layout_settings = settings
-    profile.save(update_fields=["layout_settings"])
-    return JsonResponse({"settings": normalize_layout_settings(profile.layout_settings), "permissions": {"canChange": True}})
+    # Snapshot and update in one transaction. The original layout is retained
+    # even if the artist switches away from the legacy design for the first time.
+    with transaction.atomic():
+        profile = ArtistProfile.objects.select_for_update().filter(pk=profile.pk).first()
+        if profile is None:
+            return JsonResponse({"error": "profile_not_found"}, status=404)
+        previous = normalize_layout_settings(profile.layout_settings, legacy_profile=True)
+        settings = dict(previous)
+        settings.update({key: value.lower() if "_color_" in key else value for key, value in payload.items()})
+        if settings != previous:
+            LayoutRevision.objects.create(portfolio=profile, settings=previous)
+            profile.layout_settings = settings
+            profile.save(update_fields=["layout_settings"])
+            # Limit storage to the 30 latest superseded versions per portfolio.
+            stale_ids = list(profile.layout_revisions.values_list("pk", flat=True)[30:])
+            if stale_ids:
+                profile.layout_revisions.filter(pk__in=stale_ids).delete()
+    return JsonResponse({"settings": settings, "permissions": {"canChange": True}})
+
+
+@require_http_methods(["GET"])
+@never_cache
+@_staff_required
+def cms_layout_history(request):
+    profile = legacy_profile()
+    if profile is None:
+        return JsonResponse({"results": []})
+    if not request.user.has_perm("portfolio.change_artistprofile"):
+        return JsonResponse({"error": "layout_edit_permission_required"}, status=403)
+    revisions = LayoutRevision.objects.filter(portfolio=profile)
+    revision_id = request.GET.get("revision")
+    if revision_id is not None:
+        if not revision_id.isascii() or not revision_id.isdigit() or len(revision_id) > 18:
+            return JsonResponse({"error": "invalid_revision"}, status=400)
+        revision = revisions.filter(pk=int(revision_id)).first()
+        if not revision:
+            return JsonResponse({"error": "revision_not_found"}, status=404)
+        return JsonResponse({"settings": normalize_layout_settings(revision.settings, legacy_profile=True)})
+    results = []
+    for revision in revisions[:30]:
+        schema = revision.settings.get("page_schema") or {}
+        results.append({"id": revision.pk, "recordedAt": revision.recorded_at.isoformat(), "recipe": schema.get("recipe")})
+    return JsonResponse({"results": results})
