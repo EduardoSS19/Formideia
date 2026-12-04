@@ -659,13 +659,14 @@ export default function App() {
       // contextual preview appear to ignore the selected option.
       if (selector || focus === 'bio' || focus === 'references' || focus === 'contact') {
         const focusPreviewTarget = () => {
-          const target = selector ? document.querySelector(selector) : null
-          const visibleTarget = target && target.getClientRects().length ? target : null
+          if (revision !== layoutPreviewRevisionRef.current) return
+          const visible = query => Array.from(document.querySelectorAll(query)).find(element=>element.getClientRects().length&&getComputedStyle(element).visibility!=='hidden')
+          const visibleTarget = (focus==='gallery' ? visible('.composer-gallery') : null) || (selector ? visible(selector) : null)
           const fallbackTarget = visibleTarget
             || (focus === 'bio'
-              ? document.querySelector('.composer-gallery, .galeria-grade-global, .secao:not(.sobre-secao):not(.secao-contato)')
+              ? visible('.composer-gallery, .galeria-grade-global, .secao:not(.sobre-secao):not(.secao-contato)')
               : focus === 'references' || focus === 'contact'
-                ? document.querySelector('#contato, #Contato, .rodape')
+                ? (focus==='references'&&visible('#contato, #Contato')) || visible('.rodape, footer')
                 : null)
           if (!fallbackTarget) return
           if (!hoverSnapshot) {
@@ -704,7 +705,7 @@ export default function App() {
         window.requestAnimationFrame(() => window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
           if (revision !== layoutPreviewRevisionRef.current) return
           if (focus === 'navigation' || focus === 'page') window.scrollTo({top:0,left:0,behavior:'instant'})
-          window.parent.postMessage({type:'cms-layout-preview:applied',comparisonId:event.data.hoverComparisonId,phase:event.data.hoverComparisonPhase},window.location.origin)
+          window.parent.postMessage({type:'cms-layout-preview:applied',comparisonId:event.data.hoverComparisonId,phase:event.data.hoverComparisonPhase,revision},window.location.origin)
         })))
       }
     }
@@ -769,7 +770,7 @@ export default function App() {
       })
       .then(data => {
         const previewSettings = { ...DEFAULT_LAYOUT_SETTINGS, ...(data.layout || {}), ...(layoutPreview || {}) }
-        const demoContent = params.has('layout_preview') && !params.has('layout_preview_live') ? getLayoutPreviewDemo(previewSettings) : null
+        const demoContent = params.has('layout_preview') && !params.has('layout_preview_live') && !data.sobre && !data.categorias?.length ? getLayoutPreviewDemo(previewSettings) : null
         setConteudo(atual => ({
           categorias: demoContent ? demoContent.categorias : Array.isArray(data.categorias) ? data.categorias : [],
           referencias: demoContent ? demoContent.referencias : Array.isArray(data.referencias) ? data.referencias : [],
@@ -967,7 +968,7 @@ export default function App() {
     'data-layout-hero-size': layout.hero_size,
     'data-layout-spacing': layout.section_spacing,
     'data-layout-gallery-columns': layout.gallery_columns,
-    'data-layout-presentation': layout.presentation_mode || 'editorial',
+    'data-layout-presentation': isLayoutPreview && layout.preview_gallery_mode ? layout.preview_gallery_mode : layout.presentation_mode || 'editorial',
     'data-layout-navigation': layout.navigation_mode || 'curtain',
     'data-layout-show-bio-image': String(layout.show_bio_image !== false),
     'data-layout-show-bio': String(layout.show_bio !== false),

@@ -1575,3 +1575,10 @@
 .site-shell:not(.composer-shell)[data-layout-presentation="masonry"][data-layout-gallery-columns="4"] .secao:not(.sobre-secao) .obras-lista{columns:4 220px}
 
 
+
+/* Column control is supported by the legacy brutalist layout as well. */
+@media(min-width:901px){
+  .site-shell:not(.composer-shell)[data-layout-presentation="brutalist"][data-layout-gallery-columns="2"] .obras-lista{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .site-shell:not(.composer-shell)[data-layout-presentation="brutalist"][data-layout-gallery-columns="3"] .obras-lista{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .site-shell:not(.composer-shell)[data-layout-presentation="brutalist"][data-layout-gallery-columns="4"] .obras-lista{grid-template-columns:repeat(4,minmax(0,1fr))}
+}

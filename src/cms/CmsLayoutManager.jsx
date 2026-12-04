@@ -28,12 +28,14 @@ const GALLERY_VIEW_OPTIONS = [
   ['swiss','Grid suíço','Sistema tipográfico modular e composição rigorosa'],
   ['tattoo-book','Flashbook','Catálogo de flashes com linguagem de estúdio e disponibilidade'],
 ]
+// Only modes whose public renderer consumes gallery_columns expose this field.
+const COLUMN_GALLERY_MODES=new Set(['grade','masonry','brutalist'])
 const FIELDS = [
   {group:'composition',name:'content_width',title:'Largura do conteúdo',description:'Define quanto espaço o conteúdo ocupa em telas maiores.',options:[['compact','Enxuto','Mais foco e respiro lateral'],['standard','Equilibrado','Proporção atual'],['wide','Amplo','Mais espaço para imagens']]},
   {group:'composition',name:'hero_alignment',title:'Alinhamento da apresentação',description:'Escolha como o nome e a frase aparecem no topo.',options:[['center','Centralizado','Composição simétrica'],['left','À esquerda','Composição editorial']]},
   {group:'composition',name:'hero_size',title:'Altura da apresentação',description:'Controla o espaço reservado ao cabeçalho inicial.',options:[['compact','Compacta','Chega mais rápido ao conteúdo'],['large','Expandida','Dá destaque à identidade']]},
   {group:'composition',name:'section_spacing',title:'Espaçamento entre seções',description:'Ajusta o ritmo vertical entre as partes do portfólio.',options:[['compact','Compacto','Mais conteúdo na tela'],['comfortable','Confortável','Equilíbrio e respiro'],['spacious','Generoso','Mais espaço entre projetos']]},
-  {group:'composition',name:'gallery_columns',title:'Colunas do mosaico',description:'Controla a quantidade de colunas nos modelos que usam composição em grade ou mosaico.',options:[['2','2 colunas','Imagens maiores'],['3','3 colunas','Equilíbrio'],['4','4 colunas','Visão panorâmica']]},
+  {group:'composition',name:'gallery_columns',title:'Colunas da galeria',description:'Ajusta a grade, o mosaico ou a composição brutalista nas telas maiores. Em telas pequenas, a galeria se adapta automaticamente.',options:[['2','2 colunas','Imagens maiores'],['3','3 colunas','Equilíbrio'],['4','4 colunas','Visão panorâmica']]},
   {group:'experience',name:'presentation_mode',title:'Forma principal de explorar as obras',description:'Escolha a experiência inicial da galeria. Grade e lista são apenas duas possibilidades entre vários formatos.',options:GALLERY_VIEW_OPTIONS},
   {group:'experience',name:'gallery_view_count',title:'Quantidade de experiências de galeria',description:'Ofereça uma única apresentação ou permita que o visitante alterne entre duas experiências escolhidas por você.',options:[['1','Uma experiência','O visitante explora as obras de uma única maneira.'],['2','Duas experiências','O visitante pode alternar entre dois formatos de galeria.']]},
   {group:'experience',name:'gallery_secondary_mode',title:'Segunda forma de explorar',description:'Escolha a experiência alternativa. O seletor público só aparece quando duas experiências estão habilitadas.',options:GALLERY_VIEW_OPTIONS},
@@ -287,6 +289,8 @@ export function CmsLayoutManager(){
   const [previewFocus,setPreviewFocus]=useState('page')
   const [previewSecondary,setPreviewSecondary]=useState(false)
   const previewMode=previewSecondary&&settings.gallery_view_count==='2'?settings.gallery_secondary_mode:settings.presentation_mode
+  const columnGalleryMode=COLUMN_GALLERY_MODES.has(previewMode)?previewMode:COLUMN_GALLERY_MODES.has(settings.presentation_mode)?settings.presentation_mode:settings.gallery_view_count==='2'&&COLUMN_GALLERY_MODES.has(settings.gallery_secondary_mode)?settings.gallery_secondary_mode:null
+  const hasColumnControl=Boolean(columnGalleryMode)
   const [editingTheme,setEditingTheme]=useState('dark')
   const [previewContainerSize,setPreviewContainerSize]=useState({width:0,height:0})
   const [previewDocumentHeight,setPreviewDocumentHeight]=useState(PREVIEW_DEVICES.desktop.height)
@@ -463,8 +467,8 @@ export function CmsLayoutManager(){
   const buildHoverPreviewState=(option)=>{
     if(!option)return {settings,focus:previewFocus,previewMode,animatePreview:false}
     const nextSettings={...settings,...(option.name==='palette'?{}:{[option.name]:option.value}),...(option.patch||{})}
-    const nextMode=['presentation_mode','default_gallery_view','gallery_secondary_mode'].includes(option.name)?option.value:option.name==='gallery_view_count'&&option.value==='1'?nextSettings.presentation_mode:previewMode
-    const focus=['gallery_columns','presentation_mode','gallery_view_count','gallery_secondary_mode'].includes(option.name)?'gallery':['hero_alignment','hero_size'].includes(option.name)?'hero':['show_bio','show_bio_image'].includes(option.name)?'bio':option.name==='show_references'?'references':option.name==='show_contact'?'contact':option.name==='navigation_mode'?'navigation':'page'
+    const nextMode=option.name==='gallery_columns'?(columnGalleryMode||previewMode):['presentation_mode','default_gallery_view','gallery_secondary_mode'].includes(option.name)?option.value:option.name==='gallery_view_count'&&option.value==='1'?nextSettings.presentation_mode:previewMode
+    const focus=['gallery_columns','presentation_mode','gallery_view_count','gallery_secondary_mode','content_width','section_spacing','heading_font'].includes(option.name)?'gallery':['hero_alignment','hero_size'].includes(option.name)?'hero':['show_bio','show_bio_image','body_font'].includes(option.name)?'bio':option.name==='show_references'?'references':option.name==='show_contact'?'contact':['navigation_mode','navigation_font'].includes(option.name)?'navigation':'page'
     return {settings:nextSettings,focus,previewMode:nextMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):nextSettings.default_theme,previewPresetId:showDemoContent?previewingPresetId:null,previewDemo:showDemoContent,animatePreview:true}
   }
   const hoverBeforeLabel=hoveredOption
@@ -578,7 +582,7 @@ export function CmsLayoutManager(){
     if(!hoverWindow)return
     const comparisonId=++hoverComparisonIdRef.current
     const after=buildHoverPreviewState(hoveredOption)
-    const beforeMode=hoveredOption.name==='gallery_secondary_mode'&&settings.gallery_view_count==='2'?settings.gallery_secondary_mode:previewMode
+    const beforeMode=hoveredOption.name==='gallery_columns'?(columnGalleryMode||previewMode):hoveredOption.name==='gallery_secondary_mode'&&settings.gallery_view_count==='2'?settings.gallery_secondary_mode:previewMode
     const before={...after,settings,previewMode:beforeMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):settings.default_theme}
     const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const changed=Object.entries(after.settings).some(([name,value])=>name!=='palette'&&value!==before.settings[name])||before.previewMode!==after.previewMode
@@ -593,25 +597,29 @@ export function CmsLayoutManager(){
       if(cancelled)return
       sendPreviewUpdate(hoverWindow,{...(phase==='before'?before:after),snapshot:true,revision,hoverComparisonId:comparisonId,hoverComparisonPhase:phase})
     }
-    const showAfter=()=>{
-      if(cancelled||phase==='after')return
-      phase='after'
+    const switchPhase=next=>{
+      if(cancelled||phase===next)return
+      phase=next
       revision=++previewRevisionRef.current
       acknowledged=false
       setHoverComparisonPhase(reducedMotion?'loading':'transition')
       deliver()
     }
+    const showAfter=()=>switchPhase('after')
     const receive=event=>{
       if(cancelled||event.origin!==window.location.origin||event.source!==hoverWindow)return
       if(event.data?.type==='cms-layout-preview:ready'){deliver();return}
-      if(event.data?.type!=='cms-layout-preview:applied'||event.data.comparisonId!==comparisonId||event.data.phase!==phase||acknowledged)return
+      if(event.data?.type!=='cms-layout-preview:applied'||event.data.comparisonId!==comparisonId||event.data.phase!==phase||event.data.revision!==revision||acknowledged)return
       acknowledged=true
       if(phase==='before'){
         setHoverComparisonPhase('before')
         window.clearTimeout(fallbackTimer)
-        dwellTimer=window.setTimeout(showAfter,reducedMotion?350:750)
+        dwellTimer=window.setTimeout(showAfter,reducedMotion?350:1100)
       }else{
         setHoverComparisonPhase('after')
+        // Approximately five seconds per full cycle; never loop a no-op
+        // or force repeated movement when reduced motion is requested.
+        if(changed&&!reducedMotion)dwellTimer=window.setTimeout(()=>switchPhase('before'),3900)
       }
     }
     hoverDeliveryRef.current=deliver
@@ -645,12 +653,25 @@ export function CmsLayoutManager(){
       hoverCloseTimerRef.current=null
       // A referência pode ficar desatualizada durante a troca rápida entre opções.
       // Mantém a prévia aberta se o ponteiro ou o foco já estiver em outra opção.
-      if(hoverReferenceRef.current?.matches?.(':hover')||document.querySelector('.cms-layout-option:hover')||document.activeElement?.closest?.('.cms-layout-option'))return
+      if(hoverReferenceRef.current?.matches?.(':hover'))return
       hoverReferenceRef.current=null
       setHoverPreviewMounted(false)
       setHoveredOption(null)
     },80)
   }
+  useEffect(()=>{
+    if(!hoverPreviewMounted)return undefined
+    const leave=event=>{
+      const reference=hoverReferenceRef.current
+      if(!reference)return
+      const rect=reference.getBoundingClientRect()
+      if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom){
+        if(!event.target?.closest?.('.cms-layout-option, .cms-layout-palette, .cms-layout-color-field'))closeOptionPreview()
+      }
+    }
+    document.addEventListener('pointermove',leave,{passive:true})
+    return()=>document.removeEventListener('pointermove',leave)
+  },[hoverPreviewMounted])
   const hideOptionPreview=(event)=>{
     if(hoverCloseTimerRef.current)window.clearTimeout(hoverCloseTimerRef.current)
     hoverCloseTimerRef.current=null
@@ -729,7 +750,8 @@ export function CmsLayoutManager(){
       }
       return next
     })
-    if(['gallery_secondary_mode','presentation_mode','gallery_view_count'].includes(name))setPreviewSecondary(name==='gallery_secondary_mode')
+    if(name==='gallery_columns')setPreviewSecondary(columnGalleryMode===settings.gallery_secondary_mode&&columnGalleryMode!==settings.presentation_mode)
+    else if(['gallery_secondary_mode','presentation_mode','gallery_view_count'].includes(name))setPreviewSecondary(name==='gallery_secondary_mode')
     setPreviewFocus(['gallery_columns','presentation_mode','gallery_view_count','gallery_secondary_mode','content_width','section_spacing'].includes(name)?'gallery':['hero_alignment','hero_size'].includes(name)?'hero':['show_bio','show_bio_image'].includes(name)?'bio':name==='show_references'?'references':name==='show_contact'?'contact':name==='navigation_mode'?'navigation':'page')
     closeOptionPreview()
     setError('');setNotice('')
@@ -807,7 +829,7 @@ export function CmsLayoutManager(){
           <div className="cms-layout-colors">{COLOR_FIELDS.map(([name,label,detail])=><label className="cms-layout-color-field" key={name} onPointerEnter={event=>showOptionPreview(colorKey(name),settings[colorKey(name)],label,detail,event)} onMouseEnter={event=>showOptionPreview(colorKey(name),settings[colorKey(name)],label,detail,event)} onFocus={event=>showOptionPreview(colorKey(name),settings[colorKey(name)],label,detail,event)}><span><strong>{label}</strong><small>{detail}</small></span><span className="cms-layout-color-input"><input type="color" value={settings[colorKey(name)]} onChange={event=>change(name,event.target.value)} disabled={!canChange||saving} aria-label={label+' — tema '+(editingTheme==='dark'?'escuro':'claro')}/><code>{settings[colorKey(name)].toUpperCase()}</code></span></label>)}</div>
           <div className={'cms-layout-contrast '+(contrast>=4.5?'good':'warning')} role="status"><span>{contrast>=4.5?'✓':'!'}</span><div><strong>{contrast>=4.5?'Contraste automático ativo':'Verifique a combinação de cores'}</strong><small>{'Menor contraste após o ajuste automático: '+contrast.toFixed(2)+':1. Texto principal, secundário e destaques são corrigidos separadamente para cada superfície.'}</small></div></div>
         </section>}
-        <div className="cms-layout-fields">{FIELD_GROUPS.filter(group => activeWorkspace === 'identity' ? group.id === 'typography' : group.id === activeWorkspace).map(group=><details open className="cms-layout-field-group" key={group.id}><summary className="cms-layout-group-heading"><div><p className="cms-eyebrow">PERSONALIZAÇÃO</p><h2>{group.title}</h2><p>{group.description}</p></div></summary><div className="cms-layout-group-fields">{FIELDS.filter(field=>field.group===group.id && (field.name!=='gallery_secondary_mode'||settings.gallery_view_count==='2')).map(field=><fieldset className="cms-layout-field" key={field.name} disabled={!canChange||saving}><legend>{field.title}</legend><p>{field.description}</p><div className="cms-layout-options">{field.options.filter(([value])=>field.name!=='gallery_secondary_mode'||value!==settings.presentation_mode).map(([value,label,detail])=><label className={'cms-layout-option'+(settings[field.name]===value?' selected':'')} key={value} onPointerEnter={event=>showOptionPreview(field.name,value,label,detail,event)} onPointerDown={()=>{selectingOptionRef.current=true;closeOptionPreview()}} onPointerUp={()=>{selectingOptionRef.current=false}} onPointerCancel={()=>{selectingOptionRef.current=false}} onFocus={event=>{if(!selectingOptionRef.current){ignoreWorkspaceScrollRef.current=true;window.requestAnimationFrame(()=>{ignoreWorkspaceScrollRef.current=false});showOptionPreview(field.name,value,label,detail,event)}}} onPointerLeave={event=>{selectingOptionRef.current=false;scheduleOptionPreviewClose(event)}}><input type="radio" name={field.name} value={value} checked={settings[field.name]===value} onClick={()=>{if(settings[field.name]!==value)change(field.name,value);else closeOptionPreview()}} onChange={()=>{if(settings[field.name]!==value)change(field.name,value)}}/><span className="cms-layout-option-copy"><strong>{label}</strong><small>{detail}</small></span><span className="cms-layout-option-check" aria-hidden="true">✓</span></label>)}</div></fieldset>)}</div></details>)}
+        <div className="cms-layout-fields">{FIELD_GROUPS.filter(group => activeWorkspace === 'identity' ? group.id === 'typography' : group.id === activeWorkspace).map(group=><details open className="cms-layout-field-group" key={group.id}><summary className="cms-layout-group-heading"><div><p className="cms-eyebrow">PERSONALIZAÇÃO</p><h2>{group.title}</h2><p>{group.description}</p></div></summary><div className="cms-layout-group-fields">{FIELDS.filter(field=>field.group===group.id && (field.name!=='gallery_secondary_mode'||settings.gallery_view_count==='2') && (field.name!=='gallery_columns'||hasColumnControl)).map(field=><fieldset className="cms-layout-field" key={field.name} disabled={!canChange||saving}><legend>{field.title}</legend><p>{field.description}{field.name==='gallery_columns'&&columnGalleryMode!==settings.presentation_mode&&' A prévia mostrará a experiência alternativa.'}</p><div className="cms-layout-options">{field.options.filter(([value])=>field.name!=='gallery_secondary_mode'||value!==settings.presentation_mode).map(([value,label,detail])=><label className={'cms-layout-option'+(settings[field.name]===value?' selected':'')} key={value} onPointerEnter={event=>showOptionPreview(field.name,value,label,detail,event)} onPointerDown={()=>{selectingOptionRef.current=true;closeOptionPreview()}} onPointerUp={()=>{selectingOptionRef.current=false}} onPointerCancel={()=>{selectingOptionRef.current=false}} onFocus={event=>{if(!selectingOptionRef.current){ignoreWorkspaceScrollRef.current=true;window.requestAnimationFrame(()=>{ignoreWorkspaceScrollRef.current=false});showOptionPreview(field.name,value,label,detail,event)}}} onPointerLeave={event=>{selectingOptionRef.current=false;scheduleOptionPreviewClose(event)}}><input type="radio" name={field.name} value={value} checked={settings[field.name]===value} onClick={()=>{if(settings[field.name]!==value)change(field.name,value);else closeOptionPreview()}} onChange={()=>{if(settings[field.name]!==value)change(field.name,value)}}/><span className="cms-layout-option-copy"><strong>{label}</strong><small>{detail}</small></span><span className="cms-layout-option-check" aria-hidden="true">✓</span></label>)}</div></fieldset>)}</div></details>)}
         </div>
         {error&&<div className="cms-editor-message error" role="alert">{error}</div>}{notice&&<div className="cms-editor-message success" role="status">{notice}</div>}
         <div className="cms-editor-actions"><span>{canChange?'Salvar aplica as escolhas ao portfólio público.':'Você tem acesso de leitura às opções de layout.'}</span><div className="cms-editor-save-actions"><button className="cms-editor-cancel" type="button" onClick={discard} disabled={!hasChanges||saving}>Descartar</button><button className="cms-editor-cancel" type="button" onClick={reset} disabled={!canChange||saving||!hasChanges}>Restaurar padrão</button><button className="cms-primary-button" type="submit" disabled={!canChange||saving||!hasChanges}>{saving?'Salvando…':'Salvar personalização'} <span>↗</span></button></div></div>

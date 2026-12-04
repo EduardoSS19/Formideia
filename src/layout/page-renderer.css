@@ -620,3 +620,6 @@
 .composer-site.mode-masonry .composer-gallery .obras-lista.modo-mosaico>.obra:nth-child(3n+1){grid-column-end:span 8!important;grid-row-end:span 34!important}
 .composer-site.mode-masonry .composer-gallery .obras-lista.modo-mosaico>.obra:nth-child(3n+2){grid-column-end:span 4!important;grid-row-end:span 22!important}
 .composer-site.mode-masonry .composer-gallery .obras-lista.modo-mosaico>.obra:nth-child(3n){grid-column-end:span 6!important;grid-row-end:span 28!important}
+
+/* Explicit counts apply on desktop; compact viewports retain responsive density. */
+@media(min-width:901px){.mode-masonry .composer-gallery .obras-lista{grid-template-columns:repeat(var(--composer-gallery-columns,3),minmax(0,1fr))}}
