@@ -29,21 +29,23 @@ function ModelCardPreview({preset,onOpen,paused=false}){
   const win=frame.current?.contentWindow
   if(!win)return
   const motion=window.matchMedia('(prefers-reduced-motion: reduce)')
-  let timer=0,index=0
-  const reset=()=>{clearTimeout(timer);try{win.scrollTo({top:0,behavior:'instant'})}catch{}}
-  const advance=()=>{
+  let timer=0,raf=0,last=0,position=0
+  const reset=()=>{clearTimeout(timer);cancelAnimationFrame(raf);try{win.scrollTo({top:0,behavior:'instant'})}catch{}}
+  const advance=now=>{
    if(document.hidden||motion.matches){reset();setSectionLabel('');return}
    try{
-    const root=win.document.querySelector('.composer-site')
-    const sections=Array.from(root?.querySelectorAll('[data-visual-section]')||[]).filter(el=>el.getClientRects().length)
-    // Sample at most three representative sections beyond the opening.
-    const stops=[...new Set([1,Math.floor(sections.length/2),sections.length-1])].filter(i=>i>0&&i<sections.length).map(i=>sections[i])
-    if(stops.length){const target=stops[index++%(stops.length+1)];win.scrollTo({top:target?Math.max(0,win.scrollY+target.getBoundingClientRect().top-48):0,behavior:'smooth'});setSectionLabel(target?.querySelector('h1,h2,h3')?.textContent?.trim().slice(0,65)||'')}
+    const doc=win.document,root=doc.scrollingElement
+    if(!root||!doc.querySelector('.composer-site')){last=now;raf=requestAnimationFrame(advance);return}
+    const max=Math.max(0,root.scrollHeight-win.innerHeight)
+    const elapsed=last?Math.min(now-last,50):0;last=now
+    position=Math.min(max,position+elapsed*.12)
+    win.scrollTo({top:position,behavior:'instant'})
+    if(max>0&&position>=max){setSectionLabel('Fim da página');return}
    }catch{}
-   timer=window.setTimeout(advance,1800)
+   raf=requestAnimationFrame(advance)
   }
   const stop=()=>{if(document.hidden||motion.matches){reset();setHovered(false);setSectionLabel('')}}
-  if(visible&&hovered&&!paused&&!motion.matches&&window.matchMedia('(hover: hover) and (pointer: fine)').matches&&!document.hidden){timer=window.setTimeout(advance,550);motion.addEventListener('change',stop);document.addEventListener('visibilitychange',stop)}else{reset();setSectionLabel('')}
+  if(visible&&hovered&&!paused&&!motion.matches&&window.matchMedia('(hover: hover) and (pointer: fine)').matches&&!document.hidden){timer=window.setTimeout(()=>{position=win.scrollY||0;raf=requestAnimationFrame(advance)},550);motion.addEventListener('change',stop);document.addEventListener('visibilitychange',stop)}else{reset();setSectionLabel('')}
   return()=>{reset();motion.removeEventListener('change',stop);document.removeEventListener('visibilitychange',stop)}
  },[visible,hovered,paused])
  return <button type="button" ref={host} className="cms-model-rendered-card" aria-label={'Abrir demonstração completa de '+preset.title} onPointerEnter={event=>{if(event.pointerType==='mouse')setHovered(true)}} onPointerLeave={()=>setHovered(false)} onPointerCancel={()=>setHovered(false)} onClick={()=>{setHovered(false);onOpen()}}>{visible&&!paused?<iframe ref={frame} title={'Miniatura real de '+preset.title} src={'/?layout_preview=1&layout_preview_compact=1&studio_demo='+encodeURIComponent(preset.id)} sandbox="allow-scripts allow-same-origin" tabIndex={-1} aria-hidden="true" loading="lazy" scrolling="no" style={{transform:'scale('+scale+')'}}/>:<span className="cms-model-render-placeholder">Prévia do site</span>}{sectionLabel&&<span className="cms-model-hover-caption" aria-hidden="true">{sectionLabel}</span>}<span className="cms-model-render-action" aria-hidden="true">Explorar site ↗</span></button>

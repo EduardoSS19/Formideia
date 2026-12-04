@@ -46,3 +46,37 @@
 .modular-site .adaptive-footer h2{font-size:clamp(1.3rem,3cqi,2.5rem);line-height:1.15}
 .modular-site .adaptive-featured.layout-split .composer-featured-image{align-self:center}
 @media(max-width:900px){.modular-site .adaptive-contact:is(.contact-split,.contact-quote,.contact-location),.modular-site .adaptive-footer:is(.footer-columns,.footer-commercial),.modular-site .adaptive-featured.layout-split{grid-template-columns:1fr}.modular-site .adaptive-featured.layout-split .composer-featured-image{grid-column:auto;grid-row:auto}}
+
+/* Contact shares the active site's palette, typography and layout. */
+.composer-site.modular-site .adaptive-contact{box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:clamp(16px,4vw,48px);border-block-start:1px solid var(--linha);padding-block:clamp(2rem,6vw,6rem);text-align:left}
+.composer-site.modular-site .adaptive-contact.has-contact-form:not(.contact-stacked){grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
+.composer-site.modular-site .adaptive-contact .adaptive-contact-intro,.composer-site.modular-site .adaptive-contact-content{display:grid;gap:clamp(12px,2vw,24px);min-width:0;max-width:100%}
+.composer-site.modular-site .adaptive-contact header{margin:0;padding:0;min-width:0}
+.composer-site.modular-site .adaptive-contact h2{font-family:var(--portfolio-heading-font);font-size:clamp(1.8rem,4vw,4.5rem);line-height:1.12;letter-spacing:-.035em;max-width:100%;overflow-wrap:anywhere;margin:.4rem 0;text-transform:none}
+.composer-site.modular-site .adaptive-contact header p,.adaptive-form .contact-form-heading p,.adaptive-form .contact-form-privacy{color:var(--layout-muted);line-height:1.6;margin:0}
+.composer-site.modular-site .adaptive-contact .adaptive-channels{display:grid;gap:8px}
+.composer-site.modular-site .adaptive-contact .adaptive-channels a{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border-block-end:1px solid var(--linha);text-decoration:none;min-width:0;overflow-wrap:anywhere}
+.adaptive-contact .adaptive-channels a>span:first-child{display:grid;gap:4px;min-width:0}
+.adaptive-contact .adaptive-channels small{font-size:.7rem;color:var(--layout-muted)}
+.adaptive-contact .adaptive-channels strong{font-weight:500;overflow-wrap:anywhere}
+.composer-site.modular-site .adaptive-contact .adaptive-location{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px;border:0;border-block-start:1px solid var(--linha);padding:12px 0}
+.adaptive-contact .adaptive-location h3{font-size:.82rem;margin:0 0 6px}.adaptive-contact .adaptive-location p{margin:0;line-height:1.5}
+.composer-site.modular-site .adaptive-contact .adaptive-form{margin:0;min-width:0;width:100%}
+.composer-site.modular-site .adaptive-contact .form-contato{display:grid;gap:16px;width:100%;max-width:100%;box-sizing:border-box;padding:clamp(14px,3vw,32px);border:1px solid var(--linha);background:var(--azul-medio);border-radius:8px;box-shadow:none}
+.adaptive-form .contact-form-heading h3{font-size:clamp(1.2rem,2vw,1.75rem);margin:0 0 5px}
+.adaptive-form .contact-form-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.adaptive-form .form-contato label{display:grid;gap:6px;min-width:0;font-size:.85rem}
+.composer-site.modular-site .adaptive-form .form-contato :is(input,textarea){width:100%;min-width:0;max-width:100%;box-sizing:border-box;background:transparent;color:inherit;border:1px solid var(--linha);border-radius:5px;padding:10px 12px;font:inherit}
+.composer-site.modular-site .adaptive-form .form-contato :is(input,textarea):focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.composer-site.modular-site .adaptive-form .form-contato button[type=submit]{width:100%;box-sizing:border-box;padding:13px 16px;border:1px solid currentColor;background:transparent;color:inherit;font:600 .95rem var(--portfolio-body-font);cursor:pointer}
+.composer-site.modular-site .adaptive-form .form-contato button[type=submit]:hover{background:var(--linha)}
+.adaptive-form .contact-form-privacy{font-size:.75rem}
+.adaptive-form .campo-isca{position:absolute!important;left:-9999px!important;width:1px!important;height:1px!important;overflow:hidden}
+.contact-form-legacy-fields{display:contents}
+.composer-site.modular-site .adaptive-contact[data-contact-style=technical] .form-contato{border-radius:0;border-inline-start:4px solid currentColor}
+.composer-site.modular-site .adaptive-contact[data-contact-style=editorial] .form-contato{border-radius:0;background:transparent;border-inline:0;border-block:3px double var(--linha)}
+.composer-site.modular-site .adaptive-contact[data-contact-style=round] .form-contato{border-radius:24px}
+.composer-site.modular-site .adaptive-contact[data-contact-style=poster] .form-contato{border-radius:0;border:2px solid currentColor}
+.composer-site.modular-site .adaptive-contact[data-contact-style=index] .adaptive-channels a{border:1px solid var(--linha)}
+@media(max-width:800px){.composer-site.modular-site .adaptive-contact.has-contact-form:not(.contact-stacked){grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.adaptive-form .contact-form-row{grid-template-columns:minmax(0,1fr)}}
