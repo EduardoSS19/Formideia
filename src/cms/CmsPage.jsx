@@ -55,11 +55,11 @@ function StatCard({ label, value, detail, icon }) {
 function LoginRequired({ forbidden = false }) {
   return (
     <main className="cms-access-screen">
-      <div className="cms-access-mark">LB<span>.</span></div>
+      <div className="cms-access-mark">S<span>.</span></div>
       <p className="cms-eyebrow">ÁREA DE EDIÇÃO</p>
       <h1>{forbidden ? 'Acesso não autorizado' : 'Entre para continuar'}</h1>
-      <p>{forbidden ? 'Sua conta não tem permissão de equipe para acessar este painel.' : 'Faça login com sua conta de equipe para acessar o espaço de trabalho da Luli.'}</p>
-      {!forbidden && <a className="cms-primary-button" href="/admin/login/?next=/painel">Entrar no painel <span aria-hidden="true">↗</span></a>}
+      <p>{forbidden ? 'Sua conta não tem permissão de equipe para acessar este painel.' : 'Entre com sua conta para acessar seu espaço de trabalho.'}</p>
+      {!forbidden && <a className="cms-primary-button" href="/entrar/?next=/painel/">Entrar no painel <span aria-hidden="true">↗</span></a>}
       {forbidden && <a className="cms-secondary-link" href="/">Voltar ao portfólio</a>}
     </main>
   )
