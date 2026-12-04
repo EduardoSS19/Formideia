@@ -5,9 +5,10 @@ export const RECIPE_ADAPTATION={"editorial-current":["image-left","links","edito
 export const CONTENT_FIELDS={title:'Título',eyebrow:'Linha de apoio',body:'Texto / descrição',cta_label:'Texto do botão',cta_url:'Destino do botão',email:'E-mail público',phone:'Telefone',address:'Endereço',hours:'Horários',booking_url:'Link de agendamento',map_url:'Link de localização'}
 export const SECTION_CONTENT_FIELDS={contact:['title','body','email','phone','address','hours','booking_url','map_url','cta_label','cta_url'],footer:['title','body','email','phone','address','hours','cta_label','cta_url'],hero:['title','eyebrow','body','cta_label','cta_url'],about:['title','eyebrow','body'],references:['title','body'],'rich-text':['title','eyebrow','body'],image:['title','body'],'featured-work':['title','eyebrow','body']}
 export const FIELDS_LIMITS={title:180,eyebrow:100,body:5000,cta_label:80,cta_url:500,email:254,phone:80,address:500,hours:300,booking_url:500,map_url:500}
+export function isPublicLink(value){return typeof value==='string'&&(value.startsWith('https://')||value.startsWith('http://')||value.startsWith('#')||(value.startsWith('/')&&!value.startsWith('//')&&!value.includes(String.fromCharCode(92))))}
 export function cleanContentField(type,name,value){
  if(!((SECTION_CONTENT_FIELDS[type]||['title','eyebrow','body']).includes(name))||typeof value!=='string'||!FIELDS_LIMITS[name])return null
- if(['cta_url','booking_url','map_url'].includes(name)&&value&&!/^(https?:\\/\\/|\\/[^/]|#)/i.test(value))return null
+ if(['cta_url','booking_url','map_url'].includes(name)&&value&&!isPublicLink(value))return null
  return value.slice(0,FIELDS_LIMITS[name])
 }
 export function recommendModel(model,goal){const families=GOALS.find(item=>item[0]===goal)?.[2]||[];return !families.length||families.includes(model.family||'creative')}

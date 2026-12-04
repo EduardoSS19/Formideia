@@ -1011,3 +1011,5 @@
  .cms-layout-focus-mode .cms-layout-canvas-toolbar{justify-content:flex-start;gap:4px}
  .cms-layout-focus-mode .cms-layout-canvas-toolbar button{font-size:10px;padding:4px 6px}
 }
+
+.cms-command-overlay{position:fixed;inset:0;background:#0009;z-index:1000;display:flex;align-items:flex-start;justify-content:center;padding:12vh 12px 12px}.cms-command-panel{width:min(520px,100%);max-height:70dvh;overflow:auto;background:var(--cms-panel,#20231d);border:1px solid var(--cms-line,#535d49);padding:12px;border-radius:10px;display:grid;gap:5px}.cms-command-panel header{display:flex;align-items:center;justify-content:space-between;padding:5px}.cms-command-panel input{padding:10px;color:inherit;background:transparent;border:1px solid var(--cms-line,#535d49);border-radius:5px}.cms-command-panel>button{display:grid;text-align:left;gap:3px;padding:8px;background:transparent;color:inherit;border:1px solid transparent;border-radius:5px;cursor:pointer}.cms-command-panel>button:hover{border-color:var(--cms-line,#535d49)}.cms-command-panel small{color:var(--cms-muted,#aaa99f)}

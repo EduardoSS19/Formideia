@@ -15,18 +15,36 @@ const legacyTargets=[
 ]
 const titleFor=section=>section?.settings?.title||VISUAL_SECTION_TYPES[section?.type]||'Navegação'
 const targetFor=section=>section?.selector?document.querySelector(section.selector):document.getElementById(section?.id)
-export function VisualEditor({layout,focusedCanvas=false}){
+export function VisualEditor({layout,focusedCanvas=false,contentMode='real'}){
  const slug=window.location.pathname.replace(/^\/+|\/+$/g,'')||'inicio'
  const page=layout.page_schema?.pages?.find(item=>item.slug===slug)||layout.page_schema?.pages?.[0]
  const sections=page?[{id:'navigation',type:'navigation',selector:'.composer-navigation'},...page.sections]:legacyTargets
  const [selected,setSelected]=useState(null),[hovered,setHovered]=useState(null),[geometry,setGeometry]=useState(null),[adding,setAdding]=useState(false),[removeConfirm,setRemoveConfirm]=useState(null),[newType,setNewType]=useState('rich-text')
  const [newVariant,setNewVariant]=useState(''),[sectionSearch,setSectionSearch]=useState('')
  const dragging=useRef(null)
+ const editingText=useRef(null)
  const active=sections.find(section=>section.id===selected)
  const modular=layout.page_schema?.engine==='modular'
  const hoveredSection=sections.find(section=>section.id===hovered)
  const focused=active||hoveredSection
  const sectionCommand=(action,detail={})=>send(action,{pageId:page?.id,sectionId:active?.id,...detail})
+ useEffect(()=>{
+  if(!modular||!page||contentMode!=='real')return undefined
+  const edit=event=>{
+   const target=event.target.closest?.('h1,h2,.modular-hero-copy p,.modular-about>div>p');if(!target||target.closest('.visual-editor-ui'))return
+   const root=target.closest('[data-visual-section]'),section=page.sections.find(item=>item.id===root?.dataset.visualSection)
+   if(!section||section.type==='custom'||!['title','body'].includes(target.matches('h1,h2')?'title':'body')||root.querySelector('h1,h2')!==target&&target.matches('h1,h2'))return
+   if(editingText.current)return
+   const name=target.matches('h1,h2')?'title':'body',original=target.textContent
+   event.preventDefault();event.stopPropagation();target.contentEditable='plaintext-only';target.classList.add('visual-inline-editing');target.focus();editingText.current=target
+   let canceled=false
+   const finish=()=>{const value=target.innerText;target.removeAttribute('contenteditable');target.classList.remove('visual-inline-editing');target.removeEventListener('keydown',keys);editingText.current=null;target.textContent=original;if(!canceled&&value!==original)send('content',{pageId:page.id,sectionId:section.id,name,value})}
+   const keys=e=>{if(e.key==='Escape'||(e.key==='Enter'&&name==='title')){e.preventDefault();e.stopPropagation();canceled=e.key==='Escape';target.blur()}}
+   target.addEventListener('keydown',keys);target.addEventListener('blur',finish,{once:true})
+  }
+  document.addEventListener('dblclick',edit)
+  return()=>{document.removeEventListener('dblclick',edit);if(editingText.current)editingText.current.blur()}
+ },[modular,page,contentMode])
  const select=id=>{setSelected(id);setAdding(false);setRemoveConfirm(null);const section=sections.find(item=>item.id===id),element=targetFor(section);if(element&&element.getClientRects().length){const rect=element.getBoundingClientRect();if(rect.top<60||rect.top>window.innerHeight*.65)window.scrollTo({top:Math.max(0,window.scrollY+rect.top-95),behavior:'instant'})}}
  useEffect(()=>{
   const handle=event=>{
@@ -65,8 +83,8 @@ export function VisualEditor({layout,focusedCanvas=false}){
   {(active||adding)&&<aside className="visual-editor-panel" aria-label="Design da seção"><header><div><small>DESIGN DA SEÇÃO</small><h2>{titleFor(active)}</h2></div><button type="button" aria-label="Fechar edição" onClick={()=>{setSelected(null);setAdding(false);send('close-hover')}}>×</button></header>
    {page&&<div className="visual-editor-structure-actions">   {active&&active.type!=='navigation'&&<div className="visual-editor-actions"><button type="button" disabled={page.sections.length>=40} onClick={()=>sectionCommand('duplicate')}>Duplicar seção</button><button type="button" onClick={()=>setRemoveConfirm(active.id)}>Remover seção</button>{removeConfirm===active.id&&<><span>Remover esta seção do rascunho?</span><button type="button" onClick={()=>{sectionCommand('remove');setRemoveConfirm(null);setSelected(null)}}>Confirmar remoção</button><button type="button" onClick={()=>setRemoveConfirm(null)}>Cancelar</button></>}</div>}
    <button type="button" disabled={page.sections.length>=40} onClick={()=>setAdding(value=>!value)}>＋ Adicionar seção</button>
-   {adding&&<div className="visual-editor-actions"><input aria-label="Buscar seção" placeholder="Buscar seção…" value={sectionSearch} onChange={e=>setSectionSearch(e.target.value)}/><select aria-label="Tipo de seção" value={newType} onChange={event=>{setNewType(event.target.value);setNewVariant('')}}>{Object.entries(VISUAL_SECTION_TYPES).filter(([type,label])=>type!=='custom'&&(modular||type!=='footer')&&label.toLowerCase().includes(sectionSearch.toLowerCase())).map(([type,label])=><option key={type} value={type}>{label}</option>)}{SECTION_TEMPLATES.filter(item=>item.type!=='tattoo-flash').map(item=><option key={item.type} value={item.type}>{item.title}</option>)}</select>{modular&&ADAPTIVE_VARIANTS[newType]&&<div className="visual-variant-library">{ADAPTIVE_VARIANTS[newType].map(([id,label],i)=><button key={id} type="button" aria-pressed={newVariant===id} onClick={()=>setNewVariant(id)}><span aria-hidden="true" className={'visual-variant-thumb shape-'+i}><i/><i/><i/></span>{label}</button>)}</div>}<button type="button" onClick={()=>{sectionCommand('add',{value:newType,variant:newVariant});setAdding(false)}}>Adicionar ao rascunho</button></div>}</div>}
-   {modular&&active&&active.type!=='navigation'&&<details className="visual-option-group"><summary>Editar conteúdo</summary>{(SECTION_CONTENT_FIELDS[active.type]||['title','eyebrow','body']).map(name=><label className="visual-content-field" key={active.id+name}>{CONTENT_FIELDS[name]}{name==='body'?<textarea key={active.settings?.[name]||''} defaultValue={active.settings?.[name]||''} rows={4} onBlur={e=>sectionCommand('content',{name,value:e.target.value})}/>:<input key={active.settings?.[name]||''} defaultValue={active.settings?.[name]||''} onBlur={e=>sectionCommand('content',{name,value:e.target.value})}/>}</label>)}</details>}
+   {adding&&<div className="visual-editor-actions"><input aria-label="Buscar seção" placeholder="Buscar seção…" value={sectionSearch} onChange={e=>{const query=e.target.value;setSectionSearch(query);const first=Object.entries(VISUAL_SECTION_TYPES).find(([type,label])=>type!=='custom'&&(modular||type!=='footer')&&label.toLowerCase().includes(query.toLowerCase()));if(first){setNewType(first[0]);setNewVariant('')}}}/><select aria-label="Tipo de seção" value={newType} onChange={event=>{setNewType(event.target.value);setNewVariant('')}}>{Object.entries(VISUAL_SECTION_TYPES).filter(([type,label])=>type!=='custom'&&(modular||type!=='footer')&&label.toLowerCase().includes(sectionSearch.toLowerCase())).map(([type,label])=><option key={type} value={type}>{label}</option>)}{SECTION_TEMPLATES.filter(item=>item.type!=='tattoo-flash'&&item.title.toLowerCase().includes(sectionSearch.toLowerCase())).map(item=><option key={item.type} value={item.type}>{item.title}</option>)}</select>{modular&&ADAPTIVE_VARIANTS[newType]&&<div className="visual-variant-library">{ADAPTIVE_VARIANTS[newType].map(([id,label],i)=><button key={id} type="button" aria-pressed={newVariant===id} onClick={()=>setNewVariant(id)}><span aria-hidden="true" className={'visual-variant-thumb shape-'+i}><i/><i/><i/></span>{label}</button>)}</div>}<button type="button" onClick={()=>{sectionCommand('add',{value:newType,variant:newVariant});setAdding(false)}}>Adicionar ao rascunho</button></div>}</div>}
+   {modular&&contentMode==='real'&&active&&active.type!=='navigation'&&<details className="visual-option-group"><summary>Editar conteúdo</summary>{(SECTION_CONTENT_FIELDS[active.type]||['title','eyebrow','body']).map(name=><label className="visual-content-field" key={active.id+name}>{CONTENT_FIELDS[name]}{name==='body'?<textarea key={active.settings?.[name]||''} defaultValue={active.settings?.[name]||''} rows={4} onBlur={e=>sectionCommand('content',{name,value:e.target.value})}/>:<input key={active.settings?.[name]||''} defaultValue={active.settings?.[name]||''} onBlur={e=>sectionCommand('content',{name,value:e.target.value})}/>}</label>)}</details>}
    {locals.length>0&&<><p>Personalização desta seção</p>{locals.map(field=>options(field,'local'))}</>}
    {specialist.length>0&&<><p>Design especializado</p>{specialist.map(field=>options(field,'custom'))}</>}
    {globals.length>0&&<><p>Configurações gerais do portfólio</p>{globals.map(field=>options(field,'global'))}</>}

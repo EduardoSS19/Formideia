@@ -60,7 +60,7 @@ export function CmsPageComposer({value,onChange}) {
           <button type="button" className="cms-pages-tree-page-button" onClick={()=>selectPage(item.id)}><span className="cms-pages-tree-page-icon">▤</span><span>{item.title||'Sem título'}</span></button>
           {item.id===page?.id&&<div className="cms-pages-tree-sections">{item.sections.map((part,index)=><div className={'cms-pages-tree-section'+(part.id===selectedSection?' active':'')} key={part.id}><button type="button" onClick={()=>setSelectedSection(part.id)}><span>◦</span>{label(part.type)}</button><div className="cms-pages-tree-order"><button type="button" disabled={index===0} onClick={()=>move(index,-1)} aria-label="Mover sessão para cima">↑</button><button type="button" disabled={index===item.sections.length-1} onClick={()=>move(index,1)} aria-label="Mover sessão para baixo">↓</button></div></div>)}
           <button type="button" className="cms-pages-add-section" onClick={()=>setAdding(v=>!v)}>＋ Adicionar sessão</button>
-          {adding&&<div className="cms-pages-add-menu">{BLOCKS.map(([type,name,desc])=><button type="button" key={type} onClick={()=>addSection(type)}><strong>{name}</strong><small>{desc}</small></button>)}</div>}
+          {adding&&<div className="cms-pages-add-menu">{BLOCKS.filter(([type])=>type!=='footer'||schema.engine==='modular').map(([type,name,desc])=><button type="button" key={type} onClick={()=>addSection(type)}><strong>{name}</strong><small>{desc}</small></button>)}</div>}
           </div>}
         </div>)}
         {active&&<button type="button" className="cms-pages-disable" onClick={()=>onChange(null)}>Desativar estrutura independente</button>}

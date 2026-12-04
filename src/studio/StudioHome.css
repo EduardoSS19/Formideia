@@ -36,3 +36,5 @@
 @media(max-width:760px){.studio-project-content{grid-template-columns:1fr}.studio-model-filters>div{max-width:none}.studio-demo-overlay{padding:4px}.studio-demo-window{height:calc(100dvh - 8px)}.studio-demo-window header{padding:8px}.studio-demo-window header a{display:none}}
 
 .studio-component-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin-top:28px}.studio-component-grid article{border:1px solid var(--studio-line);padding:14px}.studio-component-choice{display:grid;grid-template-columns:72px 1fr;gap:8px;align-items:center;margin:8px 0;font-size:12px}.studio-component-choice .visual-variant-thumb{min-height:38px}
+
+.studio-component-choice .visual-variant-thumb{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:5px;background:#d8ddce}.studio-component-choice .visual-variant-thumb i{background:#71836a}.studio-component-choice .visual-variant-thumb i:first-child{grid-row:span 2}.studio-component-choice .shape-1,.studio-component-choice .shape-4{grid-template-columns:1fr}.studio-component-choice .shape-2 i:first-child,.studio-component-choice .shape-5 i:first-child{grid-column:1/-1;grid-row:auto}

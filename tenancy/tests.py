@@ -264,3 +264,20 @@ class ArtistProfileDataMigrationTests(TransactionTestCase):
         self.assertEqual(work.image, "obras/2025/01/obra.jpg")
         self.assertEqual(work.position, 7)
         self.assertEqual(work.category_id, category.pk)
+
+
+class SiteRegistryTests(TestCase):
+    def test_registry_only_returns_active_memberships(self):
+        user = get_user_model().objects.create_user(username="registry-user")
+        allowed = ArtistAccount.objects.create(name="Minha conta", slug="mine")
+        denied = ArtistAccount.objects.create(name="Outra conta", slug="other")
+        own = ArtistProfile.objects.create(name="Meu site", bio="", account=allowed)
+        ArtistProfile.objects.create(name="Site privado", bio="", account=denied)
+        ArtistMembership.objects.create(account=allowed, user=user, role=ArtistMembership.Role.VIEWER)
+        self.assertEqual(self.client.get("/api/cms/sites/").status_code, 401)
+        self.client.force_login(user)
+        response = self.client.get("/api/cms/sites/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([site["id"] for site in response.json()["sites"]], [own.pk])
+        self.assertFalse(response.json()["switchingEnabled"])
+        self.assertEqual(self.client.post("/api/cms/sites/").status_code, 405)

@@ -1006,3 +1006,22 @@ test('as 21 experiências públicas têm receitas independentes e não usam cart
  }
  expect(signatures.size).toBe(LAYOUT_PRESETS.length)
 })
+
+test('desfazer e refazer preservam o rascunho sem publicar',async({page})=>{
+ await mockDashboard(page)
+ const schema={version:1,engine:'modular',pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'hero',type:'hero',settings:{}},{id:'contato',type:'contact',settings:{layout:'links'}}]}]}
+ await page.route('**/api/cms/layout/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:{page_schema:schema},permissions:{canChange:true}})}))
+ await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Meu site',bio:'Meu texto'},layout:{page_schema:schema}})}))
+ await page.goto('/painel',{waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+ const frame=page.frameLocator('iframe[title^="Prévia completa do portfólio"]')
+ await expect(frame.locator('.modular-hero h1')).toHaveText('Meu site')
+ await frame.locator('.modular-hero h1').dblclick()
+ await frame.locator('.modular-hero h1').fill('Meu título novo')
+ await frame.locator('.modular-hero h1').press('Enter')
+ await expect(frame.locator('.modular-hero h1')).toHaveText('Meu título novo')
+ await page.getByRole('button',{name:'Desfazer alteração'}).click()
+ await expect(frame.locator('.modular-hero h1')).toHaveText('Meu site')
+ await page.getByRole('button',{name:'Refazer alteração'}).click()
+ await expect(frame.locator('.modular-hero h1')).toHaveText('Meu título novo')
+})

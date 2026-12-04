@@ -8,7 +8,7 @@ const currentHash=()=>{try{return decodeURIComponent(window.location.hash.slice(
 const labelFor=mode=>({curtain:'Abrir navegação',sidebar:'Abrir índice lateral',index:'Abrir índice de capítulos'}[mode]||'Abrir menu')
 function visibleSection(section,data,preview){
  const layout=data.layout||{},settings=section.settings||{}
- if(section.type==='hero'||section.type==='cta'||section.type==='image')return false
+ if(section.type==='hero'||section.type==='cta'||section.type==='image'||section.type==='footer')return false
  if(section.type==='contact'&&layout.show_contact===false)return false
  if(section.type==='references'&&layout.show_references===false)return false
  if(section.type==='about'&&layout.show_bio===false&&layout.show_bio_image===false)return false

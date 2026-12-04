@@ -1107,7 +1107,7 @@ export default function App() {
         {isLayoutPreview && !isCompactLayoutPreview && <div className="layout-preview-banner" role="status">PRÉVIA DE COMPOSIÇÃO · {conteudo.previewContentMode==='fill'?'conteúdo real + exemplos':conteudo.previewContentMode==='example'?'conteúdo fictício':'meu conteúdo'} · não publicado</div>}
         {layout.page_schema.engine!=='modular'&&<FundoFantasma frames={conteudo.frames} />}
         <PageRenderer pages={layout.page_schema.pages} data={{...conteudo, sobre, layout}} preview={isLayoutPreview} renderCustomSection={(section,id)=><PortfolioCustomSections key={id} sections={[{...section,id}]} preview={isLayoutPreview} examples={conteudo.previewSectionExamples} contentMode={conteudo.previewContentMode}/>}/>
-        {visualEditing&&isLayoutPreview&&<VisualEditor layout={layout} focusedCanvas={visualFocus}/>}
+        {visualEditing&&isLayoutPreview&&<VisualEditor layout={layout} focusedCanvas={visualFocus} contentMode={conteudo.previewContentMode}/>}
       </div>
     )
   }
@@ -1157,7 +1157,7 @@ export default function App() {
       {isLayoutPreview && layout.show_references === false && <div id="Referências" className="layout-preview-hidden-anchor" aria-hidden="true" hidden style={{display:'none'}} />}
       {layout.show_contact !== false && <Contato endpoint={sobre.formulario} email={sobre.email} demoMode={isLayoutPreview} />}
       <Footer nome={sobre.nome} instagram={sobre.instagram} email={sobre.email} redes={conteudo.redes} />
-      {visualEditing&&isLayoutPreview&&<VisualEditor layout={layout} focusedCanvas={visualFocus}/>}
+      {visualEditing&&isLayoutPreview&&<VisualEditor layout={layout} focusedCanvas={visualFocus} contentMode={conteudo.previewContentMode}/>}
       <div className="controles-flutuantes" role="group" aria-label="Controles de visualização">
         {isLegacyLuliPortfolio && <button
           type="button"
