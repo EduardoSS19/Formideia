@@ -61,13 +61,14 @@ def _work_data(work):
         media.append((-1, 0, {
             "tipo": "imagem",
             "src": _image_url(work.image, work.image_url),
+            "alt": work.image_alt,
         }))
 
     media.extend(
         (
             image.position,
             image.pk,
-            {"tipo": "imagem", "src": _otimizada(image.image.url, 1400)},
+            {"tipo": "imagem", "src": _otimizada(image.image.url, 1400), "alt": image.alt_text},
         )
         for image in work.gallery_images.all()
     )
@@ -87,6 +88,7 @@ def _work_data(work):
 
     return {
         "titulo": work.title,
+        "image_alt": work.image_alt,
         "imagem": images[0] if images else "",
         "imagens": images,
         "midias": [item[2] for item in sorted(media, key=lambda item: (item[0], item[1]))],
