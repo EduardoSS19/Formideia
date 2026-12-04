@@ -34,6 +34,10 @@ class PortfolioApiTests(TestCase):
     def setUp(self):
         Category.objects.all().delete()
         Reference.objects.all().delete()
+        # These legacy fixtures intentionally replace the current profile; detach
+        # existing test-only content without deleting its editorial records.
+        for model in (Category, Reference, BackgroundFrame, SocialLink):
+            model.objects.update(portfolio=None)
         ArtistProfile.objects.all().delete()
         BackgroundFrame.objects.all().delete()
 
@@ -746,6 +750,10 @@ class EditorialWorkflowTests(TestCase):
 
 class SocialPreviewMetadataTests(TestCase):
     def setUp(self):
+        # These legacy fixtures intentionally replace the current profile; detach
+        # existing test-only content without deleting its editorial records.
+        for model in (Category, Reference, BackgroundFrame, SocialLink):
+            model.objects.update(portfolio=None)
         ArtistProfile.objects.all().delete()
 
     def test_homepage_uses_selected_published_work_for_social_preview(self):
@@ -2011,6 +2019,10 @@ class CmsCategoryManagementApiTests(TestCase):
 class CmsArtistProfileApiTests(TestCase):
     def setUp(self):
         from django.contrib.auth.models import Permission
+        # These legacy fixtures intentionally replace the current profile; detach
+        # existing test-only content without deleting its editorial records.
+        for model in (Category, Reference, BackgroundFrame, SocialLink):
+            model.objects.update(portfolio=None)
         ArtistProfile.objects.all().delete()
         self.editor = get_user_model().objects.create_user(
             username="cms-profile-editor", is_staff=True
