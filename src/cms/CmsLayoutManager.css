@@ -1239,7 +1239,8 @@
 }
 @media(max-width:900px){
  .cms-layout-focus-mode .cms-layout-canvas-toolbar:not(.mobile-tools-open)>.cms-editor-hint-toggle{display:inline-flex}
- .cms-layout-focus-mode .cms-layout-canvas-toolbar:not(.mobile-tools-open)>.cms-editor-hint{display:none}
+ .cms-layout-focus-mode .cms-layout-canvas-toolbar:not(.mobile-tools-open){position:relative;overflow:visible}
+ .cms-layout-focus-mode .cms-layout-canvas-toolbar:not(.mobile-tools-open)>.cms-editor-hint{display:grid;left:0;max-width:calc(100vw - 28px)}
  .cms-layout-focus-mode .cms-layout-canvas-toolbar.mobile-tools-open{position:relative;overflow:visible}
  .cms-layout-focus-mode .cms-layout-canvas-toolbar.mobile-tools-open>.cms-editor-hint{display:none}
  .cms-layout-focus-mode>.cms-focus-rail .cms-focus-rail-symbol svg{width:20px;height:20px}
