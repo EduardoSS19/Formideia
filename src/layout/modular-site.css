@@ -408,3 +408,17 @@
 .carousel-shelf .carousel-experience-controls>button{border:0;border-bottom:2px solid currentColor;border-radius:0}
 @media(max-width:650px){.coverflow-stage{grid-template-columns:minmax(0,.25fr) minmax(0,1fr) minmax(0,.25fr)}.shelf-item{flex-basis:78%}.shelf-item:nth-child(even){flex-basis:62%}.reel-stage .modular-media{aspect-ratio:16/10}}
 @media(prefers-reduced-motion:reduce){.coverflow-center,.reel-stage{animation:none}.coverflow-side{transition:none}}
+
+/* Carousel sizing and input fixes. */
+.composer-site.modular-site .carousel-experience{box-sizing:border-box;max-width:100%;min-width:0}
+.carousel-experience .modular-work,.carousel-experience .modular-media{min-width:0;max-width:100%}
+.carousel-experience .coverflow-stage{grid-template-columns:minmax(0,.55fr) minmax(0,1.5fr) minmax(0,.55fr);padding-inline:0}
+.carousel-experience .coverflow-stage .modular-media{aspect-ratio:4/3;max-height:55svh}
+.carousel-experience .coverflow-side .modular-media img{object-fit:contain}
+.carousel-experience .coverflow-caption details .modular-work{margin-top:1rem}
+.carousel-experience .shelf-track{position:relative;touch-action:pan-x pan-y;cursor:grab;overscroll-behavior-inline:contain;scroll-padding-inline:12px}
+.carousel-experience .shelf-track:active{cursor:grabbing;scroll-snap-type:none;user-select:none}
+.carousel-experience .shelf-track .modular-work{width:100%;min-width:0}
+.carousel-experience .carousel-experience-thumbs{overscroll-behavior-inline:contain;touch-action:pan-x pan-y}
+.carousel-experience .carousel-experience-controls>button:disabled{opacity:.35;cursor:default}
+@media(max-width:650px){.carousel-experience .coverflow-stage{grid-template-columns:minmax(0,.18fr) minmax(0,1fr) minmax(0,.18fr)}.carousel-experience .carousel-experience-controls{gap:4px}.carousel-experience .carousel-experience-thumbs button{flex-basis:42px;height:36px}.carousel-reel{padding:8px}.carousel-experience .reel-stage .modular-work{grid-template-columns:minmax(0,1fr)}}
