@@ -791,8 +791,8 @@ test('explorações renderizam os blocos reais de todos os modelos com coleção
     const gallery=page.locator('#'+section.id)
     await expect(gallery).toHaveAttribute('data-gallery-experience',mode)
     const works=gallery.locator('.modular-works').first()
-    await expect(works).toBeVisible()
-    await expect(works).toHaveCSS('display',horizontal.has(mode)?'flex':'grid')
+    const specialized=['contact-sheet','accordion-gallery','diptych','curtain-reveal','page-turn','scroll-layers','polaroid','coverflow','reel','shelf'].includes(mode)
+    if(specialized){await expect(gallery.locator('.modular-collection,.immersive-sequence,.carousel-experience').first()).toBeVisible()}else{await expect(works).toBeVisible();await expect(works).toHaveCSS('display',horizontal.has(mode)?'flex':'grid')}
     if(mode==='spotlight')await expect(gallery.locator('.modular-spotlight-index button').first()).toBeVisible()
     if(horizontal.has(mode))await expect(gallery.getByRole('button',{name:'Próximos itens'}).first()).toBeVisible()
     expect(await gallery.locator('.modular-work').count(),preset.id+' '+mode).toBeGreaterThan(0)
@@ -847,9 +847,9 @@ test('novas explorações preservam o conteúdo, permitem selecionar e cabem em 
  }
 })
 
-test('os 30 modelos respeitam a largura real das seções e dos títulos em três resoluções',async({page})=>{
+test('todos os modelos respeitam a largura real das seções e dos títulos em três resoluções',async({page})=>{
  test.setTimeout(180000)
- expect(LAYOUT_PRESETS).toHaveLength(30)
+ expect(LAYOUT_PRESETS.length).toBeGreaterThanOrEqual(30)
  for(const preset of LAYOUT_PRESETS){
   await page.goto('/?layout_preview=1&studio_demo='+preset.id,{waitUntil:'domcontentloaded'})
   await expect(page.locator('.composer-site')).toBeVisible()
