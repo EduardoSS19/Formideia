@@ -608,6 +608,10 @@ export function CmsPage() {
                 </div>
                 <div className="cms-welcome-art" aria-hidden="true" style={{ backgroundColor: brandBackgroundColor }}>{brandImage ? <img src={brandImage} alt="" /> : <><span>✳</span><i>{artistName ? artistName.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join("").toUpperCase() : "S"}</i></>}</div>
               </section>
+              <section className="cms-creative-launch" aria-labelledby="cms-creative-title">
+                <div className="cms-creative-copy"><p className="cms-eyebrow">SEU SITE, DO SEU JEITO</p><h2 id="cms-creative-title">Seu trabalho merece um espaço único.</h2><p>Explore os modelos, experimente cores e navegações e veja o resultado com suas próprias obras. Seu site só muda quando você salva.</p><button type="button" className="cms-primary-button" onClick={()=>navigateSection('layout')}>Personalizar meu site <span aria-hidden="true">→</span></button></div>
+                <div className="cms-creative-illustration" aria-hidden="true"><div className="cms-creative-window"><div className="cms-creative-window-top"><i/><i/><i/></div><div className="cms-creative-window-inner"><i/><i/><i/><i/></div></div><div className="cms-creative-swatch"><i/><i/><i/></div></div>
+              </section>
               <section className="cms-start-guide" aria-labelledby="cms-start-heading">
                 <details open={!overview?.works?.total}>
                   <summary id="cms-start-heading">Por onde começar?</summary>
@@ -623,7 +627,7 @@ export function CmsPage() {
                 <div><p className="cms-eyebrow">ACERVO</p><h2>Seu portfólio em números</h2></div>
                 <button className="cms-text-button" onClick={() => setSection('library')}>Explorar obras <span aria-hidden="true">↗</span></button>
               </section>
-              {loading && !overview ? <div className="cms-loading" role="status">Carregando seu espaço…</div> : (
+              {error && !overview ? <div className="cms-error" role="alert">{error.message}<button type="button" onClick={()=>load()}>Tentar novamente</button></div> : loading && !overview ? <div className="cms-loading" role="status">Carregando seu espaço…</div> : (
                 <section className="cms-stats-grid">
                   <StatCard label="Obras no acervo" value={overview?.works?.total} detail="Todas as obras cadastradas" icon="▧" />
                   <StatCard label="Publicadas" value={overview?.works?.published} detail="Visíveis no portfólio" icon="◉" />
