@@ -538,7 +538,7 @@ export function ObraCard({
                       <img
                         key={midiaAtiva.src}
                         src={modoGrade ? imagemDaGrade(midiaAtiva.src) : midiaAtiva.src}
-                        alt={`${titulo} — imagem ${indicesImagem.indexOf(indiceImagem) + 1} de ${indicesImagem.length}`}
+                        alt={midiaAtiva.alt || `${titulo} — imagem ${indicesImagem.indexOf(indiceImagem) + 1} de ${indicesImagem.length}`}
                         loading={modoGrade ? "eager" : "lazy"}
                         fetchPriority={modoGrade && indiceGrade < 4 ? "high" : "auto"}
                         decoding="async"
@@ -735,7 +735,7 @@ export function ObraCard({
                 ref={imagemFocoRef}
                 className="obra-focus-imagem"
                 src={focoPreparado ? (midiaFocoAtiva?.src || midiaFocoAtiva?.miniatura) : undefined}
-                alt={`${titulo} — visualização ampliada`}
+                alt={midiaFocoAtiva?.alt || `${titulo} — visualização ampliada`}
                 loading="eager"
                 decoding="async"
                 draggable="false"
