@@ -63,3 +63,5 @@
 @media(max-width:760px){.cms-page-composer-integrated .cms-pages-tree-section:not(.active) .cms-pages-tree-order{opacity:1}}
 
 .cms-page-composer-integrated button{word-break:normal;overflow-wrap:normal;hyphens:none;white-space:normal}.cms-page-composer-integrated .cms-pages-tree-page-button{min-height:40px}.cms-page-composer-integrated .cms-pages-tree-order button{flex:none;min-width:28px}.cms-page-composer-integrated .cms-pages-tree-page-button span:last-child{overflow-wrap:break-word;word-break:normal}
+
+.cms-page-composer-integrated .cms-pages-tree-section[draggable=true]{cursor:grab}.cms-page-composer-integrated .cms-pages-tree-section[data-drag-over=true],.cms-page-composer-integrated .cms-pages-tree-page-button.drag-over{outline:2px solid #b5d897;outline-offset:-2px;background:#394a32}.cms-page-composer-integrated .cms-pages-tree-section[draggable=true]>button:first-child:before{content:'⋮⋮';font-size:14px;color:var(--cms-muted);flex:none}
