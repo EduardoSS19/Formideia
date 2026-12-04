@@ -1904,3 +1904,5 @@
 .cms-shell .cms-confirm-dialog{max-height:calc(100dvh - 32px);overflow-y:auto}
 .cms-shell .cms-confirm-dialog footer button{min-height:44px}
 @media(max-width:700px){.cms-creative-launch{grid-template-columns:minmax(0,1fr);gap:8px}.cms-creative-illustration{min-height:125px}.cms-creative-window{max-width:190px}.cms-creative-copy .cms-primary-button{width:100%;justify-content:space-between}.cms-creative-swatch{right:14%}}
+
+.cms-library-prerequisite{border:1px solid #626c4d;border-radius:9px;padding:14px 16px;margin:0 0 16px;display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:12px;background:#242a20}.cms-library-prerequisite p{flex:1 1 220px;font-size:14px;line-height:1.5;color:var(--cms-muted);margin:0}.cms-library-prerequisite button{min-height:44px}
