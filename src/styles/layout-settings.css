@@ -404,7 +404,7 @@
 .site-shell:not(.composer-shell) .hero h1{max-width:100%;overflow-wrap:anywhere;line-height:1.05;font-size:clamp(2rem,calc(9vw * var(--portfolio-heading-scale)),calc(9rem * var(--portfolio-heading-scale)))}
 .site-shell:not(.composer-shell) .secao h2{font-size:clamp(1.4rem,calc(4.4vw * var(--portfolio-heading-scale)),calc(3.4rem * var(--portfolio-heading-scale)));overflow-wrap:anywhere;line-height:1.1}
 .site-shell:not(.composer-shell) .obra-texto p{font-size:calc(.95rem * var(--portfolio-body-scale));overflow-wrap:anywhere}
-.site-shell:not(.composer-shell) .obras-lista{gap:var(--portfolio-artwork-gap,1.5rem)}
+.site-shell:not(.composer-shell):is([data-layout-artwork-gap='tight'],[data-layout-artwork-gap='generous']) .obras-lista{gap:var(--portfolio-artwork-gap)}
 .site-shell[data-layout-artwork-scale="small"] .obras-lista .obra-galeria,.site-shell[data-layout-artwork-scale="large"] .obras-lista .obra-galeria{height:auto!important;min-height:clamp(140px,calc(32vh * var(--portfolio-artwork-scale)),560px)!important}
 .site-shell[data-layout-artwork-scale="small"] .obras-lista .obra-imagem,.site-shell[data-layout-artwork-scale="large"] .obras-lista .obra-imagem{min-height:clamp(120px,calc(30vh * var(--portfolio-artwork-scale)),560px)!important}
 .site-shell[data-layout-artwork-ratio]:not([data-layout-artwork-ratio="auto"]) .obras-lista .obra-galeria,

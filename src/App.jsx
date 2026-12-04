@@ -15,6 +15,7 @@ import { CmsPage } from './cms/CmsPage.jsx'
 import { PageRenderer } from './layout/PageRenderer.jsx'
 import { VisualEditor } from './layout/VisualEditor.jsx'
 import { SITE_BLOCKS, SITE_MODELS } from './layout/siteLibrary.js'
+import { LAYOUT_PRESETS, buildPresetPageSchema } from './layout/layoutPresets.js'
 import { StudioHome } from './studio/StudioHome.jsx'
 import { StudioManager } from './studio/StudioManager.jsx'
 import './layout/page-renderer.css'
@@ -803,6 +804,22 @@ export default function App() {
     const controller = new AbortController()
 
     const params = new URLSearchParams(window.location.search)
+    // Public demonstrations are entirely synthetic and never load tenant content.
+    const studioPreset=params.has('layout_preview')&&LAYOUT_PRESETS.find(item=>item.id===params.get('studio_demo'))
+    if(studioPreset){
+      const layout={...DEFAULT_LAYOUT_SETTINGS,...studioPreset.settings,custom_sections:[],page_schema:buildPresetPageSchema(studioPreset)}
+      const sample=getLayoutPreviewDemo(layout,studioPreset.id)
+      const original={categorias:[],referencias:[],frames:[],redes:[],sobre:null,marca:'',previewSectionExamples:null}
+      layoutPreviewOriginalContentRef.current=original
+      setConteudo(current=>({...current,...projectPreviewContent(original,sample,'example'),layout}))
+      setModoGaleria(layout.default_gallery_view);setTema(layout.default_theme);setPrevisualizacao(null);setCarregando(false)
+      const existingRobots=document.querySelector('meta[name="robots"]')
+      const robots=existingRobots||document.createElement('meta')
+      const previous=robots.getAttribute('content')
+      robots.name='robots';robots.content='noindex, nofollow'
+      if(!existingRobots)document.head.appendChild(robots)
+      return()=>{controller.abort();if(!existingRobots)robots.remove();else if(previous===null)robots.removeAttribute('content');else robots.content=previous}
+    }
     const layoutPreview = params.has('layout_preview') ? parseLayoutPreview(params.get('layout_preview')) : null
     const previewToken = params.get('preview_token')
     const categoryPreviewToken = params.get('category_preview_token')

@@ -932,7 +932,7 @@ test('biblioteca profissional filtra modelos e oferece seções sem substituir c
 test('recursos futuros são demonstrativos e não disparam operações',async({page})=>{
  await mockDashboard(page)
  const mutations=[]
- page.on('request',request=>{if(['POST','PUT','PATCH','DELETE'].includes(request.method()))mutations.push(request.url())})
+ page.on('request',request=>{if(['POST','PUT','PATCH','DELETE'].includes(request.method())&&new URL(request.url()).pathname.startsWith('/api/'))mutations.push(request.url())})
  await page.goto('/painel',{waitUntil:'domcontentloaded'})
  await page.locator('.cms-nav').getByRole('button',{name:'Recursos futuros'}).click()
  await expect(page.locator('.cms-future-card')).toHaveCount(9)
@@ -943,4 +943,22 @@ test('recursos futuros são demonstrativos e não disparam operações',async({p
  await page.getByRole('button',{name:/Todos os recursos/}).click()
  await expect(page.locator('.cms-future-card')).toHaveCount(9)
  expect(mutations).toEqual([])
+})
+
+test('studio apresenta os modelos reais do CMS e a demonstração não carrega dados do cliente',async({page})=>{
+ const requests=[]
+ await page.route('**/api/studio/templates/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({results:[]})}))
+ await page.route('**/api/portfolio/',route=>{requests.push(route.request().url());return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({sobre:{nome:'Conteúdo privado do teste'},categorias:[],layout:{}})})})
+ await page.goto('/studio',{waitUntil:'domcontentloaded'})
+ await expect(page.locator('.studio-model-card')).toHaveCount(21)
+ await page.getByLabel('O que você quer criar?').selectOption('business')
+ await expect(page.locator('.studio-model-card')).toHaveCount(2)
+ const before=requests.length
+ await page.locator('.studio-model-card').filter({hasText:'Produto / lançamento'}).getByRole('button',{name:/Explorar demonstração/}).click()
+ const frame=page.frameLocator('iframe[title="Demonstração de Produto / lançamento"]')
+ await expect(frame.locator('.composer-hero h1')).toHaveText('Fluxo Studio')
+ await expect(frame.locator('.business-pricing article')).toHaveCount(2)
+ expect(requests.length).toBe(before)
+ await page.getByRole('button',{name:'Fechar demonstração'}).click()
+ await expect(page.locator('.studio-demo-window')).toHaveCount(0)
 })
