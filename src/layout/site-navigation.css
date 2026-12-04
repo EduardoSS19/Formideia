@@ -69,3 +69,10 @@
  .composer-site[data-navigation-system="v2"] .composer-nav-v2.nav-style-dock .composer-navigation-links a{max-width:155px;padding:8px 10px;font-size:.78rem}
 }
 @media(prefers-reduced-motion:no-preference){.composer-site[data-navigation-system="v2"] .composer-nav-v2.is-open .composer-navigation-links{animation:nav-reveal .16s ease-out both}@keyframes nav-reveal{from{opacity:0}to{opacity:1}}}
+
+.composer-site[data-navigation-system="v2"] .composer-nav-v2.nav-style-topbar .composer-nav-quick{display:flex;align-items:center;justify-content:flex-end;flex:1 1 auto;gap:clamp(4px,1vw,14px);min-width:0}
+.composer-site[data-navigation-system="v2"] .composer-nav-v2.nav-style-topbar .composer-nav-quick a{font:500 .8rem/1.35 var(--portfolio-navigation-font,inherit);color:var(--nav-text);opacity:1;max-width:20ch;padding:8px 9px;border-radius:5px;overflow-wrap:anywhere}
+.composer-site[data-navigation-system="v2"] .composer-nav-v2.nav-style-topbar .composer-nav-quick a:is(:hover,[aria-current]){background:var(--azul-medio)}
+.composer-site[data-navigation-system="v2"] .composer-nav-v2.nav-style-topbar:not(.is-collapsible) .composer-navigation-links{flex:1 1 auto}
+.composer-site[data-navigation-system="v2"] .composer-nav-v2.nav-style-topbar .composer-brand{flex:0 1 auto}
+@media(max-width:1024px){.composer-site[data-navigation-system="v2"] .composer-nav-v2.nav-style-topbar .composer-nav-quick{display:none}}

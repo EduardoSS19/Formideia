@@ -257,6 +257,7 @@ test('os sete estilos de navegação preservam todos os destinos, marca e área 
    await expect(nav).toHaveAttribute('data-navigation-mode',mode)
    const trigger=nav.locator('.composer-navigation-toggle')
    const links=nav.locator('.composer-navigation-links')
+   if(mode==='topbar'&&width===1440)await expect(nav.locator('.composer-nav-quick a')).toHaveCount(2)
    if(await trigger.count()){
     await expect(trigger).toHaveAttribute('aria-expanded','false')
     await expect(links).toBeHidden()
