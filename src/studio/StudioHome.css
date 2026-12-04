@@ -88,3 +88,9 @@
 .studio-home .studio-model-info{border-bottom:1px solid var(--studio-line);padding-inline:2px}
 .studio-home .studio-model-info h3{letter-spacing:-.045em;line-height:1.15}
 .studio-capture-arrow{border-radius:50%;width:34px;height:34px;background:#172019bb;backdrop-filter:blur(8px)}
+
+.studio-capture-thumbs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(52px,1fr);gap:5px;width:100%;min-width:0;overflow-x:auto;padding:2px 0 5px;scroll-snap-type:x proximity}
+.studio-capture-thumbs button{display:flex;flex-direction:column;gap:4px;min-width:0;padding:3px;border:1px solid transparent;border-radius:7px;background:transparent;color:inherit;cursor:pointer;opacity:.72;scroll-snap-align:start;text-align:left}
+.studio-capture-thumbs button:is(:hover,:focus-visible,[aria-pressed=true]){border-color:var(--studio-accent);opacity:1}
+.studio-capture-thumbs img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:4px}
+.studio-capture-thumbs span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px}

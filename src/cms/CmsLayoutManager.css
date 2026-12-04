@@ -1365,3 +1365,12 @@
 .cms-model-capture-controls{justify-content:space-between}.cms-model-capture-controls>button{border:0;background:transparent}
 .cms-model-capture-nav{flex:1 1 100%;gap:4px}
 .cms-model-capture-overlay button{border-radius:50%;width:34px;height:34px;background:#172019bb;backdrop-filter:blur(8px)}
+
+/* Section filmstrip — the real capture is the navigation affordance. */
+.cms-model-capture-controls .cms-model-live-play{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--cms-line);border-radius:999px;padding:6px 12px;font-weight:600}
+.cms-model-capture-nav>span{flex:1 1 100%;text-align:left;font-size:11px}
+.cms-model-capture-thumbs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(58px,1fr);gap:6px;width:100%;min-width:0;overflow-x:auto;padding:3px 2px 6px;scroll-snap-type:x proximity}
+.cms-model-capture-thumbs button{min-width:0;display:flex;flex-direction:column;gap:3px;padding:3px;border-radius:8px;border:1px solid transparent;background:transparent;scroll-snap-align:start;text-align:left;opacity:.72}
+.cms-model-capture-thumbs button:is(:hover,:focus-visible,[aria-pressed=true]){opacity:1;border-color:var(--cms-focus,#b6c58d)}
+.cms-model-capture-thumbs img{display:block;aspect-ratio:16/10;width:100%;object-fit:cover;border-radius:4px;background:var(--cms-panel-2,#262a24)}
+.cms-model-capture-thumbs span{display:block;max-width:100%;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
