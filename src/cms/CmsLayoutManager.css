@@ -972,3 +972,5 @@
 .cms-layout-focus-mode .cms-layout-preset-tags{display:none}
 .cms-layout-focus-mode .cms-layout-preset-grid{gap:8px}
 @media(max-width:760px){.cms-layout-content-switch>small{font-size:10px}.cms-layout-content-switch .cms-layout-preview-devices button{white-space:normal;flex:1;min-width:0}}
+
+.cms-model-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:10px}.cms-model-filters label{display:grid;gap:4px;font-size:12px;font-weight:600}.cms-model-filters :is(input,select){min-width:0;width:100%;padding:9px;border:1px solid var(--cms-line,#4b4d43);border-radius:7px;color:inherit;background:var(--cms-panel,#191a17);font:inherit}.cms-layout-focus-mode .cms-model-filters{grid-template-columns:1fr}.cms-layout-focus-mode .cms-layout-preset-count{font-size:11px}.cms-layout-focus-mode .cms-layout-preset-card .cms-layout-preset-copy p{max-height:4.2em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}

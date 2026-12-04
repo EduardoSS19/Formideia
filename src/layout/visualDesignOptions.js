@@ -47,7 +47,8 @@ export const FIELDS = [
   {group:'content',name:'show_contact',title:'Seção de contato',description:'Controla o formulário e a entrada Contato no menu. Os links de redes sociais podem continuar no rodapé.',options:[[true,'Mostrar contato','Exibe o formulário e o acesso no menu'],[false,'Ocultar contato','Remove o formulário e a entrada do menu']]},
 ]
 
-export const VISUAL_SECTION_TYPES={hero:'Apresentação',about:'Biografia',gallery:'Galeria',references:'Referências',contact:'Contato','rich-text':'Texto editorial',image:'Imagem','featured-work':'Obra em destaque','tattoo-flash':'Coleção de flashes',custom:'Seção adicional'}
+import { SITE_BLOCKS, BLOCK_LAYOUT_LABELS } from './siteLibrary.js'
+export const VISUAL_SECTION_TYPES={...Object.fromEntries(Object.entries(SITE_BLOCKS).map(([id,block])=>[id,block.title])),hero:'Apresentação',about:'Biografia',gallery:'Galeria',references:'Referências',contact:'Contato','rich-text':'Texto editorial',image:'Imagem','featured-work':'Obra em destaque','tattoo-flash':'Coleção de flashes',custom:'Seção adicional'}
 export const LOCAL_FIELDS=[
  {name:'position',title:'Posição desta seção',options:[['','Herdar do portfólio'],['left','À esquerda'],['center','Centralizada'],['right','À direita']]},
  {name:'width',title:'Largura desta seção',options:[['','Herdar do portfólio'],['narrow','Enxuta'],['standard','Equilibrada'],['wide','Ampla'],['full','Toda a largura'],['edge','De borda a borda']]},
@@ -55,6 +56,7 @@ export const LOCAL_FIELDS=[
  {name:'spacing',title:'Espaçamento desta seção',options:[['','Herdar do portfólio'],['compact','Compacto'],['comfortable','Confortável'],['spacious','Generoso']]},
 ]
 export const TYPE_FIELDS={
+ ...Object.fromEntries(Object.entries(SITE_BLOCKS).map(([id,block])=>[id,[{name:'layout',title:'Formato da seção',options:block.layouts.map(value=>[value,BLOCK_LAYOUT_LABELS[value]])}]])),
  gallery:[{name:'artwork_ratio',title:'Proporção das obras desta seção',options:[['','Herdar'],['auto','Do modelo'],['landscape','Paisagem'],['square','Quadrada'],['portrait','Retrato'],['panorama','Panorâmica']]},{name:'artwork_fit',title:'Enquadramento desta seção',options:[['','Herdar'],['auto','Do modelo'],['contain','Imagem inteira'],['cover','Preencher']]}],
  about:[{name:'layout',title:'Disposição da biografia',options:[['','Padrão'],['image-left','Imagem à esquerda'],['image-right','Imagem à direita'],['stacked','Imagem acima']]}],
  references:[{name:'layout',title:'Design das referências',options:[['','Padrão'],['list','Lista'],['cards','Cartões'],['timeline','Linha do tempo']]}],

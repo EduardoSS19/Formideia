@@ -5,7 +5,8 @@ import { Referencias } from '../components/Referencias.jsx'
 import { Contato } from '../components/Contato.jsx'
 import { Footer } from '../components/Footer.jsx'
 
-const SECTION_TYPES = new Set(['hero','about','gallery','featured-work','rich-text','image','references','contact','tattoo-flash','custom'])
+import { SITE_BLOCKS, BLOCK_EXAMPLES } from './siteLibrary.js'
+const SECTION_TYPES = new Set([...Object.keys(SITE_BLOCKS),'hero','about','gallery','featured-work','rich-text','image','references','contact','tattoo-flash','custom'])
 const text = (value, fallback = '') => typeof value === 'string' ? value : fallback
 
 function Section({ section, data, preview, galleryMode, onGalleryModeChange, renderCustomSection }) {
@@ -23,7 +24,7 @@ function Section({ section, data, preview, galleryMode, onGalleryModeChange, ren
   const custom = (data.layout?.custom_sections || []).find(item => item.id === settings.custom_section_id) || (section.type === 'tattoo-flash' ? (data.layout?.custom_sections || []).find(item => item.type === 'tattoo-flash') : null)
   const savedItems = Array.isArray(section.items) ? section.items : []
   const useExampleItems=preview&&data.previewContentMode!=='real'&&(data.previewContentMode==='example'||(!savedItems.length&&!custom?.items?.length))
-  const items = useExampleItems ? (data.previewSectionExamples?.[custom?.type||section.type]||[]) : savedItems.length?savedItems:custom?.items||[]
+  const items = useExampleItems ? (data.previewSectionExamples?.[custom?.type||section.type]||BLOCK_EXAMPLES[section.type]||[]) : savedItems.length?savedItems:custom?.items||[]
   const contentWidth=settings.width||data.layout?.content_width||'standard'
   const sectionAlignment=settings.align||(section.type==='hero'?data.layout?.hero_alignment:'left')||'left'
   const widths={compact:'760px',narrow:'760px',standard:'1180px',wide:'1600px',full:'100%',edge:'100%'}
@@ -38,6 +39,15 @@ function Section({ section, data, preview, galleryMode, onGalleryModeChange, ren
   const sectionDesign={'data-section-layout':settings.layout||undefined,'data-visual-section':section.id,'data-section-artwork-ratio':settings.artwork_ratio,'data-section-artwork-fit':settings.artwork_fit}
   const title = text(settings.title, section.type === 'gallery' ? category?.titulo || 'Trabalhos' : '')
   if (!SECTION_TYPES.has(section.type)) return null
+  if(SITE_BLOCKS[section.type]){
+    const block=SITE_BLOCKS[section.type],design=block.layouts.includes(settings.layout)?settings.layout:block.layout
+    const examples=preview&&['fill','example'].includes(data.previewContentMode)
+    const sample=examples&&(data.previewContentMode==='example'||!savedItems.length)
+    const content=sample?BLOCK_EXAMPLES[section.type]||[]:savedItems
+    if(section.type==='cta')return <section id={section.id} {...sectionDesign} className={'composer-section composer-business composer-cta-block layout-'+design} style={style}><div><h2>{settings.title||'Vamos conversar?'}</h2>{(settings.body||examples)&&<p>{settings.body||'Conheça nossas possibilidades e entre em contato.'}</p>}</div><a className="composer-cta" href={settings.cta_url||'#contato'}>{settings.cta_label||'Entre em contato'}</a></section>
+    if(!preview&&!content.length&&!settings.body)return null
+    return <section id={section.id} {...sectionDesign} className={'composer-section composer-business business-'+section.type+' layout-'+design} style={style}><header><h2>{settings.title||block.title}</h2>{settings.body&&<p>{settings.body}</p>}{sample&&content.length>0&&<small className="composer-example-label">Conteúdo de exemplo</small>}</header><div className="composer-business-items">{content.map((item,index)=>design==='accordion'?<details key={index}><summary>{item.title}</summary><p>{item.description}</p></details>:<article key={index}>{item.image_url&&<img src={item.image_url} alt="" loading="lazy"/>}<div>{item.period&&<small>{item.period}</small>}<h3>{item.title}</h3>{item.price&&<strong>{item.price}</strong>}{item.description&&<p>{item.description}</p>}{item.link_url&&<a href={item.link_url}>Saiba mais ↗</a>}</div></article>)}</div></section>
+  }
   if (section.type === 'hero') return <section id={section.id} {...sectionDesign} className={"composer-section composer-hero hero-size-" + (data.layout?.hero_size || "large")} style={style}><span>{text(settings.eyebrow, data.sobre?.frase)}</span><h1>{text(settings.title, data.sobre?.nome)}</h1>{settings.show_description !== false && <p>{text(settings.body, data.sobre?.bio)}</p>}{settings.cta_label && <a className="composer-cta" href={text(settings.cta_url, '#contato')}>{settings.cta_label}</a>}</section>
   if (section.type === 'about') {
     const showImage=data.layout?.show_bio_image??(settings.show_image!==false)
@@ -98,6 +108,7 @@ function PortfolioNavigation({ pages, activePage, profile, mode, preview }) {
     </div>
     <div className="composer-navigation-links" aria-hidden={expandable&&!open}>
       {pages.map((page,index)=><a key={page.id} href={pageHref(page.slug)} aria-current={page.id===activePage.id?'page':undefined} onClick={()=>setOpen(false)}><span className="composer-navigation-number">{String(index+1).padStart(2,'0')}</span>{page.title}</a>)}
+      {pages.length===1&&(activePage.sections||[]).filter(section=>['gallery','contact',...Object.keys(SITE_BLOCKS)].includes(section.type)).map(section=><a key={section.id} href={'#'+section.id} onClick={()=>setOpen(false)}>{section.settings?.title||SITE_BLOCKS[section.type]?.title||(section.type==='contact'?'Contato':'Projetos')}</a>)}
     </div>
   </nav>
 }

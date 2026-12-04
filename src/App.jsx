@@ -14,6 +14,7 @@ import { trackAnalyticsEvent } from './utils/analytics.js'
 import { CmsPage } from './cms/CmsPage.jsx'
 import { PageRenderer } from './layout/PageRenderer.jsx'
 import { VisualEditor } from './layout/VisualEditor.jsx'
+import { SITE_BLOCKS, SITE_MODELS } from './layout/siteLibrary.js'
 import { StudioHome } from './studio/StudioHome.jsx'
 import { StudioManager } from './studio/StudioManager.jsx'
 import './layout/page-renderer.css'
@@ -100,7 +101,7 @@ function parseLayoutPreview(raw) {
     if (Array.isArray(candidate.custom_sections)) safe.custom_sections = candidate.custom_sections.filter(section => section && typeof section.id === 'string' && typeof section.title === 'string' && Array.isArray(section.items)).slice(0, 10)
     if (candidate.page_schema === null) safe.page_schema = null
     if (candidate.page_schema?.version === 1 && Array.isArray(candidate.page_schema.pages) && candidate.page_schema.pages.length <= 12) {
-      const allowedBlocks = ['hero','about','gallery','featured-work','rich-text','image','references','contact','tattoo-flash','custom']
+      const allowedBlocks = [...Object.keys(SITE_BLOCKS),'hero','about','gallery','featured-work','rich-text','image','references','contact','tattoo-flash','custom']
       const safeUrl = value => typeof value === 'string' && (!value || /^(https?:\/\/|\/|#)/i.test(value))
       const pages = candidate.page_schema.pages.filter(page => page && typeof page.id === 'string' && /^[a-z0-9-]{1,48}$/.test(page.id) && typeof page.slug === 'string' && /^[a-z0-9-]{1,48}$/.test(page.slug) && typeof page.title === 'string' && Array.isArray(page.sections)).slice(0, 12).map(page => ({
         id: page.id, slug: page.slug, title: page.title.slice(0, 100), published: page.published !== false,
@@ -325,7 +326,8 @@ function getLayoutPreviewDemo(layout = {}, previewPresetId = null) {
     'motion-screen':{nome:'Frame Aberto',frase:'Audiovisual · Motion · Experimentação',bio:'Coletivo de audiovisual e animação. Cria narrativas em movimento, estudos de ritmo e experiências visuais para projetos culturais.'},
     'craft-object':{nome:'Ateliê Matéria',frase:'Cerâmica · Objetos · Design artesanal',bio:'Ateliê de objetos autorais em pequena série. Investiga o gesto manual, a textura dos materiais e a relação entre forma e uso.'}
   }
-  const profile = {...profiles[variant],...(profilesByPreset[preset]||{})}
+  const businessModel=SITE_MODELS.find(model=>model.id===preset)
+  const profile = {...profiles[variant],...(profilesByPreset[preset]||{}),...(businessModel?{nome:businessModel.profile[0],frase:businessModel.profile[1],bio:businessModel.description+' Site fictício para experimentar as seções.',email:'',instagram:'',foto:''}:{})}
   const worksByPreset={
     'architecture-journal':[['Casa entre jardins','Residência · Estudo de luz e ventilação'],['Pavilhão aberto','Equipamento cultural · Estrutura e paisagem'],['Interiores em camadas','Interiores · Materialidade e circulação'],['Praça de encontros','Espaço público · Percursos e vegetação']],
     'motion-screen':[['Cor em movimento','Motion design · Estudos de cor e ritmo'],['Entre quadros','Curta experimental · Direção de arte'],['Sinais','Animação · Linguagem gráfica'],['Frequência','Vídeo experimental · Montagem e textura']],
@@ -410,12 +412,12 @@ function getLayoutPreviewDemo(layout = {}, previewPresetId = null) {
       {title:'Lia Monteiro · Ornamental',period:'Artista convidada',description:'Explora simetria, geometria e ornamentos inspirados em arquitetura.',image:'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=1000&q=85'},
     ],
   }
-  const social = variant === 'studio'
+  const social = businessModel?[]:variant === 'studio'
     ? [{titulo:'Instagram',url:'https://www.instagram.com/'},{titulo:'Agendamentos',url:'mailto:agenda@casatinta.studio'},{titulo:'Localização',url:'https://maps.google.com/?q=Porto+Alegre'}]
     : [{titulo:'Instagram',url:profile.instagram},{titulo:'Behance',url:'https://www.behance.net/'},{titulo:'E-mail',url:'mailto:'+profile.email}]
   return {
     categorias: categories,
-    referencias: references[variant],
+    referencias: businessModel?[]:references[variant],
     frames: [],
     redes: social,
     sobre: {...profile, formulario:'#demo-contato'},

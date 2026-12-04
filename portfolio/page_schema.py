@@ -1,13 +1,16 @@
 """Composable, allow-listed page composition schema."""
 import re
 
-PAGE_SECTION_TYPES = {"hero", "about", "gallery", "featured-work", "rich-text", "image", "references", "contact", "tattoo-flash", "custom"}
+SITE_BLOCK_TYPES = {"service-list", "credentials", "team", "faq", "pricing", "events", "articles", "features", "menu", "cta"}
+PAGE_SECTION_TYPES = SITE_BLOCK_TYPES | {"hero", "about", "gallery", "featured-work", "rich-text", "image", "references", "contact", "tattoo-flash", "custom"}
 PAGE_SETTING_LIMITS = {"title":180,"eyebrow":100,"body":5000,"align":20,"width":20,"position":20,"spacing":20,"artwork_ratio":20,"artwork_fit":20,"layout":30,"category_key":50,"work_title":150,"show_description":None,"show_image":None,"show_bio":None,"cta_label":80,"cta_url":500,"image_url":500,"alt":180,"caption":300,"ratio":20,"custom_section_id":48}
 PAGE_ITEM_FIELDS = {
     "tattoo-flash": {"size":80,"placement":120,"price":100,"status":120},
     "references": {"period":100,"venue":180,"location":180},
 }
-PAGE_ITEM_TYPES = {"tattoo-flash","references"}
+PAGE_ITEM_TYPES = (SITE_BLOCK_TYPES - {"cta"}) | {"tattoo-flash","references"}
+for block in SITE_BLOCK_TYPES:
+    PAGE_ITEM_FIELDS[block] = {"period":100,"price":100}
 
 
 def normalize_page_items(section_type, value):

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { autoUpdate, flip, offset, shift, size, useFloating } from '@floating-ui/react'
 import './CmsLayoutManager.css'
+import { SITE_BLOCKS, SITE_MODELS, SITE_FAMILIES } from '../layout/siteLibrary.js'
 import { FIELDS, GALLERY_VIEW_OPTIONS, COLUMN_GALLERY_MODES, SIDE_CAPTION_MODES, VISUAL_SECTION_TYPES, LOCAL_FIELDS, patchSectionDesign, SECTION_TEMPLATES, SECTION_DESIGNS } from '../layout/visualDesignOptions.js'
 
 const DEFAULTS = {
@@ -85,6 +86,7 @@ const LAYOUT_PRESETS = [
   {id:'architecture-journal',title:'Projetos / arquitetura',kind:'Arquitetura · interiores · cenografia · paisagismo',description:'Projetos panorâmicos com narrativa de contexto, cronologia e espaço para plantas e fotografias. Um arquivo de projetos, não uma grade de miniaturas.',sections:['process','services','press'],settings:{show_bio:true,show_bio_image:false,show_references:true,show_contact:true,content_width:'wide',content_position:'left',page_gutter:'normal',hero_alignment:'left',hero_size:'compact',section_spacing:'comfortable',gallery_columns:'2',presentation_mode:'timeline',gallery_view_count:'1',navigation_mode:'rail',default_theme:'claro',heading_font:'space-grotesk',body_font:'manrope',navigation_font:'ibm-plex-mono',artwork_ratio:'landscape',artwork_fit:'contain',heading_scale:'small',artwork_gap:'generous'}},
   {id:'motion-screen',title:'Tela / audiovisual',kind:'Cinema · vídeo · animação · motion design',description:'A tela é protagonista: sequência panorâmica de projetos, títulos contidos e navegação discreta para apresentar filmes, animações e experimentos.',sections:['process','press','services'],settings:{show_bio:true,show_bio_image:false,show_references:true,show_contact:true,content_width:'edge',content_position:'center',page_gutter:'tight',hero_alignment:'left',hero_size:'large',section_spacing:'compact',gallery_columns:'2',presentation_mode:'cinematic',gallery_view_count:'1',navigation_mode:'dock',default_theme:'escuro',heading_font:'space-grotesk',body_font:'dm-sans',navigation_font:'ibm-plex-mono',artwork_ratio:'panorama',artwork_fit:'contain',heading_scale:'small',artwork_gap:'tight'}},
   {id:'craft-object',title:'Objetos / matéria',kind:'Cerâmica · escultura · joalheria · design de produto',description:'Coleção de objetos com imagens inteiras, ficha técnica e uma grade de leitura calma. Alterna entre a visão do acervo e a apresentação editorial detalhada.',sections:['process','services','exhibitions'],settings:{show_bio:true,show_bio_image:true,show_references:true,show_contact:true,content_width:'standard',content_position:'center',page_gutter:'generous',hero_alignment:'center',hero_size:'compact',section_spacing:'comfortable',gallery_columns:'2',presentation_mode:'grade',gallery_view_count:'2',gallery_secondary_mode:'lista',navigation_mode:'dropdown',default_theme:'claro',heading_font:'cormorant',body_font:'lora',navigation_font:'dm-sans',artwork_ratio:'square',artwork_fit:'contain',heading_scale:'small',artwork_gap:'generous'}},
+  ...SITE_MODELS,
 ]
 
 
@@ -160,6 +162,7 @@ function buildPresetPageSchema(preset){
     {id:'referencias',type:'references',settings:{title:'Referências'}},
     {id:'contato',type:'contact',settings:{title:'Contato'}},
   ]
+  if(preset?.order){return {version:1,pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:preset.order.map((type,index)=>({id:'block-'+type+'-'+index,type,settings:type==='hero'?{show_description:true}:SITE_BLOCKS[type]?{title:SITE_BLOCKS[type].title,layout:SITE_BLOCKS[type].layout}:type==='gallery'?{title:'Projetos'}:{} }))}]}}
   const galleryFirst=['photographer','photo-filmstrip','tattoo-artist','tattoo-flashbook','brutalist-type','motion-screen','craft-object','architecture-journal'].includes(preset?.id)
   if(galleryFirst)[sections[1],sections[2]]=[sections[2],sections[1]]
   return {version:1,pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections}]}
@@ -214,6 +217,8 @@ function accessibleColor(foreground,background,minimum=4.5){
 
 export function CmsLayoutManager(){
   const [activeWorkspace,setActiveWorkspace]=useState('models')
+  const [modelFamily,setModelFamily]=useState('all')
+  const [modelSearch,setModelSearch]=useState('')
   const [settings,setSettings]=useState(DEFAULTS),[saved,setSaved]=useState(DEFAULTS),[canChange,setCanChange]=useState(false)
   const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
   const [previewOpen,setPreviewOpen]=useState(false)
@@ -437,6 +442,11 @@ export function CmsLayoutManager(){
     target?.postMessage({type:'cms-layout-preview:update',...payload,visualEditing:payload.visualEditing===true&&target===inlinePreviewIframeRef.current?.contentWindow,visualFocus:payload.visualFocus===true&&target===inlinePreviewIframeRef.current?.contentWindow,revision:payload.revision??previewRevisionRef.current,previewDemo:payload.previewDemo===true},window.location.origin)
   }
   const previewingPreset=LAYOUT_PRESETS.find(preset=>preset.id===previewingPresetId)||null
+  const visibleModels=LAYOUT_PRESETS.filter(model=>(modelFamily==='all'||(model.family||'creative')===modelFamily)&&[model.title,model.kind,model.description].join(' ').toLowerCase().includes(modelSearch.trim().toLowerCase()))
+  const addRecommendedSections=()=>{
+    if(!previewingPreset?.order)return
+    setSettings(current=>{const schema=current.page_schema||buildPresetPageSchema(previewingPreset);return {...current,page_schema:{...schema,pages:schema.pages.map((page,index)=>index!==0?page:{...page,sections:[...page.sections,...previewingPreset.order.filter(type=>SITE_BLOCKS[type]&&!page.sections.some(section=>section.type===type)).slice(0,Math.max(0,40-page.sections.length)).map(type=>({id:'section-'+crypto.randomUUID().replaceAll('-','').slice(0,24),type,settings:{title:SITE_BLOCKS[type].title,layout:SITE_BLOCKS[type].layout}}))]})}}})
+  }
   const previewRevisionRef=useRef(0)
   const inlinePreviewPayloadRef=useRef(null)
   const inlinePreviewPayload={settings,visualEditing:visualEditing&&canChange,visualFocus:focusMode,focus:previewFocus,previewMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):settings.default_theme,previewPresetId:previewingPresetId,previewContentMode:contentMode,previewDemo:contentMode==='example',animatePreview:false,snapshot:true}
@@ -833,7 +843,7 @@ export function CmsLayoutManager(){
           if(item.id!==pageId)return item
           const sections=[...item.sections],index=sections.findIndex(s=>s.id===sectionId)
           if(action==='add'&&sections.length<40){
-            const initial=value==='rich-text'?{title:'Novo texto',body:'Escreva aqui seu texto na área Páginas.'}:value==='image'?{caption:'Nova imagem'}:{}
+            const initial=SITE_BLOCKS[value]?{title:SITE_BLOCKS[value].title,layout:SITE_BLOCKS[value].layout}:value==='rich-text'?{title:'Novo texto',body:''}:value==='image'?{caption:'Nova imagem'}:{}
             const template=SECTION_TEMPLATES.find(item=>item.type===value)
             if(template&&value!=='tattoo-flash'){
               if(customSections.length>=10)return item
@@ -885,14 +895,17 @@ export function CmsLayoutManager(){
         <div className="cms-save-state" role="status" aria-live="polite"><span className="cms-save-state-dot"/>{hasChanges?'Alterações ainda não salvas':'Tudo salvo'}</div>
         {previewingPreset&&<p className="cms-layout-help" role="status">Modelo base: <strong>{previewingPreset.title}</strong> · {({real:'Meu conteúdo',fill:'Meu conteúdo + exemplos',example:'Conteúdo de exemplo'})[contentMode]}. As alterações continuam ativas ao trocar de aba.</p>}
         {activeWorkspace === 'models' && <section className="cms-layout-presets" ref={presetSectionRef}>
-          <div className="cms-layout-section-heading"><div><p className="cms-eyebrow">PONTO DE PARTIDA</p><h2>Modelos de portfólio</h2></div><span className="cms-layout-preset-count">{LAYOUT_PRESETS.length} modelos · {GALLERY_VIEW_OPTIONS.length} formas de galeria · 6 navegações</span></div>
+          <div className="cms-layout-section-heading"><div><p className="cms-eyebrow">PONTO DE PARTIDA</p><h2>Modelos de site</h2></div><span className="cms-layout-preset-count">{LAYOUT_PRESETS.length} modelos · {GALLERY_VIEW_OPTIONS.length} formas de galeria · 6 navegações</span></div>
           <p className="cms-layout-help">Cada modelo parte de uma direção artística própria: composição, tipografia, ritmo, galeria e navegação. Escolha o ponto de partida e personalize o restante. Nada é publicado até salvar.</p>
+          <div className="cms-model-filters"><label>Tipo de site<select value={modelFamily} onChange={event=>setModelFamily(event.target.value)}>{SITE_FAMILIES.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><label>Buscar modelos<input value={modelSearch} onChange={event=>setModelSearch(event.target.value)} placeholder="Ex.: consultoria, fotografia"/></label></div>
+          {previewingPreset?.order&&<button type="button" className="cms-secondary-link" onClick={addRecommendedSections} disabled={!canChange||saving}>Adicionar seções recomendadas</button>}
+          {!visibleModels.length&&<p>Nenhum modelo encontrado. Experimente outra busca.</p>}
           <div className="cms-layout-preset-grid">
-            {LAYOUT_PRESETS.map(preset=><article className="cms-layout-preset-card" key={preset.id}>
+            {visibleModels.map(preset=><article className="cms-layout-preset-card" key={preset.id}>
               <div className={'cms-layout-preset-art preset-'+preset.id+' mode-'+preset.settings.presentation_mode+' nav-'+preset.settings.navigation_mode} aria-hidden="true">
                 <div className="cms-layout-preset-mock-nav"><i/><i/><i/><i/></div>
                 <div className="cms-layout-preset-mock-hero"><small>{preset.kind.split('·')[0].trim()}</small><b>{preset.title}</b><i/></div>
-                <div className="cms-layout-preset-mock-content"><div className="cms-layout-preset-mock-image"/><div className="cms-layout-preset-mock-copy"><i/><i/><i/></div><div className="cms-layout-preset-mock-sections">{preset.sections.slice(0,4).map(type=><i key={type}>{SECTION_TEMPLATES.find(item=>item.type===type)?.label}</i>)}</div></div>
+                <div className="cms-layout-preset-mock-content"><div className="cms-layout-preset-mock-image"/><div className="cms-layout-preset-mock-copy"><i/><i/><i/></div><div className="cms-layout-preset-mock-sections">{preset.sections.slice(0,4).map(type=><i key={type}>{SECTION_TEMPLATES.find(item=>item.type===type)?.label||SITE_BLOCKS[type]?.title}</i>)}</div></div>
               </div>
               <div className="cms-layout-preset-copy"><small>{preset.kind}</small><strong>{preset.title}</strong><p>{preset.description}</p><div className="cms-layout-preset-tags"><span>{({editorial:'Editorial',carousel:'Carrossel',immersive:'Imersivo',masonry:'Mosaico',filmstrip:'Película',timeline:'Linha do tempo',stack:'Camadas',spotlight:'Destaque',brutalist:'Brutalista',museum:'Museu',cinematic:'Cinemático',swiss:'Grid suíço','tattoo-book':'Flashbook'})[preset.settings.presentation_mode]}</span><span>{({curtain:'Cortina',dropdown:'Dropdown',sidebar:'Lateral',rail:'Trilho',dock:'Dock',index:'Índice'})[preset.settings.navigation_mode]}</span></div></div>
               <button type="button" className="cms-layout-preset-apply" aria-pressed={previewingPresetId===preset.id} onClick={()=>previewLayoutPreset(preset)} disabled={!canChange||saving}>Visualizar modelo <span>→</span></button>
