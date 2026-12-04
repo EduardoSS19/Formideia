@@ -742,7 +742,7 @@ export function CmsLayoutManager(){
           ].map(([id,label,description])=><button key={id} type="button" className={activeWorkspace===id?'active':''} aria-current={activeWorkspace===id?'page':undefined} onClick={()=>{setActiveWorkspace(id);closeOptionPreview()}}><strong>{label}</strong><small>{description}</small></button>)}
         </nav>
         <div className="cms-save-state" role="status" aria-live="polite"><span className="cms-save-state-dot"/>{hasChanges?'Alterações ainda não salvas':'Tudo salvo'}</div>
-        {previewingPreset&&<p className="cms-layout-help" role="status">Modelo base: <strong>{previewingPreset.title}</strong> · {showDemoContent?'Conteúdo de exemplo':'Seu conteúdo real'}. As alterações continuam ativas ao trocar de aba.</p>
+        {previewingPreset&&<p className="cms-layout-help" role="status">Modelo base: <strong>{previewingPreset.title}</strong> · {showDemoContent?'Conteúdo de exemplo':'Seu conteúdo real'}. As alterações continuam ativas ao trocar de aba.</p>}
         {activeWorkspace === 'models' && <section className="cms-layout-presets" ref={presetSectionRef}>
           <div className="cms-layout-section-heading"><div><p className="cms-eyebrow">PONTO DE PARTIDA</p><h2>Modelos de portfólio</h2></div><span className="cms-layout-preset-count">{LAYOUT_PRESETS.length} modelos · {GALLERY_VIEW_OPTIONS.length} formas de galeria · 6 navegações</span></div>
           <p className="cms-layout-help">Cada modelo parte de uma direção artística própria: composição, tipografia, ritmo, galeria e navegação. Escolha o ponto de partida e personalize o restante. Nada é publicado até salvar.</p>
