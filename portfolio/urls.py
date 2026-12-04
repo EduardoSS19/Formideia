@@ -1,4 +1,8 @@
 from django.urls import path
+from django.http import JsonResponse
+from django.views.decorators.cache import never_cache
+from functools import wraps
+from .tenant_content import legacy_cms_allowed
 from tenancy.views import site_registry
 
 from .cms_analytics import cms_analytics
@@ -44,3 +48,21 @@ urlpatterns = [
     path("cms/works/<int:work_id>/videos/<int:video_id>/", cms_work_video_update, name="cms-work-video-update"),
     path("cms/works/<int:work_id>/videos/<int:video_id>/delete/", cms_work_video_delete, name="cms-work-video-delete"),
 ]
+
+# Until tenant routing is enabled, all existing CMS routes are legacy-only.
+# This central boundary also covers endpoints with their own inline staff checks.
+def _legacy_only(view):
+    @wraps(view)
+    @never_cache
+    def wrapped(request, *args, **kwargs):
+        if request.user.is_authenticated and not legacy_cms_allowed(
+            request.user, write=request.method not in ("GET", "HEAD", "OPTIONS")
+        ):
+            return JsonResponse({"error": "staff_required"}, status=403)
+        return view(request, *args, **kwargs)
+    return wrapped
+
+
+for pattern in urlpatterns:
+    if pattern.name.startswith("cms-") and pattern.name != "cms-sites":
+        pattern.callback = _legacy_only(pattern.callback)
