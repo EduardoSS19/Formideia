@@ -76,3 +76,10 @@
 .composer-site[data-navigation-system="v2"] .composer-nav-v2.nav-style-topbar:not(.is-collapsible) .composer-navigation-links{flex:1 1 auto}
 .composer-site[data-navigation-system="v2"] .composer-nav-v2.nav-style-topbar .composer-brand{flex:0 1 auto}
 @media(max-width:1024px){.composer-site[data-navigation-system="v2"] .composer-nav-v2.nav-style-topbar .composer-nav-quick{display:none}}
+
+/* Model-specific navigation controls, not a global pill treatment. */
+.composer-site[data-navigation-system="v2"][data-site-recipe="photographer"] .composer-nav-v2 .composer-navigation-toggle{border:0;border-bottom:1px solid currentColor;border-radius:0;font-weight:400}
+.composer-site[data-navigation-system="v2"][data-site-recipe="tattoo-artist"] .composer-nav-v2 .composer-navigation-toggle{border-radius:0;border:2px solid currentColor;text-transform:uppercase;font-weight:800}
+.composer-site[data-navigation-system="v2"][data-site-recipe="motion-screen"] .composer-nav-v2 .composer-navigation-links a{border-radius:0;font-family:monospace;letter-spacing:.08em}
+.composer-site[data-navigation-system="v2"][data-site-recipe="photo-filmstrip"] .composer-nav-v2 .composer-navigation-links a{border-radius:2px;border:1px solid var(--nav-line)}
+.composer-site[data-navigation-system="v2"][data-site-recipe="craft-object"] .composer-nav-v2 .composer-navigation-links a{border:0;border-bottom:1px solid var(--nav-line);border-radius:0;font-weight:400}
