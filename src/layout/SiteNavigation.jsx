@@ -69,12 +69,14 @@ export function SiteNavigation({pages,activePage,profile,mode,preview,data}){
   const frame=requestAnimationFrame(()=>toggle.current?.focus({preventScroll:true}))
   return()=>{cancelAnimationFrame(frame);document.documentElement.style.overflow=previous}
  },[modal,compact])
+ const recipe=data.layout?.page_schema?.recipe
+ const modelMenuLabel=({atmosphere:'Ensaios',act:'Em cena',folio:'Capítulos',strata:'Projetos',fragments:'Arquivo',horizon:'Roteiro',perspective:'Planta'})[recipe]
  const selected=entries.find(item=>item.anchor===activeAnchor)?.label||activePage.title
  return <nav ref={nav} className={'composer-navigation composer-nav-v2 nav-style-'+mode+(expanded?' is-open':'')+(collapsible?' is-collapsible':'')} aria-label="Navegação do portfólio" data-navigation-mode={mode}>
   <div className="composer-navigation-bar">
    <a className="composer-brand" href={pageHref('inicio')} onClick={()=>close(false)}>{profile.nome||'Meu site'}</a>
    {quickLinks.length>0&&<div className="composer-nav-quick" aria-label="Destinos principais">{quickLinks.map(entry=><a key={entry.key} href={entry.href} aria-current={entry.anchor===activeAnchor?'location':entry.current&&!activeAnchor?'page':undefined} onClick={()=>{if(entry.anchor)setActiveAnchor(entry.anchor);close(false)}}>{entry.label}</a>)}</div>}
-   {collapsible&&<button ref={toggle} type="button" className="composer-navigation-toggle" aria-expanded={expanded} aria-controls={id} aria-label={expanded?'Fechar navegação':labelFor(mode)} onClick={()=>setOpen(value=>!value)}><span>{expanded?'Fechar':mode==='index'?'Índice':quickLinks.length?'Mais':'Menu'}</span><svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">{expanded?<path d="m5 5 10 10M15 5 5 15"/>:<path d="M3 7h14M3 13h14"/>}</svg></button>}
+   {collapsible&&<button ref={toggle} type="button" className="composer-navigation-toggle" aria-expanded={expanded} aria-controls={id} aria-label={expanded?'Fechar navegação':labelFor(mode)} onClick={()=>setOpen(value=>!value)}><span>{expanded?'Fechar':modelMenuLabel||(mode==='index'?'Índice':quickLinks.length?'Mais':'Menu')}</span><svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">{expanded?<path d="m5 5 10 10M15 5 5 15"/>:<path d="M3 7h14M3 13h14"/>}</svg></button>}
   </div>
   {modal&&<div className="composer-nav-backdrop" aria-hidden="true" onClick={()=>close(true)}/>}
   <div ref={linksRef} id={id} className="composer-navigation-links" aria-hidden={collapsible&&!expanded} hidden={collapsible&&!expanded}>
