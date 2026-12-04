@@ -1446,7 +1446,10 @@
 /* Let the canvas show through inactive floating inspectors; keep catalog, keyboard and touch editing solid. */
 @media (hover:hover) and (pointer:fine){
  .cms-layout-focus-mode:not(.cms-model-gallery-open)>.cms-layout-workspace{opacity:1;transition:opacity 140ms ease;}
- .cms-layout-focus-mode:not(.cms-model-gallery-open)>.cms-layout-workspace:not(:hover):not(:focus-within):not(:has([data-drag-over=true],.drag-over)){opacity:.2;transition:opacity 220ms ease 180ms;}
- .cms-layout-focus-mode:not(.cms-model-gallery-open)>.cms-layout-workspace:hover,.cms-layout-focus-mode:not(.cms-model-gallery-open)>.cms-layout-workspace:focus-within{opacity:1;transition:opacity 80ms ease;}
+ .cms-layout-focus-mode:not(.cms-model-gallery-open)>.cms-layout-workspace[data-faded=true]:not(:hover):not(:has(:focus-visible,input:focus,textarea:focus,select:focus,[contenteditable=true]:focus,[data-drag-over=true],.drag-over)){opacity:.2;transition:opacity 220ms ease 180ms;}
+ .cms-layout-focus-mode:not(.cms-model-gallery-open)>.cms-layout-workspace:hover,.cms-layout-focus-mode:not(.cms-model-gallery-open)>.cms-layout-workspace:has(:focus-visible,input:focus,textarea:focus,select:focus,[contenteditable=true]:focus){opacity:1;transition:opacity 80ms ease;}
 }
 @media(prefers-reduced-motion:reduce){.cms-layout-focus-mode>.cms-layout-workspace{transition:none!important}}
+
+/* The rail remains readable while switching tools, including after a rightward exit. */
+.cms-layout-focus-mode:has(>.cms-focus-rail:hover)>.cms-layout-workspace{opacity:1!important;transition:opacity 80ms ease}
