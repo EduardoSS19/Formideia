@@ -8,6 +8,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_GET, require_POST
 
 from .models import Work, WorkImage, WorkVideo
+from .tenant_content import legacy_profile, legacy_queryset
 
 
 def _image_url(image):
@@ -31,8 +32,8 @@ def cms_media_library(request):
         return JsonResponse({"error": "invalid_media_type"}, status=400)
     query = request.GET.get("q", "").strip()[:120]
 
-    images = WorkImage.objects.select_related("work", "work__category")
-    videos = WorkVideo.objects.select_related("work", "work__category")
+    images = legacy_queryset(WorkImage).select_related("work", "work__category")
+    videos = legacy_queryset(WorkVideo).select_related("work", "work__category")
     if query:
         images = images.filter(
             Q(work__title__icontains=query) | Q(image__icontains=query)
@@ -83,7 +84,7 @@ def cms_media_library(request):
         return JsonResponse({"error": "invalid_pagination"}, status=400)
 
     works = list(
-        Work.objects.select_related("category")
+        legacy_queryset(Work).select_related("category")
         .order_by("category__position", "position", "pk")
         .values("id", "title", "category__title")
     )
@@ -103,7 +104,7 @@ def cms_media_library(request):
 def _normalize_positions(queryset):
     ids = list(queryset.order_by("position", "pk").values_list("pk", flat=True))
     for position, item_id in enumerate(ids):
-        queryset.model.objects.filter(pk=item_id).update(position=position)
+        queryset.filter(pk=item_id).update(position=position)
 
 
 @require_POST
@@ -133,25 +134,25 @@ def cms_media_move(request):
     model = WorkImage if kind == "image" else WorkVideo
     with transaction.atomic():
         try:
-            item = model.objects.select_for_update().select_related("work").get(pk=item_id)
-            source = Work.objects.select_for_update().get(pk=item.work_id)
-            destination = Work.objects.select_for_update().select_related("category").get(pk=destination_id)
+            item = legacy_queryset(model).select_for_update().select_related("work").get(pk=item_id)
+            source = legacy_queryset(Work).select_for_update().get(pk=item.work_id)
+            destination = legacy_queryset(Work).select_for_update().select_related("category").get(pk=destination_id)
         except (model.DoesNotExist, Work.DoesNotExist):
             return JsonResponse({"error": "media_or_work_not_found"}, status=404)
 
         if source.pk == destination.pk:
             return JsonResponse({"error": "same_work"}, status=400)
-        if kind == "video" and WorkVideo.objects.filter(
+        if kind == "video" and legacy_queryset(WorkVideo).filter(
             work=destination, video_id=item.video_id
         ).exists():
             return JsonResponse({"error": "video_already_attached"}, status=409)
 
-        last_position = model.objects.filter(work=destination).aggregate(value=Max("position"))["value"]
+        last_position = legacy_queryset(model).filter(work=destination).aggregate(value=Max("position"))["value"]
         item.work = destination
         item.position = 0 if last_position is None else last_position + 1
         item.save(update_fields=["work", "position"])
-        _normalize_positions(model.objects.filter(work=source))
-        _normalize_positions(model.objects.filter(work=destination))
+        _normalize_positions(legacy_queryset(model).filter(work=source))
+        _normalize_positions(legacy_queryset(model).filter(work=destination))
         item.refresh_from_db(fields=["position"])
 
     return JsonResponse({
