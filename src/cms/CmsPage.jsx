@@ -1,3 +1,4 @@
+import { CmsWhatsNew, useCmsPreference } from './CmsExperienceExtras.jsx'
 import { CmsQuickHelp } from './CmsQuickHelp.jsx'
 import { CmsDraftContext } from './useCmsDraftGuard.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -87,6 +88,7 @@ export function CmsPage() {
   const [forbidden, setForbidden] = useState(false)
   const [section, setSection] = useState('overview')
   const [helpOpen,setHelpOpen] = useState(false)
+  const [density,setDensity]=useCmsPreference('density','comfortable')
   const draftRegistry = useRef(new Map())
   const canLeaveSection = async () => {
     const pending = [...draftRegistry.current.values()]
@@ -532,7 +534,7 @@ export function CmsPage() {
   const isFuture = section === 'future'
 
   return (
-    <CmsDraftContext.Provider value={draftRegistry}><div className="cms-shell">
+    <CmsDraftContext.Provider value={draftRegistry}><div className={"cms-shell"+(density==='compact'?' cms-density-compact':'')}>
       <a className="cms-skip-link" href="#cms-main">Ir para o conteúdo do painel</a>
       <aside className="cms-sidebar">
         <a className="cms-brand" href="/" aria-label="Voltar ao portfólio">
@@ -577,10 +579,10 @@ export function CmsPage() {
       <main className="cms-main" id="cms-main" tabIndex={-1}>
         <header className="cms-topbar">
           <div className="cms-breadcrumb">{artistName || "MEU PORTFÓLIO"} <span aria-hidden="true">/</span> {isOverview ? 'VISÃO GERAL' : isCategories ? 'CATEGORIAS' : isProfile ? 'PERFIL' : isLayout ? 'LAYOUT' : isPages ? 'PÁGINAS' : isContent ? 'CONTEÚDO' : isMedia ? 'MÍDIAS' : isAnalytics ? 'ESTATÍSTICAS' : isFuture ? 'RECURSOS FUTUROS' : 'BIBLIOTECA'}</div>
-          <div className="cms-top-actions">
+          <div className="cms-top-actions"><button type="button" className="cms-home-shortcut" aria-pressed={density==='compact'} onClick={()=>setDensity(value=>value==='compact'?'comfortable':'compact')}>{density==='compact'?'Espaçamento confortável':'Modo compacto'}</button>
             <span className="cms-live-label"><i /> Site publicado</span>
             <button className="cms-home-shortcut" type="button" onClick={() => navigateSection('overview', true)}>← Início do painel</button>
-            <a href="/conta/" onClick={async event=>{event.preventDefault();if(await canLeaveSection())window.location.assign("/conta/")}}>Minha conta</a>
+            <a href="/api/cms/export/" download title="Exportar textos, configurações e referências dos arquivos (JSON, sem os arquivos originais)">Exportar conteúdo</a><a href="/conta/" onClick={async event=>{event.preventDefault();if(await canLeaveSection())window.location.assign("/conta/")}}>Minha conta</a>
             <button className="cms-home-shortcut cms-help-trigger" type="button" onClick={()=>setHelpOpen(true)}>⌕ <span>Encontrar ferramenta</span></button>
             <a href="/" target="_blank" rel="noreferrer">Ver site publicado ↗</a>
           </div>
@@ -617,7 +619,7 @@ export function CmsPage() {
                 </div>
                 <div className="cms-welcome-art" aria-hidden="true" style={{ backgroundColor: brandBackgroundColor }}>{brandImage ? <img src={brandImage} alt="" /> : <><span>✳</span><i>{artistName ? artistName.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join("").toUpperCase() : "S"}</i></>}</div>
               </section>
-              <section className="cms-creative-launch" aria-labelledby="cms-creative-title">
+              <CmsWhatsNew onNavigate={id=>navigateSection(id)}/><section className="cms-creative-launch" aria-labelledby="cms-creative-title">
                 <div className="cms-creative-copy"><p className="cms-eyebrow">SEU SITE, DO SEU JEITO</p><h2 id="cms-creative-title">Seu trabalho merece um espaço único.</h2><p>Explore os modelos, experimente cores e navegações e veja o resultado com seu próprio conteúdo. Seu site só muda quando você salva.</p><button type="button" className="cms-primary-button" onClick={()=>navigateSection('layout')}>Personalizar meu site <span aria-hidden="true">→</span></button></div>
                 <div className="cms-creative-illustration" aria-hidden="true"><div className="cms-creative-window"><div className="cms-creative-window-top"><i/><i/><i/></div><div className="cms-creative-window-inner"><i/><i/><i/><i/></div></div><div className="cms-creative-swatch"><i/><i/><i/></div></div>
               </section>
