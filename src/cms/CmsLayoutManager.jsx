@@ -22,10 +22,31 @@ const WORKSPACE_ICONS={models:<><rect x="3" y="3" width="18" height="18" rx="3"/
 function WorkspaceIcon({id}){return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{WORKSPACE_ICONS[id]}</svg>}
 
 // The catalog uses the actual synthetic site renderer, not approximate artwork.
-function ModelCardPreview({preset,onOpen}){
- const host=useRef(null),[visible,setVisible]=useState(false),[scale,setScale]=useState(.3)
+function ModelCardPreview({preset,onOpen,paused=false}){
+ const host=useRef(null),frame=useRef(null),[visible,setVisible]=useState(false),[scale,setScale]=useState(.3),[hovered,setHovered]=useState(false),[sectionLabel,setSectionLabel]=useState('')
  useLayoutEffect(()=>{const node=host.current;if(!node)return;const resize=()=>setScale(node.clientWidth/1100);resize();const ro=new ResizeObserver(resize);ro.observe(node);const io=new IntersectionObserver(([entry])=>setVisible(entry.isIntersecting),{rootMargin:'100px'});io.observe(node);return()=>{ro.disconnect();io.disconnect()}},[])
- return <button type="button" ref={host} className="cms-model-rendered-card" aria-label={'Abrir demonstração completa de '+preset.title} onClick={onOpen}>{visible?<iframe title={'Miniatura real de '+preset.title} src={'/?layout_preview=1&layout_preview_compact=1&studio_demo='+encodeURIComponent(preset.id)} sandbox="allow-scripts allow-same-origin" tabIndex={-1} aria-hidden="true" loading="lazy" scrolling="no" style={{transform:'scale('+scale+')'}}/>:<span className="cms-model-render-placeholder">Prévia do site</span>}<span className="cms-model-render-action" aria-hidden="true">Explorar site ↗</span></button>
+ useEffect(()=>{
+  const win=frame.current?.contentWindow
+  if(!win)return
+  const motion=window.matchMedia('(prefers-reduced-motion: reduce)')
+  let timer=0,index=0
+  const reset=()=>{clearTimeout(timer);try{win.scrollTo({top:0,behavior:'instant'})}catch{}}
+  const advance=()=>{
+   if(document.hidden||motion.matches){reset();setSectionLabel('');return}
+   try{
+    const root=win.document.querySelector('.composer-site')
+    const sections=Array.from(root?.querySelectorAll('[data-visual-section]')||[]).filter(el=>el.getClientRects().length)
+    // Sample at most three representative sections beyond the opening.
+    const stops=[...new Set([1,Math.floor(sections.length/2),sections.length-1])].filter(i=>i>0&&i<sections.length).map(i=>sections[i])
+    if(stops.length){const target=stops[index++%(stops.length+1)];win.scrollTo({top:target?Math.max(0,win.scrollY+target.getBoundingClientRect().top-48):0,behavior:'smooth'});setSectionLabel(target?.querySelector('h1,h2,h3')?.textContent?.trim().slice(0,65)||'')}
+   }catch{}
+   timer=window.setTimeout(advance,1800)
+  }
+  const stop=()=>{if(document.hidden||motion.matches){reset();setHovered(false);setSectionLabel('')}}
+  if(visible&&hovered&&!paused&&!motion.matches&&window.matchMedia('(hover: hover) and (pointer: fine)').matches&&!document.hidden){timer=window.setTimeout(advance,550);motion.addEventListener('change',stop);document.addEventListener('visibilitychange',stop)}else{reset();setSectionLabel('')}
+  return()=>{reset();motion.removeEventListener('change',stop);document.removeEventListener('visibilitychange',stop)}
+ },[visible,hovered,paused])
+ return <button type="button" ref={host} className="cms-model-rendered-card" aria-label={'Abrir demonstração completa de '+preset.title} onPointerEnter={event=>{if(event.pointerType==='mouse')setHovered(true)}} onPointerLeave={()=>setHovered(false)} onPointerCancel={()=>setHovered(false)} onClick={()=>{setHovered(false);onOpen()}}>{visible?<iframe ref={frame} title={'Miniatura real de '+preset.title} src={'/?layout_preview=1&layout_preview_compact=1&studio_demo='+encodeURIComponent(preset.id)} sandbox="allow-scripts allow-same-origin" tabIndex={-1} aria-hidden="true" loading="lazy" scrolling="no" style={{transform:'scale('+scale+')'}}/>:<span className="cms-model-render-placeholder">Prévia do site</span>}{sectionLabel&&<span className="cms-model-hover-caption" aria-hidden="true">{sectionLabel}</span>}<span className="cms-model-render-action" aria-hidden="true">Explorar site ↗</span></button>
 }
 function draftHistory(state,action){
  if(action.type==='reset')return {present:action.value,past:[],future:[]}
@@ -185,6 +206,10 @@ export function CmsLayoutManager(){
   const dismissHints=()=>{setGuideOpen(false);setHintProgress(EDITOR_HINTS.length)}
   const restartHints=()=>{setHintProgress(0);setGuideOpen(true);setFocusSidebarOpen(false);setPreviewOptionsOpen(false)}
   const [modelDemoDevice,setModelDemoDevice]=useState('desktop')
+  const [demoHintSeen,setDemoHintSeen]=useCmsPreference('model-demo-navigation-hint-v1',false)
+  const [demoHintOpen,setDemoHintOpen]=useState(false)
+  const openModelDemo=id=>{setModelDemoDevice('desktop');setRealModelPreview(id);setDemoHintOpen(demoHintSeen!==true)}
+  const dismissDemoHint=()=>{setDemoHintOpen(false);setDemoHintSeen(true)}
   const modelDemoDialogRef=useRef(null),modelDemoFrameRef=useRef(null)
   const demoPreset=LAYOUT_PRESETS.find(model=>model.id===realModelPreview)||null
   useEffect(()=>{const dialog=modelDemoDialogRef.current;if(demoPreset&&dialog&&!dialog.open)dialog.showModal();else if(!demoPreset&&dialog?.open)dialog.close()},[demoPreset])
@@ -435,7 +460,7 @@ export function CmsLayoutManager(){
   const filteredModels=LAYOUT_PRESETS.filter(model=>(!onlyFavorites||favoriteIds.includes(model.id))&&recommendModel(model,goal)&&(modelFamily==='all'||(model.family||'creative')===modelFamily)&&[model.title,model.kind,model.description].join(' ').toLowerCase().includes(modelSearch.trim().toLowerCase()))
   const recommendedModels=LAYOUT_PRESETS.filter(model=>(onboardingFamily==='all'||(model.family||'creative')===onboardingFamily)&&recommendModel(model,onboardingGoal||'all'))
   const visibleModels=guidedModels&&!onlyFavorites&&!modelSearch.trim()?filteredModels.slice(0,3):filteredModels
-  const stepDemo=direction=>{const models=visibleModels.length?visibleModels:LAYOUT_PRESETS;const index=models.findIndex(model=>model.id===realModelPreview);setRealModelPreview(models[(Math.max(0,index)+direction+models.length)%models.length].id)}
+  const stepDemo=direction=>{dismissDemoHint();const models=visibleModels.length?visibleModels:LAYOUT_PRESETS;const index=models.findIndex(model=>model.id===realModelPreview);setRealModelPreview(models[(Math.max(0,index)+direction+models.length)%models.length].id)}
   const startBlankSite=()=>{if(!emptySiteEligible||!canChange||saving||saved.page_schema||settings.page_schema||hasChanges)return;setSettings(current=>({...current,page_schema:{version:1,engine:'modular',pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[]}]}}));setOnboardingOpen(false);setFocusSidebarOpen(false);setShowPublished(false);setVisualEditing(true);setContentMode('real');setPreviewingPresetId(null);setIsComparingPreset(false);setGuideOpen(true);setNotice('Seu site em branco está pronto para receber a primeira seção. Nada foi publicado.')} 
   const openGuidedModels=()=>{setModelFamily(onboardingFamily||'all');setGoal(recommendedModels.length?onboardingGoal||'all':'all');setModelSearch('');setOnlyFavorites(false);setGuidedModels(true);setOnboardingOpen(false);setActiveWorkspace('models');setFocusSidebarOpen(true);setGuideOpen(true)}
   const addRecommendedSections=()=>{
@@ -903,9 +928,9 @@ export function CmsLayoutManager(){
       <footer><button type="button" className="cms-secondary-link" onClick={()=>setOnboardingStep(step=>step-1)}>Voltar</button><button type="button" className="cms-primary-button" disabled={onboardingStep===1?!onboardingFamily:!onboardingGoal} onClick={()=>onboardingStep===1?setOnboardingStep(2):openGuidedModels()}>{onboardingStep===1?'Continuar':'Ver recomendações'}</button></footer></>}
     </dialog>
     <dialog ref={modelDemoDialogRef} className="cms-model-demo-dialog" aria-labelledby="cms-model-demo-title" onCancel={event=>{event.preventDefault();setRealModelPreview(null)}} onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();setRealModelPreview(null)}}}>
-      {demoPreset&&<><header className="cms-model-demo-header"><div className="cms-model-demo-title"><button type="button" className="cms-secondary-link" onClick={()=>setRealModelPreview(null)}>← Voltar à galeria</button><div><h2 id="cms-model-demo-title">{demoPreset.title}</h2><small>Site demonstrativo · conteúdo fictício</small></div></div><div className="cms-model-demo-actions"><div className="cms-model-demo-switch" role="group" aria-label="Navegar entre demonstrações"><button type="button" className="cms-secondary-link" aria-label="Demonstração anterior" disabled={visibleModels.length<2} onClick={()=>stepDemo(-1)}>←</button><button type="button" className="cms-secondary-link" aria-label="Próxima demonstração" disabled={visibleModels.length<2} onClick={()=>stepDemo(1)}>→</button></div><button type="button" className="cms-primary-button" disabled={!canChange||saving} onClick={()=>{setRealModelPreview(null);previewLayoutPreset(demoPreset)}}>Experimentar no meu site →</button></div></header>
+      {demoPreset&&<><header className="cms-model-demo-header"><div className="cms-model-demo-title"><button type="button" className="cms-secondary-link" onClick={()=>setRealModelPreview(null)}>← Voltar à galeria</button><div><h2 id="cms-model-demo-title">{demoPreset.title}</h2><small>Site demonstrativo · conteúdo fictício</small></div></div><div className="cms-model-demo-actions"><button type="button" className="cms-primary-button" disabled={!canChange||saving} onClick={()=>{setRealModelPreview(null);previewLayoutPreset(demoPreset)}}>Experimentar no meu site →</button></div></header>
       <div className="cms-model-demo-controls"><div role="group" aria-label="Dispositivo da demonstração">{[['desktop','Computador'],['tablet','Tablet'],['mobile','Celular']].map(([id,label])=><button key={id} type="button" className="cms-secondary-link" aria-pressed={modelDemoDevice===id} onClick={()=>setModelDemoDevice(id)}>{label}</button>)}</div><small>Role para explorar todas as seções e use a navegação do site.</small></div>
-      <div className="cms-model-demo-stage" data-device={modelDemoDevice}><iframe key={demoPreset.id} ref={modelDemoFrameRef} title={'Demonstração completa de '+demoPreset.title} src={'/?layout_preview=1&studio_demo='+encodeURIComponent(demoPreset.id)} sandbox="allow-scripts allow-same-origin" scrolling="yes"/></div></>}
+      <div className="cms-model-demo-stage" data-device={modelDemoDevice}><iframe key={demoPreset.id} ref={modelDemoFrameRef} title={'Demonstração completa de '+demoPreset.title} src={'/?layout_preview=1&studio_demo='+encodeURIComponent(demoPreset.id)} sandbox="allow-scripts allow-same-origin" scrolling="yes"/></div><div className="cms-model-demo-floating" role="group" aria-label="Navegar entre demonstrações"><button type="button" aria-label="Demonstração anterior" title="Modelo anterior" disabled={visibleModels.length<2} onClick={()=>stepDemo(-1)}>←</button><span><strong>{Math.max(0,visibleModels.findIndex(model=>model.id===demoPreset.id))+1} de {visibleModels.length}</strong><small>{demoPreset.title}</small></span><button type="button" aria-label="Próxima demonstração" title="Próximo modelo" disabled={visibleModels.length<2} onClick={()=>stepDemo(1)}>→</button><button type="button" className="cms-demo-hint-toggle" aria-label="Ajuda da demonstração" title="Ajuda" aria-expanded={demoHintOpen} onClick={()=>demoHintOpen?dismissDemoHint():setDemoHintOpen(true)}>?</button>{demoHintOpen&&<aside className="cms-demo-navigation-hint" aria-label="Dica de navegação dos modelos"><strong>Explore antes de escolher</strong><p>Role o site para conhecer as seções. Use as setas para experimentar outros modelos, sem alterar seu rascunho.</p><button type="button" onClick={dismissDemoHint}>Entendi</button></aside>}</div></>}
     </dialog>
     {focusMode&&workspaceNavigation}
     <header className="cms-library-heading"><div><p className="cms-eyebrow">APARÊNCIA DO PORTFÓLIO</p><h1>Layout<span>.</span></h1><p>Personalize a composição e as cores vendo o resultado antes de salvar.</p></div>
@@ -927,9 +952,9 @@ export function CmsLayoutManager(){
           {!visibleModels.length&&<p>Nenhum modelo encontrado. Experimente outra busca ou salve seus favoritos.</p>}
           <div className="cms-layout-preset-grid">
             {visibleModels.map(preset=><article className="cms-layout-preset-card" key={preset.id}>
-              <ModelCardPreview preset={preset} onOpen={()=>{setModelDemoDevice('desktop');setRealModelPreview(preset.id)}}/>
+              <ModelCardPreview preset={preset} paused={Boolean(demoPreset)} onOpen={()=>openModelDemo(preset.id)}/>
               <div className="cms-layout-preset-copy"><small>{preset.kind}</small><strong>{preset.title}</strong><p>{preset.description}</p><div className="cms-layout-preset-tags"><span>{({editorial:'Editorial',carousel:'Carrossel',immersive:'Imersivo',masonry:'Mosaico',filmstrip:'Película',timeline:'Linha do tempo',stack:'Camadas',spotlight:'Destaque',brutalist:'Brutalista',museum:'Museu',cinematic:'Cinemático',swiss:'Grid suíço','tattoo-book':'Flashbook'})[preset.settings.presentation_mode]}</span><span>{({curtain:'Cortina',dropdown:'Dropdown',sidebar:'Lateral',rail:'Trilho',dock:'Dock',index:'Índice',topbar:'Menu superior'})[preset.settings.navigation_mode]}</span></div></div>
-              <button type="button" className="cms-primary-button cms-model-live-toggle" onClick={()=>{setModelDemoDevice('desktop');setRealModelPreview(preset.id)}}>Ver site completo <span aria-hidden="true">↗</span></button><button type="button" className="cms-model-favorite" aria-pressed={favoriteIds.includes(preset.id)} aria-label={(favoriteIds.includes(preset.id)?'Remover dos favoritos: ':'Favoritar modelo: ')+preset.title} onClick={()=>toggleFavorite(preset.id)}>{favoriteIds.includes(preset.id)?'★ Favorito':'☆ Favoritar'}</button><button type="button" className="cms-layout-preset-apply" aria-pressed={previewingPresetId===preset.id} onClick={()=>previewLayoutPreset(preset)} disabled={!canChange||saving} aria-label={'Visualizar modelo no meu site'}>Experimentar no meu site <span>→</span></button>
+              <button type="button" className="cms-primary-button cms-model-live-toggle" onClick={()=>openModelDemo(preset.id)}>Ver site completo <span aria-hidden="true">↗</span></button><button type="button" className="cms-model-favorite" aria-pressed={favoriteIds.includes(preset.id)} aria-label={(favoriteIds.includes(preset.id)?'Remover dos favoritos: ':'Favoritar modelo: ')+preset.title} onClick={()=>toggleFavorite(preset.id)}>{favoriteIds.includes(preset.id)?'★ Favorito':'☆ Favoritar'}</button><button type="button" className="cms-layout-preset-apply" aria-pressed={previewingPresetId===preset.id} onClick={()=>previewLayoutPreset(preset)} disabled={!canChange||saving} aria-label={'Visualizar modelo no meu site'}>Experimentar no meu site <span>→</span></button>
             </article>)}
           </div>
         </section>}
