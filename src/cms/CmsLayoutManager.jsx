@@ -169,6 +169,7 @@ function buildPresetSettings(base,preset){
     ...preset.settings,
     custom_sections:base.custom_sections||[],
     page_schema:mergeRecipe(base.page_schema,preset)??buildPresetPageSchema(preset),
+    home_seo:base.home_seo||{},
     gallery_view_count:preset.settings.gallery_view_count==='2'?'2':'1',
     ...(preset.settings.gallery_view_count==='2'?{gallery_secondary_mode:preset.settings.gallery_secondary_mode||'lista'}:{}),
   }
