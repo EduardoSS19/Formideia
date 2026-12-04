@@ -88,14 +88,18 @@ export function CmsPage() {
   const [section, setSection] = useState('overview')
   const [helpOpen,setHelpOpen] = useState(false)
   const draftRegistry = useRef(new Map())
-  const navigateSection = async (next, resetWork = false) => {
-    if (next === section && !resetWork) return
+  const canLeaveSection = async () => {
     const pending = [...draftRegistry.current.values()]
     if (pending.some(item=>item.busy)) {
       await confirm({title:'Operação em andamento',message:'Aguarde o salvamento ou envio de arquivos terminar antes de sair desta área.',confirmLabel:'Entendi'})
-      return
+      return false
     }
-    if (pending.some(item=>item.dirty) && !(await confirm({title:'Sair sem salvar?',message:'Você tem alterações que ainda não foram salvas. Para mantê-las, cancele e salve antes de sair.',confirmLabel:'Sair e descartar',variant:'danger'}))) return
+    if (pending.some(item=>item.dirty) && !(await confirm({title:'Sair sem salvar?',message:'Você tem alterações que ainda não foram salvas. Para mantê-las, cancele e salve antes de sair.',confirmLabel:'Sair e descartar',variant:'danger'}))) return false
+    return true
+  }
+  const navigateSection = async (next, resetWork = false) => {
+    if (next === section && !resetWork) return
+    if(!(await canLeaveSection()))return
     if(resetWork){setSelectedWork(null);setCreatingWork(false);setEditError(null)}
     setSection(next)
     window.scrollTo({top:0,behavior:'instant'})
@@ -576,6 +580,7 @@ export function CmsPage() {
           <div className="cms-top-actions">
             <span className="cms-live-label"><i /> Site publicado</span>
             <button className="cms-home-shortcut" type="button" onClick={() => navigateSection('overview', true)}>← Início do painel</button>
+            <a href="/conta/" onClick={async event=>{event.preventDefault();if(await canLeaveSection())window.location.assign("/conta/")}}>Minha conta</a>
             <button className="cms-home-shortcut cms-help-trigger" type="button" onClick={()=>setHelpOpen(true)}>⌕ <span>Encontrar ferramenta</span></button>
             <a href="/" target="_blank" rel="noreferrer">Ver site publicado ↗</a>
           </div>
