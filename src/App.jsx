@@ -87,6 +87,7 @@ function parseLayoutPreview(raw) {
       if (typeof candidate[key] === 'string' && /^#[0-9a-fA-F]{6}$/.test(candidate[key])) safe[key] = candidate[key].toLowerCase()
     })
     if (Array.isArray(candidate.custom_sections)) safe.custom_sections = candidate.custom_sections.filter(section => section && typeof section.id === 'string' && typeof section.title === 'string' && Array.isArray(section.items)).slice(0, 10)
+    if (candidate.page_schema === null) safe.page_schema = null
     if (candidate.page_schema?.version === 1 && Array.isArray(candidate.page_schema.pages) && candidate.page_schema.pages.length <= 12) {
       const allowedBlocks = ['hero','about','gallery','featured-work','rich-text','image','references','contact','tattoo-flash','custom']
       const safeUrl = value => typeof value === 'string' && (!value || /^(https?:\/\/|\/|#)/i.test(value))
@@ -589,7 +590,7 @@ export default function App() {
       // quando há reenvios de recuperação em dois iframes independentes.
       const revision = Number(event.data.revision)
       if (Number.isFinite(revision)) {
-        if (revision < layoutPreviewRevisionRef.current) return
+        if (revision < layoutPreviewRevisionRef.current || (event.data.snapshot === true && revision === layoutPreviewRevisionRef.current && revision > 0)) return
         layoutPreviewRevisionRef.current = revision
       }
       const safeSettings = parseLayoutPreview(JSON.stringify(event.data.settings || {}))
@@ -611,7 +612,7 @@ export default function App() {
       const originalContent = previewRoute && !isPresetDemo ? layoutPreviewOriginalContentRef.current : null
       if (originalContent) layoutPreviewOriginalContentRef.current = null
       setConteudo(current => {
-        const nextLayout = { ...current.layout, ...safeSettings, ...(previewRoute && previewGalleryMode ? { preview_gallery_mode: previewGalleryMode } : {}) }
+        const nextLayout = { ...(event.data.snapshot === true ? DEFAULT_LAYOUT_SETTINGS : current.layout), ...safeSettings, ...(previewRoute && previewGalleryMode ? { preview_gallery_mode: previewGalleryMode } : {}) }
         const demo = isPresetDemo ? getLayoutPreviewDemo(nextLayout, event.data.previewPresetId) : null
         return {
           ...current,
@@ -624,7 +625,8 @@ export default function App() {
       })
       const previewMode = event.data.previewMode
       if (LAYOUT_PREVIEW_CHOICES.presentation_mode.includes(previewMode)) setModoGaleria(previewMode)
-      if (safeSettings.default_theme) setTema(safeSettings.default_theme)
+      if (['claro','escuro'].includes(event.data.previewTheme)) setTema(event.data.previewTheme)
+      else if (safeSettings.default_theme) setTema(safeSettings.default_theme)
       const hoverSnapshot = new URLSearchParams(window.location.search).get('layout_preview_compact') === '1'
       const navigationPreview = {
         // O hover preview abre o menu no próprio iframe ao comparar a navegação.

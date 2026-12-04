@@ -22,7 +22,14 @@ function Section({ section, data, preview, galleryMode, onGalleryModeChange }) {
   const title = text(settings.title, section.type === 'gallery' ? category?.titulo || 'Trabalhos' : '')
   if (!SECTION_TYPES.has(section.type)) return null
   if (section.type === 'hero') return <section id={section.id} className={"composer-section composer-hero hero-size-" + (data.layout?.hero_size || "large")} style={style}><span>{text(settings.eyebrow, data.sobre?.frase)}</span><h1>{text(settings.title, data.sobre?.nome)}</h1>{settings.show_description !== false && <p>{text(settings.body, data.sobre?.bio)}</p>}{settings.cta_label && <a className="composer-cta" href={text(settings.cta_url, '#contato')}>{settings.cta_label}</a>}</section>
-  if (section.type === 'about') return <section id={section.id} className="composer-section" style={style}><Sobre perfil={data.sobre || {}} mostrarImagem={settings.show_image !== false} mostrarBio={settings.show_bio !== false}/></section>
+  if (section.type === 'about') {
+    const showImage=data.layout?.show_bio_image??(settings.show_image!==false)
+    const showBio=data.layout?.show_bio??(settings.show_bio!==false)
+    if(!showImage&&!showBio)return null
+    return <section id={section.id} className="composer-section" style={style}><Sobre perfil={data.sobre || {}} mostrarImagem={showImage} mostrarBio={showBio}/></section>
+  }
+  if(section.type==='references'&&data.layout?.show_references===false)return null
+  if(section.type==='contact'&&data.layout?.show_contact===false)return null
   if (section.type === 'gallery') {
     const secondaryMode=data.layout?.gallery_secondary_mode
     const hasAlternate=data.layout?.gallery_view_count==='2'&&secondaryMode&&secondaryMode!==data.layout?.presentation_mode

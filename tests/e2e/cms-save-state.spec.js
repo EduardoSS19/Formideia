@@ -397,6 +397,7 @@ test('modelos prontos alteram somente a direção visual e não criam conteúdo 
   await expect(floatingPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'carousel')
   await expect(fullPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'carousel')
   await liveExperience.getByLabel('Lista editorial').click()
+  await expect(liveExperience.getByLabel('Lista editorial')).toBeChecked()
   await expect(floatingPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'lista')
   await expect(fullPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'lista')
 
@@ -417,6 +418,20 @@ test('modelos prontos alteram somente a direção visual e não criam conteúdo 
   await expect(page.locator('.cms-layout-custom-section')).toHaveCount(0)
   await inlinePreview.getByRole('button', { name: 'Confirmar este layout' }).click()
   await expect(fullPreview.locator('.composer-hero h1')).toContainText('Luli Becker')
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Experiência/ }).click()
+  await expect(liveExperience.getByLabel('Flashbook')).toBeChecked()
+  for (const [label,mode] of [['Carrossel horizontal','carousel'],['Mosaico irregular','masonry'],['Lista editorial','lista'],['Flashbook','tattoo-book']]) {
+    await liveExperience.getByLabel(label).click()
+    await expect.soft(liveExperience.getByLabel(label),mode).toBeChecked()
+    await expect.soft(fullPreview.locator('.composer-site'),mode).toHaveAttribute('data-gallery-mode',mode)
+    await expect.soft(floatingPreview.locator('.composer-site'),mode).toHaveAttribute('data-gallery-mode',mode)
+  }
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /^Conteúdo/ }).click()
+  const contact=page.locator('fieldset').filter({has:page.locator('legend',{hasText:'Seção de contato'})})
+  await contact.getByLabel('Ocultar contato').click()
+  await expect.soft(fullPreview.locator('#contato')).toHaveCount(0)
+  await contact.getByLabel('Mostrar contato').click()
+  await expect.soft(fullPreview.locator('#contato')).toBeVisible()
   await expect(page.locator('.cms-save-state')).toContainText('Alterações ainda não salvas')
   await page.getByRole('button',{name:'Salvar personalização'}).click()
   await expect.poll(()=>savedSettings?.presentation_mode).toBe('tattoo-book')

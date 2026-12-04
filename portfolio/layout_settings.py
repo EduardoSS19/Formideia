@@ -188,7 +188,7 @@ def is_valid_layout_setting(key, value):
     if key in BOOLEAN_SETTING_KEYS:
         return isinstance(value, bool)
     if key == "page_schema":
-        return isinstance(value, dict) and normalize_page_schema(value) == value
+        return value is None or (isinstance(value, dict) and normalize_page_schema(value) == value)
     if key == "custom_sections":
         return isinstance(value, list) and len(value) <= 10 and normalize_custom_sections(value) == value
     return False

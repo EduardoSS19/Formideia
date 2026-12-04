@@ -209,12 +209,10 @@ function buildPresetPageSchema(preset){
   // editável; páginas já compostas pelo artista sempre têm precedência.
   const sections=[
     {id:'apresentacao',type:'hero',settings:{show_description:true}},
-    ...(preset.settings.show_bio!==false||preset.settings.show_bio_image!==false
-      ? [{id:'sobre',type:'about',settings:{show_image:preset.settings.show_bio_image!==false,show_bio:preset.settings.show_bio!==false}}]
-      : []),
+    {id:'sobre',type:'about',settings:{}},
     {id:'obras',type:'gallery',settings:{title:'Trabalhos',eyebrow:'PORTFÓLIO',layout:'editorial'}},
-    ...(preset.settings.show_references!==false?[{id:'referencias',type:'references',settings:{title:'Referências'}}]:[]),
-    ...(preset.settings.show_contact!==false?[{id:'contato',type:'contact',settings:{title:'Contato'}}]:[]),
+    {id:'referencias',type:'references',settings:{title:'Referências'}},
+    {id:'contato',type:'contact',settings:{title:'Contato'}},
   ]
   return {version:1,pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections}]}
 }
@@ -236,6 +234,8 @@ function buildPresetSettings(base,preset){
 
 function normalizeLayoutSettings(raw={}) {
   const next={...DEFAULTS,...raw}
+  // Explicit null clears a previous composed-page preview instead of retaining its schema.
+  next.page_schema=raw.page_schema??null
   next.gallery_view_count=next.gallery_view_count==='2'?'2':'1'
   if(!GALLERY_VIEW_OPTIONS.some(([value])=>value===next.gallery_secondary_mode)||next.gallery_secondary_mode===next.presentation_mode){
     next.gallery_secondary_mode=GALLERY_VIEW_OPTIONS.find(([value])=>value!==next.presentation_mode)?.[0]||'carousel'
@@ -282,7 +282,8 @@ export function CmsLayoutManager(){
   const [previewDevice,setPreviewDevice]=useState('desktop')
   const [previewCanvasBackground,setPreviewCanvasBackground]=useState(DEFAULTS.dark_color_background)
   const [previewFocus,setPreviewFocus]=useState('page')
-  const [previewMode,setPreviewMode]=useState(DEFAULTS.presentation_mode)
+  const [previewSecondary,setPreviewSecondary]=useState(false)
+  const previewMode=previewSecondary&&settings.gallery_view_count==='2'?settings.gallery_secondary_mode:settings.presentation_mode
   const [editingTheme,setEditingTheme]=useState('dark')
   const [previewContainerSize,setPreviewContainerSize]=useState({width:0,height:0})
   const [previewDocumentHeight,setPreviewDocumentHeight]=useState(PREVIEW_DEVICES.desktop.height)
@@ -447,7 +448,7 @@ export function CmsLayoutManager(){
     let active=true
     fetch('/api/cms/layout/',{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'})
       .then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(response.status===403?'Sua conta não tem permissão para acessar o layout.':'Não foi possível carregar as opções de layout.');return data})
-      .then(data=>{if(!active)return;const next=normalizeLayoutSettings(data.settings||{});setSettings(next);setSaved(next);setPreviewMode(next.presentation_mode);setCanChange(Boolean(data.permissions?.canChange))})
+      .then(data=>{if(!active)return;const next=normalizeLayoutSettings(data.settings||{});setSettings(next);setSaved(next);setPreviewSecondary(false);setCanChange(Boolean(data.permissions?.canChange))})
       .catch(err=>{if(active)setError(err.message)}).finally(()=>{if(active)setLoading(false)})
     return()=>{active=false}
   },[])
@@ -456,9 +457,9 @@ export function CmsLayoutManager(){
   const buildHoverPreviewState=(option)=>{
     if(!option)return {settings,focus:previewFocus,previewMode,animatePreview:false}
     const nextSettings={...settings,[option.name]:option.value,...(option.patch||{})}
-    const nextMode=['presentation_mode','default_gallery_view','gallery_secondary_mode'].includes(option.name)?option.value:(nextSettings.presentation_mode||nextSettings.default_gallery_view||previewMode)
+    const nextMode=['presentation_mode','default_gallery_view','gallery_secondary_mode'].includes(option.name)?option.value:(nextSettings.presentation_mode||previewMode)
     const focus=['gallery_columns','presentation_mode','gallery_view_count','gallery_secondary_mode'].includes(option.name)?'gallery':['hero_alignment','hero_size'].includes(option.name)?'hero':['show_bio','show_bio_image'].includes(option.name)?'bio':option.name==='show_references'?'references':option.name==='show_contact'?'contact':option.name==='navigation_mode'?'navigation':'page'
-    return {settings:nextSettings,focus,previewMode:nextMode,animatePreview:true}
+    return {settings:nextSettings,focus,previewMode:nextMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):nextSettings.default_theme,animatePreview:true}
   }
   const hoverPreviewState=()=>buildHoverPreviewState(hoveredOption)
   hoverPreviewStateRef.current=hoverPreviewState()
@@ -469,15 +470,15 @@ export function CmsLayoutManager(){
     target?.postMessage({type:'cms-layout-preview:update',...payload,revision:payload.revision??previewRevisionRef.current,previewDemo:payload.previewDemo===true},window.location.origin)
   }
   const previewingPreset=LAYOUT_PRESETS.find(preset=>preset.id===previewingPresetId)||null
-  const previewingPresetSettings=previewingPreset?buildPresetSettings(settings,previewingPreset):settings
+  const previewingPresetSettings=previewingPreset?buildPresetSettings({...settings,page_schema:null,custom_sections:[]},previewingPreset):settings
   const previewRevisionRef=useRef(0)
   const inlinePreviewPayloadRef=useRef(null)
-  const inlinePreviewPayload=previewingPreset?{settings:previewingPresetSettings,focus:'page',previewMode:previewingPreset.settings.presentation_mode,previewPresetId:previewingPreset.id,previewDemo:true,animatePreview:true}:{settings,focus:previewFocus,previewMode,previewDemo:false,animatePreview:false}
+  const inlinePreviewPayload=previewingPreset?{settings:previewingPresetSettings,focus:'page',previewMode:previewingPresetSettings.presentation_mode,previewPresetId:previewingPreset.id,previewDemo:true,animatePreview:false,snapshot:true}:{settings,focus:previewFocus,previewMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):settings.default_theme,previewDemo:false,animatePreview:false,snapshot:true}
   // Mantém o último payload efetivamente publicado, com revisão atribuída
   // somente após o commit do React (nunca durante uma renderização interrompida).
   const handleInlinePreviewFrameLoad=event=>sendPreviewUpdate(event.currentTarget.contentWindow,inlinePreviewPayloadRef.current)
-  const inlinePreviewTheme=previewingPreset?.settings.default_theme||settings.default_theme||'escuro'
-  const inlinePreviewThemeBackground=settings[`${inlinePreviewTheme==='claro'?'light':'dark'}_color_background`]||DEFAULTS.dark_color_background
+  const inlinePreviewTheme=inlinePreviewPayload.previewTheme||inlinePreviewPayload.settings.default_theme||'escuro'
+  const inlinePreviewThemeBackground=inlinePreviewPayload.settings[`${inlinePreviewTheme==='claro'?'light':'dark'}_color_background`]||DEFAULTS.dark_color_background
   useEffect(()=>{setPreviewCanvasBackground(inlinePreviewThemeBackground)},[inlinePreviewThemeBackground,inlinePreviewTheme,previewingPresetId])
   useEffect(()=>{const receiveTheme=event=>{if(event.origin!==window.location.origin||event.data?.type!=='cms-layout-preview:theme'||event.source!==inlinePreviewIframeRef.current?.contentWindow||typeof event.data.background!=='string')return;setPreviewCanvasBackground(event.data.background)};window.addEventListener('message',receiveTheme);return()=>window.removeEventListener('message',receiveTheme)},[])
   const scrollToElement=(element)=>element?.scrollIntoView({behavior:'smooth',block:'start'})
@@ -497,7 +498,7 @@ export function CmsLayoutManager(){
     if(!preset)return
     const nextSettings=buildPresetSettings(settings,preset)
     setSettings(nextSettings)
-    setPreviewMode(preset.settings.presentation_mode)
+    setPreviewSecondary(false)
     setPreviewFocus('page')
     setPreviewingPresetId(null)
     setNotice('Modelo “'+preset.title+'” selecionado. Agora você pode ajustar as opções abaixo; nada foi publicado ainda.')
@@ -512,28 +513,25 @@ export function CmsLayoutManager(){
   // O handshake cobre carregamentos normais; reenvios curtos cobrem a corrida
   // entre a montagem do iframe, a hidratação do React e as mudanças do CMS.
   useLayoutEffect(()=>{
-    const floatingWindow=previewIframeRef.current?.contentWindow
-    const inlineWindow=inlinePreviewIframeRef.current?.contentWindow
     const payload={...inlinePreviewPayload,revision:++previewRevisionRef.current}
     inlinePreviewPayloadRef.current=payload
-    const deliverFloatingPreview=()=>sendPreviewUpdate(floatingWindow,payload)
-    const deliverInlinePreview=()=>sendPreviewUpdate(inlineWindow,payload)
-    const handlePreviewReady=event=>{
+    const deliver=()=>{
+      const latest=inlinePreviewPayloadRef.current
+      sendPreviewUpdate(previewIframeRef.current?.contentWindow,latest)
+      sendPreviewUpdate(inlinePreviewIframeRef.current?.contentWindow,latest)
+    }
+    deliver()
+    const retries=[100,300,700].map(delay=>window.setTimeout(deliver,delay))
+    return()=>retries.forEach(timer=>window.clearTimeout(timer))
+  },[settings,previewFocus,previewMode,previewOpen,previewingPresetId,loading,activeWorkspace,editingTheme])
+  useLayoutEffect(()=>{
+    const ready=event=>{
       if(event.origin!==window.location.origin||event.data?.type!=='cms-layout-preview:ready')return
-      if(event.source===inlineWindow)deliverInlinePreview()
-      else if(event.source===floatingWindow)deliverFloatingPreview()
+      if(event.source===inlinePreviewIframeRef.current?.contentWindow||event.source===previewIframeRef.current?.contentWindow)sendPreviewUpdate(event.source,inlinePreviewPayloadRef.current)
     }
-    window.addEventListener('message',handlePreviewReady)
-    deliverFloatingPreview()
-    deliverInlinePreview()
-    const floatingRetries=[0,100,300,700].map(delay=>window.setTimeout(deliverFloatingPreview,delay))
-    const inlineRetries=[0,100,300,700].map(delay=>window.setTimeout(deliverInlinePreview,delay))
-    return()=>{
-      window.removeEventListener('message',handlePreviewReady)
-      floatingRetries.forEach(timer=>window.clearTimeout(timer))
-      inlineRetries.forEach(timer=>window.clearTimeout(timer))
-    }
-  },[settings,previewFocus,previewMode,previewOpen,previewingPresetId])
+    window.addEventListener('message',ready)
+    return()=>window.removeEventListener('message',ready)
+  },[])
 
   // A simulação de hover é isolada do preview final. O iframe pode concluir
   // o carregamento entre o commit do portal e a instalação do listener do pai;
@@ -632,27 +630,36 @@ export function CmsLayoutManager(){
   }
   const updateCustomSectionItem=(sectionId,index,patch)=>setSettings(current=>({...current,custom_sections:(current.custom_sections||[]).map(section=>section.id===sectionId?{...section,items:section.items.map((item,itemIndex)=>itemIndex===index?{...item,...patch}:item)}:section)}))
   const removeCustomSectionItem=(sectionId,index)=>setSettings(current=>({...current,custom_sections:(current.custom_sections||[]).map(section=>section.id===sectionId?{...section,items:section.items.filter((_,itemIndex)=>itemIndex!==index)}:section)}))
-  const applyLayoutPreset=preset=>{setSettings(current=>buildPresetSettings(current,preset));setPreviewMode(preset.settings.presentation_mode);setPreviewingPresetId(null);setError('');setNotice('Modelo “'+preset.title+'” selecionado. Ajuste as opções e salve quando estiver pronto.')}
+  const applyLayoutPreset=preset=>{setSettings(current=>buildPresetSettings(current,preset));setPreviewSecondary(false);setPreviewingPresetId(null);setError('');setNotice('Modelo “'+preset.title+'” selecionado. Ajuste as opções e salve quando estiver pronto.')}
   const change=(name,value)=>{
-    const scrollBeforeInteraction=optionScrollBeforeInteractionRef.current
-    optionScrollBeforeInteractionRef.current=null
     const key=COLOR_FIELDS.some(([field])=>field===name)?colorKey(name):name
-    const nextSettings={...settings,[key]:value}
-    if((name==='presentation_mode'||name==='gallery_view_count')&&nextSettings.gallery_secondary_mode===nextSettings.presentation_mode)nextSettings.gallery_secondary_mode=GALLERY_VIEW_OPTIONS.find(([mode])=>mode!==nextSettings.presentation_mode)?.[0]||'carousel'
-    setSettings(nextSettings)
-    // Publica o estado calculado do clique imediatamente nos dois documentos.
-    // O efeito pós-commit continua como sincronização de segurança.
-    if(['presentation_mode','default_gallery_view'].includes(name))setPreviewMode(value)
-    const nextFocus=['gallery_columns','presentation_mode','default_gallery_view','gallery_view_count','gallery_secondary_mode','content_width','section_spacing'].includes(name)?'gallery':['hero_alignment','hero_size'].includes(name)?'hero':['show_bio','show_bio_image'].includes(name)?(((name==='show_bio'?value:nextSettings.show_bio)!==false||(name==='show_bio_image'?value:nextSettings.show_bio_image)!==false)?'bio':'page'):name==='show_references'?(value?'references':'page'):name==='show_contact'?(value?'contact':'page'):name==='navigation_mode'?'navigation':'page'
-    setPreviewFocus(nextFocus)
-    const immediatePayload={settings:nextSettings,focus:nextFocus,previewMode:['presentation_mode','default_gallery_view'].includes(name)?value:previewMode,previewDemo:false,animatePreview:false,revision:++previewRevisionRef.current}
-    inlinePreviewPayloadRef.current=immediatePayload
-    sendPreviewUpdate(previewIframeRef.current?.contentWindow,immediatePayload)
-    sendPreviewUpdate(inlinePreviewIframeRef.current?.contentWindow,immediatePayload)
-    // Selecting an already-visible radio must not jump the whole CMS page.
-    if(scrollBeforeInteraction!==null){
-      window.requestAnimationFrame(()=>window.scrollTo({top:scrollBeforeInteraction,behavior:'instant'}))
-    }
+    setSettings(current=>{
+      const next={...current,[key]:value}
+      if(next.gallery_secondary_mode===next.presentation_mode)next.gallery_secondary_mode=GALLERY_VIEW_OPTIONS.find(([mode])=>mode!==next.presentation_mode)?.[0]||'carousel'
+      if(name==='presentation_mode'&&['lista','grade'].includes(value))next.default_gallery_view=value
+      // A visibility control can restore a built-in section previously omitted by an old preset.
+      if(value===true&&next.page_schema?.pages?.length){
+        const type=({show_bio:'about',show_bio_image:'about',show_references:'references',show_contact:'contact'})[name]
+        if(type){
+          const home=next.page_schema.pages.find(page=>page.slug==='inicio')||next.page_schema.pages[0]
+          if(!home.sections.some(section=>section.type===type)){
+            const ids=new Set(home.sections.map(section=>section.id))
+            let id=({about:'sobre',references:'referencias',contact:'contato'})[type]
+            while(ids.has(id))id+='-1'
+            const sections=[...home.sections]
+            const section={id,type,settings:{}}
+            const galleryIndex=sections.findIndex(item=>item.type==='gallery')
+            if(type==='about'&&galleryIndex>=0)sections.splice(galleryIndex,0,section)
+            else sections.push(section)
+            next.page_schema={...next.page_schema,pages:next.page_schema.pages.map(page=>page.id===home.id?{...page,sections}:page)}
+          }
+        }
+      }
+      return next
+    })
+    setPreviewSecondary(name==='gallery_secondary_mode')
+    setPreviewingPresetId(null)
+    setPreviewFocus(['gallery_columns','presentation_mode','gallery_view_count','gallery_secondary_mode','content_width','section_spacing'].includes(name)?'gallery':['hero_alignment','hero_size'].includes(name)?'hero':['show_bio','show_bio_image'].includes(name)?'bio':name==='show_references'?'references':name==='show_contact'?'contact':name==='navigation_mode'?'navigation':'page')
     closeOptionPreview()
     setError('');setNotice('')
   }
@@ -672,6 +679,7 @@ export function CmsLayoutManager(){
   const applyPalette=palette=>{
     closeOptionPreview()
     setSettings(current=>({...current,...paletteSettingsPatch(palette)}))
+    setPreviewingPresetId(null)
     setPreviewFocus('page')
     setError('');setNotice('')
   }
@@ -681,11 +689,11 @@ export function CmsLayoutManager(){
       const response=await fetch('/api/cms/layout/',{method:'PATCH',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json','X-CSRFToken':readCookie('csrftoken')},body:JSON.stringify(settings)})
       const data=await response.json().catch(()=>({}))
       if(!response.ok)throw new Error(data.error==='layout_edit_permission_required'?'Sua conta não tem permissão para alterar o layout.':'Não foi possível salvar. Tente novamente.')
-      const next=normalizeLayoutSettings(data.settings||{});setSettings(next);setSaved(next);setNotice('Personalização salva. As configurações foram aplicadas ao portfólio.')
+      const next=normalizeLayoutSettings(data.settings||{});setSettings(next);setSaved(next);setPreviewSecondary(false);setNotice('Personalização salva. As configurações foram aplicadas ao portfólio.')
     }catch(err){setError(err.message||'Não foi possível salvar.')}finally{setSaving(false)}
   }
-  const discard=()=>{setSettings(saved);setPreviewMode(saved.presentation_mode);setError('');setNotice('Alterações descartadas.')}
-  const reset=()=>{setSettings(DEFAULTS);setPreviewMode(DEFAULTS.presentation_mode);setError('');setNotice('')}
+  const discard=()=>{setSettings(saved);setPreviewSecondary(false);setPreviewingPresetId(null);setError('');setNotice('Alterações descartadas.')}
+  const reset=()=>{setSettings(current=>({...DEFAULTS,custom_sections:current.custom_sections,page_schema:current.page_schema}));setPreviewSecondary(false);setPreviewingPresetId(null);setError('');setNotice('')}
   if(loading)return <div className="cms-loading">Carregando opções de layout…</div>
   return <section className="cms-layout-page">
     <header className="cms-library-heading"><div><p className="cms-eyebrow">APARÊNCIA DO PORTFÓLIO</p><h1>Layout<span>.</span></h1><p>Personalize a composição e as cores vendo o resultado antes de salvar.</p></div>
@@ -701,7 +709,7 @@ export function CmsLayoutManager(){
             ['composition','Composição','Estrutura e espaçamento'],
             ['experience','Experiência','Navegação e galerias'],
             ['content','Conteúdo','Elementos exibidos'],
-          ].map(([id,label,description])=><button key={id} type="button" className={activeWorkspace===id?'active':''} aria-current={activeWorkspace===id?'page':undefined} onClick={()=>setActiveWorkspace(id)}><strong>{label}</strong><small>{description}</small></button>)}
+          ].map(([id,label,description])=><button key={id} type="button" className={activeWorkspace===id?'active':''} aria-current={activeWorkspace===id?'page':undefined} onClick={()=>{setActiveWorkspace(id);if(id!=='models')setPreviewingPresetId(null);closeOptionPreview()}}><strong>{label}</strong><small>{description}</small></button>)}
         </nav>
         <div className="cms-save-state" role="status" aria-live="polite"><span className="cms-save-state-dot"/>{hasChanges?'Alterações ainda não salvas':'Tudo salvo'}</div>
         {activeWorkspace === 'models' && <section className="cms-layout-presets" ref={presetSectionRef}>
@@ -728,7 +736,7 @@ export function CmsLayoutManager(){
           <div className="cms-layout-colors">{COLOR_FIELDS.map(([name,label,detail])=><label className="cms-layout-color-field" key={name} onPointerEnter={event=>showOptionPreview(colorKey(name),settings[colorKey(name)],label,detail,event)} onMouseEnter={event=>showOptionPreview(colorKey(name),settings[colorKey(name)],label,detail,event)} onFocus={event=>showOptionPreview(colorKey(name),settings[colorKey(name)],label,detail,event)}><span><strong>{label}</strong><small>{detail}</small></span><span className="cms-layout-color-input"><input type="color" value={settings[colorKey(name)]} onChange={event=>change(name,event.target.value)} disabled={!canChange||saving} aria-label={label+' — tema '+(editingTheme==='dark'?'escuro':'claro')}/><code>{settings[colorKey(name)].toUpperCase()}</code></span></label>)}</div>
           <div className={'cms-layout-contrast '+(contrast>=4.5?'good':'warning')} role="status"><span>{contrast>=4.5?'✓':'!'}</span><div><strong>{contrast>=4.5?'Contraste automático ativo':'Verifique a combinação de cores'}</strong><small>{'Menor contraste após o ajuste automático: '+contrast.toFixed(2)+':1. Texto principal, secundário e destaques são corrigidos separadamente para cada superfície.'}</small></div></div>
         </section>}
-        <div className="cms-layout-fields">{FIELD_GROUPS.filter(group => activeWorkspace === 'identity' ? group.id === 'typography' : group.id === activeWorkspace).map(group=><details open className="cms-layout-field-group" key={group.id}><summary className="cms-layout-group-heading"><div><p className="cms-eyebrow">PERSONALIZAÇÃO</p><h2>{group.title}</h2><p>{group.description}</p></div></summary><div className="cms-layout-group-fields">{FIELDS.filter(field=>field.group===group.id && (field.name!=='gallery_secondary_mode'||settings.gallery_view_count==='2')).map(field=><fieldset className="cms-layout-field" key={field.name} disabled={!canChange||saving}><legend>{field.title}</legend><p>{field.description}</p><div className="cms-layout-options">{field.options.filter(([value])=>field.name!=='gallery_secondary_mode'||value!==settings.presentation_mode).map(([value,label,detail])=><label className={'cms-layout-option'+(settings[field.name]===value?' selected':'')} key={value} onMouseDown={()=>{optionScrollBeforeInteractionRef.current=window.scrollY}} onPointerEnter={event=>showOptionPreview(field.name,value,label,detail,event)} onMouseEnter={event=>showOptionPreview(field.name,value,label,detail,event)} onFocus={event=>{ignoreWorkspaceScrollRef.current=true;window.requestAnimationFrame(()=>{ignoreWorkspaceScrollRef.current=false});showOptionPreview(field.name,value,label,detail,event)}} onPointerLeave={scheduleOptionPreviewClose} onClick={hideOptionPreview}><input type="radio" name={field.name} value={value} checked={settings[field.name]===value} onChange={()=>change(field.name,value)}/><span className="cms-layout-option-copy"><strong>{label}</strong><small>{detail}</small></span><span className="cms-layout-option-check" aria-hidden="true">✓</span></label>)}</div></fieldset>)}</div></details>)}
+        <div className="cms-layout-fields">{FIELD_GROUPS.filter(group => activeWorkspace === 'identity' ? group.id === 'typography' : group.id === activeWorkspace).map(group=><details open className="cms-layout-field-group" key={group.id}><summary className="cms-layout-group-heading"><div><p className="cms-eyebrow">PERSONALIZAÇÃO</p><h2>{group.title}</h2><p>{group.description}</p></div></summary><div className="cms-layout-group-fields">{FIELDS.filter(field=>field.group===group.id && (field.name!=='gallery_secondary_mode'||settings.gallery_view_count==='2')).map(field=><fieldset className="cms-layout-field" key={field.name} disabled={!canChange||saving}><legend>{field.title}</legend><p>{field.description}</p><div className="cms-layout-options">{field.options.filter(([value])=>field.name!=='gallery_secondary_mode'||value!==settings.presentation_mode).map(([value,label,detail])=><label className={'cms-layout-option'+(settings[field.name]===value?' selected':'')} key={value} onPointerEnter={event=>showOptionPreview(field.name,value,label,detail,event)} onMouseEnter={event=>showOptionPreview(field.name,value,label,detail,event)} onFocus={event=>{ignoreWorkspaceScrollRef.current=true;window.requestAnimationFrame(()=>{ignoreWorkspaceScrollRef.current=false});showOptionPreview(field.name,value,label,detail,event)}} onPointerLeave={scheduleOptionPreviewClose}><input type="radio" name={field.name} value={value} checked={settings[field.name]===value} onChange={()=>change(field.name,value)}/><span className="cms-layout-option-copy"><strong>{label}</strong><small>{detail}</small></span><span className="cms-layout-option-check" aria-hidden="true">✓</span></label>)}</div></fieldset>)}</div></details>)}
         </div>
         {error&&<div className="cms-editor-message error" role="alert">{error}</div>}{notice&&<div className="cms-editor-message success" role="status">{notice}</div>}
         <div className="cms-editor-actions"><span>{canChange?'Salvar aplica as escolhas ao portfólio público.':'Você tem acesso de leitura às opções de layout.'}</span><div className="cms-editor-save-actions"><button className="cms-editor-cancel" type="button" onClick={discard} disabled={!hasChanges||saving}>Descartar</button><button className="cms-editor-cancel" type="button" onClick={reset} disabled={!canChange||saving||!hasChanges}>Restaurar padrão</button><button className="cms-primary-button" type="submit" disabled={!canChange||saving||!hasChanges}>{saving?'Salvando…':'Salvar personalização'} <span>↗</span></button></div></div>
