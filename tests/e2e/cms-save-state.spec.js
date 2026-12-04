@@ -1618,7 +1618,14 @@ test('carrossel de capturas usa imagens reais e retorna à prévia viva',async({
  await card.getByRole('button',{name:'Captura anterior'}).click()
  await expect(image).toHaveAttribute('src',first)
  await card.getByRole('button',{name:'Prévia viva',exact:true}).click()
- await expect(card.locator('iframe[title^="Miniatura real"]')).toBeVisible()
+ const live=card.locator('iframe[title^="Miniatura real"]')
+ await expect(live).toBeVisible()
+ await expect.poll(()=>live.contentFrame().locator('body').evaluate(()=>window.scrollY)).toBeGreaterThan(80)
+ await card.getByRole('button',{name:'Pausar prévia',exact:true}).click()
+ await expect(card.getByRole('button',{name:'Prévia viva',exact:true})).toBeVisible()
+ await card.getByRole('group',{name:'Escolher seção'}).getByRole('button').nth(1).click()
+ await expect(card.locator('img.cms-model-capture')).toBeVisible()
+ await expect(card.getByRole('group',{name:'Escolher seção'}).getByRole('button').nth(1)).toHaveAttribute('aria-pressed','true')
 })
 
 test('catálogo público também exibe as capturas reais e suas setas',async({page})=>{
