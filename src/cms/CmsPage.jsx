@@ -607,7 +607,7 @@ export function CmsPage() {
               <section className="cms-welcome">
                 <div>
                   <p className="cms-eyebrow">SEU ESPAÇO CRIATIVO</p>
-                  <h1>{artistName ? `Olá, ${artistName.split(/\s+/)[0]}` : "Boas-vindas"}<span>.</span></h1>
+                  <h1>{artistName ? `Olá, ${artistName.split(/\s+/)[0]}` : "Olá, boas-vindas"}<span>.</span></h1>
                   <p>Seu trabalho, organizado em um só lugar.</p>
                 </div>
                 <div className="cms-welcome-art" aria-hidden="true" style={{ backgroundColor: brandBackgroundColor }}>{brandImage ? <img src={brandImage} alt="" /> : <><span>✳</span><i>{artistName ? artistName.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join("").toUpperCase() : "S"}</i></>}</div>
