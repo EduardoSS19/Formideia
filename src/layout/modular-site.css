@@ -220,3 +220,26 @@
 .modular-site .gallery-polaroid .modular-work:nth-child(even){transform:rotate(2deg);margin-top:2rem}
 @media(max-width:650px){.modular-site .modular-gallery:is(.gallery-polaroid) .modular-works.obras-lista{grid-template-columns:minmax(0,1fr)!important}.modular-site .gallery-polaroid .modular-work{transform:none!important}.modular-site .gallery-scroll-layers .modular-work{position:relative;top:auto}}
 @media(prefers-reduced-motion:reduce){.modular-site .experimental-page,.modular-site .gallery-curtain-reveal .modular-media{animation:none!important;clip-path:none!important}.modular-site .gallery-scroll-layers .modular-work{position:relative;top:auto}}
+
+/* Backgrounds are decoration, never the reading surface. Use actual theme tokens. */
+.composer-shell:has(.modular-site:is([data-site-recipe="atmosphere"],[data-site-recipe="horizon"])) .fundo-fantasma{opacity:.22;pointer-events:none}
+.composer-site.modular-site:is([data-site-recipe="atmosphere"],[data-site-recipe="horizon"]) .composer-section:not(.modular-hero){background:var(--azul-escuro);padding-inline:clamp(16px,4vw,64px);box-sizing:border-box}
+.composer-site.modular-site:is([data-site-recipe="atmosphere"],[data-site-recipe="horizon"]) .modular-hero .modular-hero-copy{background:var(--azul-escuro);color:inherit;max-width:60ch;margin:clamp(12px,3vw,40px);width:auto}
+.composer-site.modular-site:is([data-site-recipe="atmosphere"],[data-site-recipe="horizon"]) .modular-hero .modular-hero-copy :is(p,.modular-kicker){color:var(--layout-muted)}
+.composer-site.modular-site:is([data-site-recipe="atmosphere"],[data-site-recipe="horizon"]) .modular-footer{background:var(--azul-escuro)}
+.modular-site :is(.experimental-page,.gallery-curtain-reveal .modular-work,.gallery-scroll-layers .modular-work,.gallery-polaroid .modular-work){background:var(--azul-medio);color:var(--layout-surface-text)}
+.modular-site :is(.experimental-page,.gallery-curtain-reveal .modular-work,.gallery-scroll-layers .modular-work,.gallery-polaroid .modular-work) .modular-work-copy p{color:var(--layout-surface-muted)}
+@container(min-width:700px){.composer-site.modular-site .modular-gallery.gallery-scroll-layers .modular-works.obras-lista>.modular-work{position:sticky;top:clamp(48px,12vh,110px);margin-bottom:clamp(24px,12vh,100px)}}
+@container(max-width:699px){.composer-site.modular-site .modular-gallery.gallery-scroll-layers .modular-works.obras-lista>.modular-work{position:relative;top:auto}}
+@media(prefers-reduced-motion:reduce){.composer-site.modular-site .modular-gallery.gallery-scroll-layers .modular-works.obras-lista>.modular-work{position:relative;top:auto}.composer-shell:has(.modular-site) .fundo-fantasma *{animation:none!important;transition:none!important}}
+.composer-site.modular-site .gallery-polaroid .modular-works.obras-lista{grid-template-columns:repeat(12,minmax(0,1fr))!important;padding-inline:clamp(4px,2vw,24px)}
+.modular-site .gallery-polaroid .modular-work{grid-column:span 7}
+.modular-site .gallery-polaroid .modular-work:nth-child(4n+2),.modular-site .gallery-polaroid .modular-work:nth-child(4n+3){grid-column:span 5}
+.modular-site .gallery-polaroid .modular-media{aspect-ratio:4/3}
+.modular-site .gallery-polaroid .modular-work:nth-child(3n+2) .modular-media{aspect-ratio:3/4}
+@container(max-width:650px){.composer-site.modular-site .gallery-polaroid .modular-works.obras-lista{grid-template-columns:minmax(0,1fr)!important}.composer-site.modular-site .gallery-polaroid .modular-work{grid-column:1!important;transform:none!important;margin-top:0}}
+.modular-site[data-site-recipe="horizon"] .gallery-diptych .modular-works.obras-lista{grid-template-columns:minmax(0,1fr)!important}
+.modular-site[data-site-recipe="horizon"] .gallery-diptych .modular-work{grid-column:1!important}
+.modular-site[data-site-recipe="horizon"] .gallery-diptych .modular-work .modular-media{aspect-ratio:21/9}
+.modular-site[data-site-recipe="perspective"] .modular-archive>details[open]>.modular-work{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:center}
+@container(max-width:650px){.modular-site[data-site-recipe="perspective"] .modular-archive>details[open]>.modular-work{grid-template-columns:1fr}}
