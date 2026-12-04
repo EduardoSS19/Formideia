@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCmsDraftGuard } from './useCmsDraftGuard.js'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useCmsConfirm } from './useCmsConfirm.jsx'
 
 function readCookie(name) {
@@ -19,16 +20,22 @@ export function CmsMediaManager({ canEdit = false }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
+  useCmsDraftGuard(false, Boolean(busy))
+  const activeRequest=useRef(null)
   const load = useCallback(async () => {
+    activeRequest.current?.abort()
+    const controller=new AbortController()
+    activeRequest.current=controller
     setLoading(true)
     setError('')
     try {
       const params = new URLSearchParams({ type, q: query.trim(), limit: '500' })
       const response = await fetch('/api/cms/media/?' + params.toString(), {
-        credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' },
+        credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, signal:controller.signal,
       })
       const result = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(result.error === 'staff_required' ? 'Sua conta não tem acesso à biblioteca de mídias.' : 'Não foi possível carregar as mídias.')
+      if(controller.signal.aborted)return
       setItems(result.results || [])
       setWorks(result.works || [])
       setTargets(current => {
@@ -37,13 +44,13 @@ export function CmsMediaManager({ canEdit = false }) {
         return next
       })
     } catch (err) {
-      setError(err.message)
+      if(!controller.signal.aborted)setError(err.message)
     } finally {
-      setLoading(false)
+      if(!controller.signal.aborted)setLoading(false)
     }
   }, [type, query])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => { const timer=setTimeout(load,180);return()=>{clearTimeout(timer);activeRequest.current?.abort()} }, [load])
 
   const move = async item => {
     const key = item.id + ':' + item.type
@@ -83,14 +90,14 @@ export function CmsMediaManager({ canEdit = false }) {
         <div><p className="cms-eyebrow">ORGANIZAÇÃO DO ACERVO</p><h1>Biblioteca de mídias<span>.</span></h1><p>Encontre fotos extras e vídeos vinculados às obras e transfira-os sem reenviar arquivos.</p></div>
       </header>
       <div className="cms-media-tools">
-        <input aria-label="Buscar mídia ou obra" value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar pelo nome da obra, arquivo ou vídeo…" />
-        <select aria-label="Filtrar tipo de mídia" value={type} onChange={event => setType(event.target.value)}>
+        <input aria-label="Buscar mídia ou obra" value={query} disabled={Boolean(busy)} onChange={event => setQuery(event.target.value)} placeholder="Buscar pelo nome da obra, arquivo ou vídeo…" />
+        <select aria-label="Filtrar tipo de mídia" value={type} disabled={Boolean(busy)} onChange={event => setType(event.target.value)}>
           <option value="all">Todas as mídias</option><option value="image">Fotos extras</option><option value="video">Vídeos</option>
         </select>
       </div>
-      {error && <div className="cms-media-message error" role="alert">{error}</div>}
+      {error && <div className="cms-media-message error" role="alert">{error} <button type="button" onClick={load} disabled={Boolean(busy)}>Tentar novamente</button></div>}
       {notice && <div className="cms-media-message" role="status">{notice}</div>}
-      {loading ? <div className="cms-loading">Carregando biblioteca de mídias…</div> : items.length ? (
+      {loading ? <div className="cms-loading" role="status">Carregando biblioteca de mídias…</div> : items.length ? (
         <div className="cms-media-grid">
           {items.map(item => {
             const key = item.id + ':' + item.type
@@ -104,10 +111,10 @@ export function CmsMediaManager({ canEdit = false }) {
                 <small>{item.workTitle} · {item.categoryTitle} · {item.detail}</small>
                 {item.youtubeUrl && <a href={item.youtubeUrl} target="_blank" rel="noreferrer">Abrir vídeo ↗</a>}
               </div>
-              <select aria-label={'Obra de destino para ' + item.title} value={targets[key] || String(item.workId)} disabled={!canEdit || busy === key} onChange={event => setTargets(current => ({ ...current, [key]: event.target.value }))}>
+              <select aria-label={'Obra de destino para ' + item.title} value={targets[key] || String(item.workId)} disabled={!canEdit || Boolean(busy)} onChange={event => setTargets(current => ({ ...current, [key]: event.target.value }))}>
                 {works.map(work => <option key={work.id} value={work.id}>{work.title} · {work.categoryTitle}</option>)}
               </select>
-              <button type="button" disabled={!canEdit || busy === key || Number(targets[key] || item.workId) === item.workId} onClick={() => move(item)}>{busy === key ? 'Transferindo…' : 'Transferir'}</button>
+              <button type="button" disabled={!canEdit || Boolean(busy) || Number(targets[key] || item.workId) === item.workId} onClick={() => move(item)}>{busy === key ? 'Transferindo…' : 'Transferir'}</button>
             </article>
           })}
         </div>
