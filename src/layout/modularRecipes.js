@@ -38,5 +38,5 @@ export function mergeRecipe(existing,preset){
    sections.push({...block,id:home.sections.some(s=>s.id===block.id)?takeId(block.type):block.id})
   }
  }
- return {...existing,engine:'modular',recipe:preset.id,pages:existing.pages.map(page=>page.id===home.id?{...page,sections:[...sections,...retained.filter(s=>!used.has(s.id))]}:page)}
+ return {...existing,engine:'modular',recipe:preset.id,pages:existing.pages.map(page=>page.id===home.id?{...page,sections:[...sections.filter(s=>s.type!=='footer'),...retained.filter(s=>!used.has(s.id)&&s.type!=='footer'),...sections.filter(s=>s.type==='footer'),...retained.filter(s=>!used.has(s.id)&&s.type==='footer')]}:page)}
 }

@@ -33,7 +33,7 @@ export function VisualEditor({layout,focusedCanvas=false,contentMode='real'}){
   const edit=event=>{
    const target=event.target.closest?.('h1,h2,.modular-hero-copy p,.modular-about>div>p');if(!target||target.closest('.visual-editor-ui'))return
    const root=target.closest('[data-visual-section]'),section=page.sections.find(item=>item.id===root?.dataset.visualSection)
-   if(!section||section.type==='custom'||!['title','body'].includes(target.matches('h1,h2')?'title':'body')||root.querySelector('h1,h2')!==target&&target.matches('h1,h2'))return
+   if(!section||section.type==='custom'||(target.matches('h1,h2')&&root.querySelector('h1,h2')!==target))return
    if(editingText.current)return
    const name=target.matches('h1,h2')?'title':'body',original=target.textContent
    event.preventDefault();event.stopPropagation();target.contentEditable='plaintext-only';target.classList.add('visual-inline-editing');target.focus();editingText.current=target

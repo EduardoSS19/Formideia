@@ -2115,3 +2115,26 @@ class CmsArtistProfileApiTests(TestCase):
         self.assertTrue(response.json()["photo"])
         self.profile.refresh_from_db()
         self.assertTrue(self.profile.photo.name.endswith(".png"))
+
+
+class AdaptiveSectionSchemaTests(TestCase):
+    def test_adaptive_settings_and_contact_links_are_normalized(self):
+        from .page_schema import normalize_page_schema
+
+        schema = {"version": 1, "engine": "modular", "recipe": "local-business", "pages": [
+            {"id": "inicio", "slug": "inicio", "title": "Início", "sections": [
+                {"id": "contato", "type": "contact", "settings": {
+                    "layout": "location", "address": "Rua de exemplo", "hours": "9h–18h",
+                    "map_url": "https://example.test/map", "booking_url": "javascript:alert(1)",
+                    "mobile_align": "center", "mobile_spacing": "compact"}},
+                {"id": "rodape", "type": "footer", "settings": {"layout": "commercial", "body": "Meu texto"}},
+            ]}
+        ]}
+        result = normalize_page_schema(schema)
+        contact, footer = result["pages"][0]["sections"]
+        self.assertEqual(result["engine"], "modular")
+        self.assertEqual(contact["settings"]["layout"], "location")
+        self.assertEqual(contact["settings"]["mobile_align"], "center")
+        self.assertNotIn("booking_url", contact["settings"])
+        self.assertEqual(footer["settings"]["layout"], "commercial")
+        self.assertEqual(footer["settings"]["body"], "Meu texto")
