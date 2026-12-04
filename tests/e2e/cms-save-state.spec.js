@@ -1634,3 +1634,28 @@ test('catálogo público também exibe as capturas reais e suas setas',async({pa
  await card.getByRole('button',{name:'Captura anterior'}).click()
  await expect(image).toHaveAttribute('src',first)
 })
+
+test('novo modelo preenche a prévia sem publicar conteúdo fictício',async({page})=>{
+ await mockDashboard(page)
+ let saved=null
+ await page.route('**/api/cms/layout/',route=>{
+  if(route.request().method()==='PATCH')saved=route.request().postDataJSON()
+  return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:saved||{},permissions:{canChange:true}})})
+ })
+ await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:null,layout:{}})}))
+ await page.setViewportSize({width:1440,height:900})
+ await page.goto('/painel',{waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+ await page.getByRole('button',{name:'Explorar todos os modelos sem responder'}).click()
+ const card=page.locator('.cms-layout-preset-card').filter({hasText:'Ateliê / obra em série'})
+ await card.getByRole('button',{name:'Visualizar modelo no meu site'}).click()
+ const frame=page.frameLocator('iframe[title^="Prévia completa do portfólio"]')
+ await expect(frame.locator('.modular-work').first()).toBeVisible()
+ await expect(frame.locator('.modular-hero h1')).toContainText('Marina Azevedo')
+ expect(saved).toBeNull()
+ await page.getByRole('button',{name:'Confirmar este layout'}).click()
+ await page.getByRole('button',{name:'Salvar design',exact:true}).click()
+ await expect.poll(()=>saved?.page_schema?.recipe).toBe('visual-artist')
+ expect(JSON.stringify(saved)).not.toContain('Marina Azevedo')
+ expect(JSON.stringify(saved)).not.toContain('Exemplo ·')
+})

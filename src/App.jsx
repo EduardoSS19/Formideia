@@ -665,7 +665,7 @@ export default function App() {
       const requestedMode=['real','fill','example'].includes(event.data.previewContentMode)?event.data.previewContentMode:null
       const isPresetDemo = previewRoute && (event.data.previewDemo === true || (event.data.previewDemo !== false && (Boolean(event.data.previewPresetId) || (Array.isArray(safeSettings.custom_sections) && safeSettings.custom_sections.length > 0))))
       const mode=requestedMode||(isPresetDemo?'example':event.data.previewDemo===false?'real':null)
-      const originalContent=layoutPreviewOriginalContentRef.current
+      const originalContent=event.data.previewIsolated===true&&previewRoute?{categorias:[],referencias:[],frames:[],redes:[],sobre:null,marca:'',previewSectionExamples:null}:layoutPreviewOriginalContentRef.current
       setConteudo(current => {
         const nextLayout = { ...(event.data.snapshot === true ? DEFAULT_LAYOUT_SETTINGS : current.layout), ...safeSettings, ...(previewRoute && previewGalleryMode ? { preview_gallery_mode: previewGalleryMode } : {}) }
         const projection=mode&&originalContent?projectPreviewContent(originalContent,mode==='real'?null:getLayoutPreviewDemo(nextLayout,event.data.previewPresetId),mode):{}

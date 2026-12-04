@@ -471,7 +471,7 @@ export function CmsLayoutManager({onOpenPages}){
     if(['presentation_mode','gallery_secondary_mode','gallery_view_count'].includes(option.name)&&nextSettings.page_schema?.engine==='modular')nextSettings.page_schema=inheritGalleryModes(nextSettings.page_schema)
     const nextMode=option.name==='gallery_columns'?(columnGalleryMode||previewMode):['presentation_mode','default_gallery_view','gallery_secondary_mode'].includes(option.name)?option.value:option.name==='gallery_view_count'&&option.value==='1'?nextSettings.presentation_mode:previewMode
     const focus=['gallery_columns','presentation_mode','gallery_view_count','gallery_secondary_mode','content_width','content_position','page_gutter','artwork_ratio','artwork_fit','artwork_scale','artwork_gap','caption_style','section_spacing','heading_font'].includes(option.name)?'gallery':['hero_alignment','hero_size','heading_scale'].includes(option.name)?'hero':['show_bio','show_bio_image','body_font','body_scale'].includes(option.name)?'bio':option.name==='show_references'?'references':option.name==='show_contact'?'contact':['navigation_mode','navigation_font'].includes(option.name)?'navigation':'page'
-    return {settings:nextSettings,focus:option.sectionId?'section':focus,focusSectionId:option.sectionId,previewMode:nextMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):nextSettings.default_theme,previewPresetId:previewingPresetId,previewContentMode:contentMode,previewDemo:contentMode==='example',animatePreview:true}
+    return {settings:nextSettings,focus:option.sectionId?'section':focus,focusSectionId:option.sectionId,previewMode:nextMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):nextSettings.default_theme,previewPresetId:previewingPresetId,previewContentMode:contentMode,previewDemo:contentMode==='example',previewIsolated:onboardingTest,animatePreview:true}
   }
   const hoverBeforeLabel=hoveredOption
     ?(FIELDS.find(field=>field.name===hoveredOption.name)?.options.find(([value])=>value===settings[hoveredOption.name])?.[1]
@@ -514,7 +514,7 @@ export function CmsLayoutManager({onOpenPages}){
   }
   const previewRevisionRef=useRef(0)
   const inlinePreviewPayloadRef=useRef(null)
-  const inlinePreviewPayload=showPublished?{settings:saved,visualEditing:false,visualFocus:false,focus:'page',previewMode:saved.presentation_mode,previewTheme:saved.default_theme,previewPresetId:saved.page_schema?.recipe||null,previewContentMode:'real',previewDemo:false,animatePreview:false,snapshot:true}:{settings,visualEditing:visualEditing&&canChange,visualFocus:focusMode,focus:previewFocus,previewMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):settings.default_theme,previewPresetId:previewingPresetId,previewContentMode:contentMode,previewDemo:contentMode==='example',animatePreview:false,snapshot:true}
+  const inlinePreviewPayload=showPublished?{settings:saved,visualEditing:false,visualFocus:false,focus:'page',previewMode:saved.presentation_mode,previewTheme:saved.default_theme,previewPresetId:saved.page_schema?.recipe||null,previewContentMode:'real',previewDemo:false,animatePreview:false,snapshot:true}:{settings,visualEditing:visualEditing&&canChange,visualFocus:focusMode,focus:previewFocus,previewMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):settings.default_theme,previewPresetId:previewingPresetId,previewContentMode:contentMode,previewDemo:contentMode==='example',previewIsolated:onboardingTest,animatePreview:false,snapshot:true}
   // Mantém o último payload efetivamente publicado, com revisão atribuída
   // somente após o commit do React (nunca durante uma renderização interrompida).
   const restorePreviewRoute=frame=>{
@@ -544,7 +544,7 @@ export function CmsLayoutManager({onOpenPages}){
       setEditingTheme(preset.settings.default_theme==='claro'?'light':'dark')
     }
     setPreviewingPresetId(preset.id)
-    if(!presetExperimentRef.current?.settings.page_schema&&(emptySiteEligible||onboardingSnapshot.current))setContentMode('fill')
+    if(preset.id!==previewingPresetId)setContentMode('fill')
     setIsComparingPreset(true)
     setPreviewFocus('page')
     closeOptionPreview()
