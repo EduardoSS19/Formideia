@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { autoUpdate, flip, offset, shift, size, useFloating } from '@floating-ui/react'
 import './CmsLayoutManager.css'
-import { FIELDS, GALLERY_VIEW_OPTIONS, COLUMN_GALLERY_MODES, VISUAL_SECTION_TYPES, LOCAL_FIELDS, patchSectionDesign } from '../layout/visualDesignOptions.js'
+import { FIELDS, GALLERY_VIEW_OPTIONS, COLUMN_GALLERY_MODES, VISUAL_SECTION_TYPES, LOCAL_FIELDS, patchSectionDesign, SECTION_TEMPLATES, SECTION_DESIGNS } from '../layout/visualDesignOptions.js'
 
 const DEFAULTS = {
   content_width:'standard', hero_alignment:'center', hero_size:'large',
@@ -82,18 +82,7 @@ const LAYOUT_PRESETS = [
   },
 ]
 
-const SECTION_TEMPLATES = [
-  {type:'exhibitions',title:'Exposições e trajetória',label:'Exposições',intro:'Exposições, formação, residências, prêmios e participações.'},
-  {type:'process',title:'Processo criativo',label:'Processo',intro:'Bastidores, etapas, estudos e materiais de criação.'},
-  {type:'services',title:'Serviços e encomendas',label:'Serviços',intro:'Trabalhos disponíveis, formatos de contratação e orçamento.'},
-  {type:'press',title:'Imprensa e publicações',label:'Imprensa',intro:'Entrevistas, matérias, revistas, vídeos e publicações.'},
-  {type:'testimonials',title:'Depoimentos',label:'Depoimentos',intro:'Relatos de clientes, parceiros e instituições.'},
-  {type:'tattoo-flash',title:'Flash disponíveis',label:'Flash tattoo',intro:'Desenhos prontos, disponibilidade e informações para reservar.'},
-  {type:'tattoo-booking',title:'Agendamento de tatuagem',label:'Agendamento',intro:'Como solicitar orçamento, enviar referências e agendar.'},
-  {type:'healed-work',title:'Trabalhos cicatrizados',label:'Cicatrizados',intro:'Resultados após a cicatrização, separados dos trabalhos recentes.'},
-  {type:'guest-spots',title:'Agenda e guest spots',label:'Agenda',intro:'Datas, cidades e estúdios onde o artista estará atendendo.'},
-  {type:'studio-team',title:'Estúdio e equipe',label:'Equipe',intro:'Apresentação do estúdio e dos artistas que fazem parte dele.'},
-]
+
 const SECTION_ITEM_FIELDS = {
  exhibitions:[['period','Ano / período','Ex.: 2025'],['venue','Instituição / espaço','Ex.: Museu de Arte'],['location','Cidade / local','Ex.: Porto Alegre, Brasil'],['format','Participação','Ex.: Individual · Coletiva']],
  process:[['stage','Etapa do processo','Ex.: Pesquisa inicial'],['technique','Técnica','Ex.: Aquarela e colagem'],['materials','Materiais','Ex.: Papel, pigmento, madeira']],
@@ -106,19 +95,6 @@ const SECTION_ITEM_FIELDS = {
  'guest-spots':[['city','Cidade','Ex.: São Paulo'],['studio','Estúdio anfitrião','Ex.: Casa Tinta'],['dates','Datas','Ex.: 12–16 de março'],['booking_url','Link para agendamento','https://…']],
  'studio-team':[['role','Função','Ex.: Artista residente'],['specialties','Especialidades','Ex.: Fine line · Botânica'],['instagram','Instagram','@artista']],
 }
-const SECTION_DESIGNS = {
- exhibitions:[['timeline','Linha do tempo'],['cards','Cartões'],['list','Lista editorial']],
- process:[['steps','Etapas numeradas'],['gallery','Galeria visual'],['editorial','Texto e imagem']],
- services:[['cards','Serviços em cartões'],['list','Lista de serviços'],['featured','Serviço em destaque']],
- press:[['list','Lista de publicações'],['cards','Capas em cartões']],
- testimonials:[['quotes','Depoimentos em destaque'],['cards','Cartões']],
- 'tattoo-flash':[['flash-grid','Grade de flash'],['masonry','Mosaico irregular'],['cards','Cartões']],
- 'tattoo-booking':[['steps','Passo a passo'],['accordion','Perguntas e orientações'],['cards','Cartões']],
- 'healed-work':[['gallery','Galeria de resultados'],['before-after','Comparação visual'],['cards','Cartões']],
- 'guest-spots':[['agenda','Agenda'],['cards','Cartões']],
- 'studio-team':[['team-grid','Grade da equipe'],['list','Lista da equipe']],
-}
-
 
 const SECTION_DESIGN_HELP = {
   exhibitions:'Escolha entre uma linha do tempo para trajetória, cartões para eventos ou uma lista editorial para instituições e participações.',
@@ -442,12 +418,12 @@ export function CmsLayoutManager(){
   const sendPreviewUpdate=(target,override)=>{
     const payload=override||{settings,focus:previewFocus,previewMode,animatePreview:false}
     // O rascunho é comum aos previews; exemplos são exclusivos da visualização.
-    target?.postMessage({type:'cms-layout-preview:update',...payload,revision:payload.revision??previewRevisionRef.current,previewDemo:payload.previewDemo===true},window.location.origin)
+    target?.postMessage({type:'cms-layout-preview:update',...payload,visualEditing:payload.visualEditing===true&&target===inlinePreviewIframeRef.current?.contentWindow,revision:payload.revision??previewRevisionRef.current,previewDemo:payload.previewDemo===true},window.location.origin)
   }
   const previewingPreset=LAYOUT_PRESETS.find(preset=>preset.id===previewingPresetId)||null
   const previewRevisionRef=useRef(0)
   const inlinePreviewPayloadRef=useRef(null)
-  const inlinePreviewPayload={settings,visualEditing:visualEditing&&canChange&&!saving,focus:previewFocus,previewMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):settings.default_theme,previewPresetId:showDemoContent?previewingPresetId:null,previewDemo:showDemoContent,animatePreview:false,snapshot:true}
+  const inlinePreviewPayload={settings,visualEditing:visualEditing&&canChange,focus:previewFocus,previewMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):settings.default_theme,previewPresetId:showDemoContent?previewingPresetId:null,previewDemo:showDemoContent,animatePreview:false,snapshot:true}
   // Mantém o último payload efetivamente publicado, com revisão atribuída
   // somente após o commit do React (nunca durante uma renderização interrompida).
   const restorePreviewRoute=frame=>{
@@ -778,7 +754,7 @@ export function CmsLayoutManager(){
       if(action==='visitor'){setVisualEditing(false);return}
       if(action==='close-hover'){closeOptionPreview();return}
       if(action==='enable-structure'){
-        setSettings(current=>current.page_schema?current:{...current,page_schema:buildPresetPageSchema(null)})
+        setSettings(current=>{if(current.page_schema)return current;const schema=buildPresetPageSchema(null);const sections=schema.pages[0].sections;const custom=(current.custom_sections||[]).map(item=>({id:'custom-'+item.id.slice(0,40),type:'custom',settings:{custom_section_id:item.id}}));schema.pages[0].sections=[...sections.slice(0,-1),...custom,...sections.slice(-1)];return {...current,page_schema:schema}})
         return
       }
       const page=settings.page_schema?.pages?.find(item=>item.id===pageId)
@@ -805,33 +781,54 @@ export function CmsLayoutManager(){
         hoverReferenceRef.current=virtual;hoverFloating.refs.setReference(virtual);setHoveredOption(option);setHoverPreviewMounted(true);return
       }
       if(!page)return
+      if(action==='custom-design'&&section){
+        const custom=settings.custom_sections?.find(item=>item.id===section.settings?.custom_section_id)
+        if(!custom)return
+        const choices=name==='layout'?SECTION_DESIGNS[custom.type]?.map(([key])=>key):name==='columns'?['1','2','3']:name==='image_ratio'?['landscape','portrait','square']:name==='density'?['compact','comfortable','spacious']:[]
+        if(!choices?.includes(value))return
+        setSettings(current=>({...current,custom_sections:current.custom_sections.map(item=>item.id===custom.id?{...item,design:{...item.design,[name]:value}}:item)}))
+        closeOptionPreview();return
+      }
       if(action==='section'&&section){
         setSettings(current=>({...current,page_schema:patchSectionDesign(current.page_schema,pageId,sectionId,name,value)}))
         closeOptionPreview();return
       }
       if(!['add','duplicate','remove','move','reorder'].includes(action))return
-      if(action==='add'&&(!Object.hasOwn(VISUAL_SECTION_TYPES,value)||value==='custom'))return
+      if(action==='add'&&(!Object.hasOwn(VISUAL_SECTION_TYPES,value)||value==='custom')&&!SECTION_TEMPLATES.some(item=>item.type===value))return
       if(action!=='add'&&!section)return
       const newId='section-'+crypto.randomUUID().replaceAll('-','').slice(0,24)
       setSettings(current=>{
         const schema=current.page_schema
         if(!schema?.pages)return current
-        return {...current,page_schema:{...schema,pages:schema.pages.map(item=>{
+        const customSections=[...(current.custom_sections||[])]
+        const nextSchema={...schema,pages:schema.pages.map(item=>{
           if(item.id!==pageId)return item
           const sections=[...item.sections],index=sections.findIndex(s=>s.id===sectionId)
           if(action==='add'&&sections.length<40){
             const initial=value==='rich-text'?{title:'Novo texto',body:'Escreva aqui seu texto na área Páginas.'}:value==='image'?{caption:'Nova imagem'}:{}
-            sections.splice(index<0?sections.length:index+1,0,{id:newId,type:value,settings:initial})
+            const template=SECTION_TEMPLATES.find(item=>item.type===value)
+            if(template&&value!=='tattoo-flash'){
+              if(customSections.length>=10)return item
+              customSections.push({id:newId,type:template.type,title:template.title,intro:'',design:{layout:SECTION_DESIGNS[template.type]?.[0]?.[0]||'cards',columns:'2',image_ratio:'landscape',density:'comfortable'},items:[]})
+              sections.splice(index<0?sections.length:index+1,0,{id:newId,type:'custom',settings:{custom_section_id:newId}})
+            }else sections.splice(index<0?sections.length:index+1,0,{id:newId,type:value,settings:initial})
           }else if(action==='duplicate'&&index>=0&&sections.length<40){
-            sections.splice(index+1,0,{...structuredClone(sections[index]),id:newId})
+            const copy={...structuredClone(sections[index]),id:newId}
+            const original=customSections.find(item=>item.id===copy.settings?.custom_section_id)
+            if(original){if(customSections.length>=10)return item;customSections.push({...structuredClone(original),id:newId});copy.settings.custom_section_id=newId}
+            sections.splice(index+1,0,copy)
           }else if(action==='remove'&&index>=0){
+            const removed=sections[index]
             sections.splice(index,1)
+            const customId=removed.settings?.custom_section_id
+            if(customId&&!sections.some(s=>s.settings?.custom_section_id===customId)&&!schema.pages.some(p=>p.id!==pageId&&p.sections.some(s=>s.settings?.custom_section_id===customId))){const customIndex=customSections.findIndex(s=>s.id===customId);if(customIndex>=0)customSections.splice(customIndex,1)}
           }else if((action==='move'||action==='reorder')&&index>=0){
             const target=action==='move'?index+(value===-1?-1:value===1?1:0):sections.findIndex(s=>s.id===value)
             if(target>=0&&target<sections.length&&target!==index)sections.splice(target,0,sections.splice(index,1)[0])
           }
           return {...item,sections}
-        })}}
+        })}
+        return {...current,page_schema:nextSchema,custom_sections:customSections}
       })
       closeOptionPreview()
     }

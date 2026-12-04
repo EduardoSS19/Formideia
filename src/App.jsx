@@ -1037,8 +1037,7 @@ export default function App() {
       <div className="site-shell composer-shell" {...layoutAttributes}>
         {isLayoutPreview && !isCompactLayoutPreview && <div className="layout-preview-banner" role="status">PRÉVIA DE COMPOSIÇÃO · alterações ainda não salvas</div>}
         <FundoFantasma frames={conteudo.frames} />
-        <PageRenderer pages={layout.page_schema.pages} data={{...conteudo, sobre, layout}} preview={isLayoutPreview} />
-        {layout.custom_sections?.length>0&&<PortfolioCustomSections sections={layout.custom_sections} preview={isLayoutPreview} examples={conteudo.previewSectionExamples}/>}
+        <PageRenderer pages={layout.page_schema.pages} data={{...conteudo, sobre, layout}} preview={isLayoutPreview} renderCustomSection={(section,id)=><PortfolioCustomSections key={id} sections={[{...section,id}]} preview={isLayoutPreview} examples={conteudo.previewSectionExamples}/>}/>
         {visualEditing&&isLayoutPreview&&<VisualEditor layout={layout}/>}
       </div>
     )

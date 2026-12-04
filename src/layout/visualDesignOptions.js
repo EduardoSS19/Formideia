@@ -70,3 +70,30 @@ export function patchSectionDesign(schema,pageId,sectionId,name,value){
   return {...section,settings}
  })})}
 }
+
+export const SECTION_TEMPLATES = [
+  {type:'exhibitions',title:'Exposições e trajetória',label:'Exposições',intro:'Exposições, formação, residências, prêmios e participações.'},
+  {type:'process',title:'Processo criativo',label:'Processo',intro:'Bastidores, etapas, estudos e materiais de criação.'},
+  {type:'services',title:'Serviços e encomendas',label:'Serviços',intro:'Trabalhos disponíveis, formatos de contratação e orçamento.'},
+  {type:'press',title:'Imprensa e publicações',label:'Imprensa',intro:'Entrevistas, matérias, revistas, vídeos e publicações.'},
+  {type:'testimonials',title:'Depoimentos',label:'Depoimentos',intro:'Relatos de clientes, parceiros e instituições.'},
+  {type:'tattoo-flash',title:'Flash disponíveis',label:'Flash tattoo',intro:'Desenhos prontos, disponibilidade e informações para reservar.'},
+  {type:'tattoo-booking',title:'Agendamento de tatuagem',label:'Agendamento',intro:'Como solicitar orçamento, enviar referências e agendar.'},
+  {type:'healed-work',title:'Trabalhos cicatrizados',label:'Cicatrizados',intro:'Resultados após a cicatrização, separados dos trabalhos recentes.'},
+  {type:'guest-spots',title:'Agenda e guest spots',label:'Agenda',intro:'Datas, cidades e estúdios onde o artista estará atendendo.'},
+  {type:'studio-team',title:'Estúdio e equipe',label:'Equipe',intro:'Apresentação do estúdio e dos artistas que fazem parte dele.'},
+]
+export const SECTION_DESIGNS = {
+ exhibitions:[['timeline','Linha do tempo'],['cards','Cartões'],['list','Lista editorial']],
+ process:[['steps','Etapas numeradas'],['gallery','Galeria visual'],['editorial','Texto e imagem']],
+ services:[['cards','Serviços em cartões'],['list','Lista de serviços'],['featured','Serviço em destaque']],
+ press:[['list','Lista de publicações'],['cards','Capas em cartões']],
+ testimonials:[['quotes','Depoimentos em destaque'],['cards','Cartões']],
+ 'tattoo-flash':[['flash-grid','Grade de flash'],['masonry','Mosaico irregular'],['cards','Cartões']],
+ 'tattoo-booking':[['steps','Passo a passo'],['accordion','Perguntas e orientações'],['cards','Cartões']],
+ 'healed-work':[['gallery','Galeria de resultados'],['before-after','Comparação visual'],['cards','Cartões']],
+ 'guest-spots':[['agenda','Agenda'],['cards','Cartões']],
+ 'studio-team':[['team-grid','Grade da equipe'],['list','Lista da equipe']],
+}
+
+

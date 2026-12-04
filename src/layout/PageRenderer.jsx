@@ -8,7 +8,7 @@ import { Footer } from '../components/Footer.jsx'
 const SECTION_TYPES = new Set(['hero','about','gallery','featured-work','rich-text','image','references','contact','tattoo-flash','custom'])
 const text = (value, fallback = '') => typeof value === 'string' ? value : fallback
 
-function Section({ section, data, preview, galleryMode, onGalleryModeChange }) {
+function Section({ section, data, preview, galleryMode, onGalleryModeChange, renderCustomSection }) {
   const settings = section.settings || {}
   const categories = data.categorias || []
   const works = categories.flatMap(category => (category.obras || []).map(work => ({ ...work, categoria: category })))
@@ -62,6 +62,7 @@ function Section({ section, data, preview, galleryMode, onGalleryModeChange }) {
   if (section.type === 'image') return <figure id={section.id} {...sectionDesign} className={`composer-section composer-image composer-image-${settings.ratio || 'landscape'}`} style={style}>{settings.image_url && <img src={settings.image_url} alt={text(settings.alt, title)}/ >}{settings.caption && <figcaption>{settings.caption}</figcaption>}</figure>
   if (section.type === 'references') return <section id={section.id} {...sectionDesign} className="composer-section composer-references" style={style}><header><span>{text(settings.eyebrow,'TRAJETÓRIA')}</span><h2>{text(settings.title,'Referências')}</h2>{settings.body&&<p>{settings.body}</p>}</header>{items.length?<div className="composer-custom-grid">{items.map((item,index)=><article key={item.title+index}>{item.image_url&&<img src={item.image_url} alt={item.title}/>}<h3>{item.title}</h3>{item.period&&<small>{item.period}</small>}{item.venue&&<small>{item.venue}</small>}{item.location&&<small>{item.location}</small>}{item.description&&<p>{item.description}</p>}{item.link_url&&<a href={item.link_url} target="_blank" rel="noreferrer">Saiba mais ↗</a>}</article>)}</div>:<Referencias referencias={data.referencias || []}/>}</section>
   if (section.type === 'contact') return <section id={section.id} {...sectionDesign} className="composer-section composer-contact" style={style}><Contato endpoint={data.sobre?.formulario} email={data.sobre?.email} demoMode={preview}/></section>
+  if(section.type==='custom'&&custom&&renderCustomSection)return <section id={section.id} {...sectionDesign} className="composer-section composer-specialist" style={style}>{renderCustomSection(custom,section.id+'-content')}</section>
   if (section.type === 'tattoo-flash' || section.type === 'custom') return <section id={section.id} {...sectionDesign} className="composer-section composer-custom" style={style}><span>{text(settings.eyebrow, 'COLEÇÃO')}</span><h2>{text(settings.title, custom?.title || 'Coleção')}</h2>{text(settings.body, custom?.intro) && <p>{text(settings.body, custom?.intro)}</p>}<div className="composer-custom-grid">{items.map((item,index)=><article key={item.title + index}>{(item.image_url||item.image)&&<img src={item.image_url||item.image} alt={item.title}/>}<h3>{item.title}</h3>{item.description&&<p>{item.description}</p>}{item.size&&<small>{item.size}</small>}{item.placement&&<small>{item.placement}</small>}{item.status&&<small>{item.status}</small>}{item.price&&<small>{item.price}</small>}{(item.link_url||item.url)&&<a href={item.link_url||item.url} target="_blank" rel="noreferrer">Consultar disponibilidade ↗</a>}</article>)}</div></section>
   return null
 }
@@ -89,7 +90,7 @@ function PortfolioNavigation({ pages, activePage, profile, mode, preview }) {
   </nav>
 }
 
-export function PageRenderer({ pages = [], data, preview = false }) {
+export function PageRenderer({ pages = [], data, preview = false, renderCustomSection }) {
   const mode=data.layout?.preview_gallery_mode||data.layout?.presentation_mode||'editorial'
   const [activeGalleryMode,setActiveGalleryMode]=useState(mode)
   useEffect(()=>setActiveGalleryMode(mode),[mode])
@@ -101,7 +102,8 @@ export function PageRenderer({ pages = [], data, preview = false }) {
   const profile = data.sobre || {}
   return <main className={"composer-site mode-"+activeGalleryMode+" nav-"+navigationMode+" spacing-"+(data.layout?.section_spacing||"comfortable")+" width-"+(data.layout?.content_width||"standard")} data-gallery-mode={activeGalleryMode} style={{"--composer-gallery-columns":data.layout?.gallery_columns||"3"}} id="topo">
     <PortfolioNavigation pages={publishedPages} activePage={activePage} profile={profile} mode={navigationMode} preview={preview}/>
-    {(activePage.sections || []).map(section=><Section key={section.id} section={section} data={data} preview={preview} galleryMode={activeGalleryMode} onGalleryModeChange={setActiveGalleryMode}/>)}
+    {(activePage.sections || []).map(section=><Section key={section.id} section={section} data={data} preview={preview} galleryMode={activeGalleryMode} onGalleryModeChange={setActiveGalleryMode} renderCustomSection={renderCustomSection}/>)}
+    {activePage.slug==='inicio'&&renderCustomSection&&(data.layout?.custom_sections||[]).filter(item=>!pages.some(page=>page.sections.some(section=>section.settings?.custom_section_id===item.id))).map(item=>renderCustomSection(item,item.id))}
     <Footer nome={profile.nome} instagram={profile.instagram} email={profile.email} redes={data.redes || []}/>
   </main>
 }
