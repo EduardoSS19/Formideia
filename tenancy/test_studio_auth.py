@@ -42,3 +42,47 @@ class StudioAuthenticationTests(TestCase):
         self.assertEqual(self.client.get(reverse("studio-logout")).status_code, 405)
         self.assertRedirects(self.client.post(reverse("studio-logout")), "/studio/", fetch_redirect_response=False)
         self.assertEqual(self.client.get(reverse("platform-manager")).status_code, 302)
+
+
+    def test_account_and_password_change(self):
+        self.assertEqual(self.client.get(reverse("studio-account")).status_code, 302)
+        self.client.force_login(self.manager)
+        self.assertContains(self.client.get(reverse("studio-account")), self.manager.email)
+        response = self.client.post(reverse("studio-password-change"), {
+            "old_password": "studio-safe-test-pw",
+            "new_password1": "New-safe-password-927!",
+            "new_password2": "New-safe-password-927!",
+        })
+        self.assertRedirects(response, reverse("studio-password-changed"))
+        self.manager.refresh_from_db()
+        self.assertTrue(self.manager.check_password("New-safe-password-927!"))
+        self.assertEqual(self.client.get(reverse("studio-account")).status_code, 200)
+
+    def test_recovery_uses_configured_origin_and_single_use_token(self):
+        import re
+        from django.core import mail
+        from django.core.cache import cache
+        from django.test import override_settings
+        from urllib.parse import urlsplit
+        cache.clear()
+        with override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+                               DEFAULT_FROM_EMAIL="studio@example.com",
+                               STUDIO_PASSWORD_RESET_ORIGIN="https://www.lulibecker.com.br"):
+            response = self.client.post(reverse("studio-reset"), {"email": self.manager.email})
+            self.assertRedirects(response, reverse("studio-reset-done"))
+            self.assertEqual(len(mail.outbox), 1)
+            self.assertIn("https://www.lulibecker.com.br/conta/redefinir/", mail.outbox[0].body)
+            url = re.search(r"https://\S+", mail.outbox[0].body).group(0)
+            path = urlsplit(url).path
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 302)
+            self.assertContains(self.client.get(response.url), "Crie uma nova senha")
+            result = self.client.post(response.url, {"new_password1": "New-reset-password-716!", "new_password2": "New-reset-password-716!"})
+            self.assertRedirects(result, reverse("studio-reset-complete"))
+            self.manager.refresh_from_db()
+            self.assertTrue(self.manager.check_password("New-reset-password-716!"))
+            self.assertContains(self.client.get(path), "Link indisponível")
+            self.assertRedirects(self.client.post(reverse("studio-reset"), {"email": self.manager.email}), reverse("studio-reset-done"))
+            self.assertRedirects(self.client.post(reverse("studio-reset"), {"email": "unknown@example.com"}), reverse("studio-reset-done"))
+            self.assertEqual(len(mail.outbox), 1)
+        cache.clear()
