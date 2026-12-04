@@ -32,3 +32,5 @@
 .visual-editor-panel .visual-option-group>summary{cursor:pointer;font-size:12px;font-weight:650}
 .visual-editor-panel .visual-option-group>summary small{display:block;margin:3px 0 0 15px;font-weight:400;color:#b4c0ae}
 .visual-editor-panel .visual-option-group fieldset{margin:8px 0 0}
+
+.visual-editor-focused-canvas .visual-editor-toolbar{top:8px;left:auto;right:8px;transform:none;padding:3px;border-radius:6px;width:auto;max-width:calc(100% - 16px);box-shadow:0 2px 8px #0004}.visual-editor-focused-canvas .visual-editor-toolbar select{font-size:12px;padding:6px 8px;max-width:180px}.visual-editor-focused-canvas .visual-editor-panel{top:48px;right:8px;width:min(294px,calc(100% - 16px));height:auto;max-height:calc(100dvh - 56px);padding:10px}.visual-editor-focused-canvas .visual-editor-outline{border-width:1px}.visual-editor-focused-canvas .visual-editor-outline button{padding:4px 7px;font-size:11px}@media(max-width:600px){.visual-editor-focused-canvas .visual-editor-panel{top:auto;bottom:6px;max-height:60dvh}}

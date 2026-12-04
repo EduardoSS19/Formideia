@@ -224,7 +224,7 @@ export function CmsLayoutManager(){
   const [previewOpen,setPreviewOpen]=useState(false)
   const [visualEditing,setVisualEditing]=useState(true)
   const [focusMode,setFocusMode]=useState(true)
-  const [focusSidebarOpen,setFocusSidebarOpen]=useState(()=>window.innerWidth>760)
+  const [focusSidebarOpen,setFocusSidebarOpen]=useState(false)
   const focusExitRef=useRef(null)
   const focusReturnRef=useRef(null)
   const focusWorkspaceRef=useRef(null)
@@ -296,10 +296,12 @@ export function CmsLayoutManager(){
   const previewStageWidth=previewWidth*previewScale
   const previewStageHeight=previewDocumentHeight*previewScale
   // Mantém o viewport lógico do dispositivo e reduz a página inteira pela largura disponível.
-  const inlineWidthScale=inlinePreviewSize.width>0?Math.min(1,inlinePreviewSize.width/previewWidth):1
-  const inlinePreviewScale=focusMode&&previewDevice!=='desktop'&&inlinePreviewSize.height>0?Math.min(inlineWidthScale,inlinePreviewSize.height/previewHeight):inlineWidthScale
-  const inlineLogicalHeight=focusMode&&previewDevice==='desktop'&&inlinePreviewSize.height>0?Math.max(1,Math.floor(inlinePreviewSize.height/inlinePreviewScale)):previewHeight
-  const inlinePreviewStageWidth=previewWidth*inlinePreviewScale
+  const adaptiveDesktop=focusMode&&previewDevice==='desktop'
+  const inlineLogicalWidth=adaptiveDesktop&&inlinePreviewSize.width>0?Math.max(1,Math.floor(inlinePreviewSize.width)):previewWidth
+  const inlineWidthScale=inlinePreviewSize.width>0?Math.min(1,inlinePreviewSize.width/inlineLogicalWidth):1
+  const inlinePreviewScale=adaptiveDesktop?1:focusMode&&inlinePreviewSize.height>0?Math.min(inlineWidthScale,inlinePreviewSize.height/previewHeight):inlineWidthScale
+  const inlineLogicalHeight=adaptiveDesktop&&inlinePreviewSize.height>0?Math.max(1,Math.floor(inlinePreviewSize.height)):previewHeight
+  const inlinePreviewStageWidth=inlineLogicalWidth*inlinePreviewScale
   const inlinePreviewStageHeight=inlineLogicalHeight*inlinePreviewScale
   const startPreviewDrag=event=>{
     if(event.button!==0||event.target.closest('button'))return
@@ -609,7 +611,7 @@ export function CmsLayoutManager(){
 
   const enterFocus=event=>{
     focusReturnRef.current=event?.currentTarget||document.activeElement
-    closeOptionPreview();setPreviewOpen(false);setFocusSidebarOpen(window.innerWidth>760);setVisualEditing(canChange);setFocusMode(true)
+    closeOptionPreview();setPreviewOpen(false);setFocusSidebarOpen(false);setVisualEditing(canChange);setFocusMode(true)
   }
   const exitFocus=()=>{closeOptionPreview();setVisualEditing(false);setFocusMode(false)}
   useEffect(()=>{
@@ -874,24 +876,20 @@ export function CmsLayoutManager(){
     return()=>window.removeEventListener('message',handleVisualEdit)
   },[visualEditing,canChange,saving,settings,previewMode,hasColumnControl,activeWorkspace,editingTheme])
 
+  const workspaceNames=[['models','Modelos','Escolha a base','▦'],['identity','Identidade','Cores e fontes','◉'],['composition','Composição','Tamanho e posição','▤'],['experience','Experiência','Navegação e galerias','↔'],['content','Conteúdo','Elementos visíveis','☷']]
+  const workspaceNavigation=<nav className={'cms-layout-workspace-nav'+(focusMode?' cms-focus-rail':'')} aria-label="Seções de aparência">{workspaceNames.map(([id,label,description,symbol])=><button key={id} type="button" className={activeWorkspace===id&&(!focusMode||focusSidebarOpen)?'active':''} aria-current={activeWorkspace===id?'page':undefined} aria-expanded={focusMode?activeWorkspace===id&&focusSidebarOpen:undefined} title={label} onClick={()=>{if(focusMode)setFocusSidebarOpen(current=>activeWorkspace!==id||!current);setActiveWorkspace(id);closeOptionPreview()}}>{focusMode&&<span className="cms-focus-rail-symbol" aria-hidden="true">{symbol}</span>}<strong>{label}</strong><small>{description}</small></button>)}</nav>
   if(loading)return <div className="cms-loading">Carregando opções de layout…</div>
   return <section className={"cms-layout-page"+(focusMode?" cms-layout-focus-mode":"")+(focusMode&&!focusSidebarOpen?" cms-layout-focus-collapsed":"")} role={focusMode?"dialog":undefined} aria-modal={focusMode?true:undefined} aria-label={focusMode?"Editor em foco":undefined}>
     {focusMode&&<header className="cms-layout-focus-header"><div className="cms-layout-focus-title"><button type="button" ref={focusExitRef} className="cms-secondary-link" onClick={exitFocus}>← Voltar ao dashboard</button><div><strong>Editor em foco</strong><small>{hasChanges?"Alterações não salvas":"Tudo salvo"}</small></div></div><div className="cms-layout-focus-actions"><button type="button" className="cms-secondary-link" aria-controls="cms-layout-focus-sidebar" aria-expanded={focusSidebarOpen} onClick={()=>{closeOptionPreview();setFocusSidebarOpen(value=>!value)}}>{focusSidebarOpen?"Recolher menu":"Mostrar menu"}</button><button type="button" className="cms-primary-button" disabled={!canChange||saving||!hasChanges} onClick={save}>{saving?"Salvando…":"Salvar design"}</button></div></header>}
+    {focusMode&&workspaceNavigation}
     <header className="cms-library-heading"><div><p className="cms-eyebrow">APARÊNCIA DO PORTFÓLIO</p><h1>Layout<span>.</span></h1><p>Personalize a composição e as cores vendo o resultado antes de salvar.</p></div>
       <div className="cms-layout-heading-actions"><button type="button" className="cms-primary-button" onClick={enterFocus}>⛶ Modo foco</button><button type="button" className="cms-secondary-link cms-layout-preview-toggle" onClick={()=>setPreviewOpen(value=>!value)}>{previewOpen?'Ocultar janela flutuante':'◉ Abrir janela flutuante'}</button><a className="cms-secondary-link" href="/" target="_blank" rel="noreferrer">Site publicado ↗</a></div>
     </header>
     <div className="cms-layout-intro"><span className="cms-layout-intro-mark" aria-hidden="true">✳</span><div><strong>Experimente sem medo</strong><p>As mudanças aparecem na prévia e ficam apenas neste editor até você salvar. Testar combinações não altera o site publicado.</p></div></div>
     <div id="cms-layout-focus-sidebar" ref={focusWorkspaceRef} className={"cms-layout-workspace"+(hoverPreviewMounted&&hoveredOption?" has-hover-preview":"")}>
       <form className="cms-layout-form" onSubmit={save}>
-        <nav className="cms-layout-workspace-nav" aria-label="Seções de aparência">
-          {[
-            ['models','Modelos','Escolha o ponto de partida'],
-            ['identity','Identidade','Cores e tipografia'],
-            ['composition','Composição','Estrutura e espaçamento'],
-            ['experience','Experiência','Navegação e galerias'],
-            ['content','Conteúdo','Elementos exibidos'],
-          ].map(([id,label,description])=><button key={id} type="button" className={activeWorkspace===id?'active':''} aria-current={activeWorkspace===id?'page':undefined} onClick={()=>{setActiveWorkspace(id);closeOptionPreview()}}><strong>{label}</strong><small>{description}</small></button>)}
-        </nav>
+        {!focusMode&&workspaceNavigation}
+        {focusMode&&<div className="cms-focus-panel-heading"><strong>{workspaceNames.find(item=>item[0]===activeWorkspace)?.[1]}</strong><button type="button" aria-label="Fechar painel de ajustes" onClick={()=>{closeOptionPreview();setFocusSidebarOpen(false)}}>×</button></div>}
         <div className="cms-save-state" role="status" aria-live="polite"><span className="cms-save-state-dot"/>{hasChanges?'Alterações ainda não salvas':'Tudo salvo'}</div>
         {previewingPreset&&<p className="cms-layout-help" role="status">Modelo base: <strong>{previewingPreset.title}</strong> · {({real:'Meu conteúdo',fill:'Meu conteúdo + exemplos',example:'Conteúdo de exemplo'})[contentMode]}. As alterações continuam ativas ao trocar de aba.</p>}
         {activeWorkspace === 'models' && <section className="cms-layout-presets" ref={presetSectionRef}>
@@ -959,10 +957,10 @@ export function CmsLayoutManager(){
         <div className="cms-layout-preset-preview-nav"><button type="button" onClick={()=>stepPreviewPreset(-1)} aria-label="Modelo anterior">←</button><span>{LAYOUT_PRESETS.findIndex(preset=>preset.id===previewingPreset.id)+1} de {LAYOUT_PRESETS.length}</span><button type="button" onClick={()=>stepPreviewPreset(1)} aria-label="Próximo modelo">→</button></div>
         <div className="cms-layout-preset-preview-actions"><button type="button" className="cms-editor-cancel" onClick={cancelPreviewPreset}>Voltar sem escolher</button><button type="button" className="cms-primary-button" onClick={confirmPreviewPreset}>Confirmar este layout <span>✓</span></button></div>
       </div>}
-      <div className="cms-layout-content-switch"><div className="cms-layout-preview-devices" role="group" aria-label="Conteúdo da prévia">{[['real','Meu conteúdo'],['fill','Completar com exemplos'],['example','Conteúdo de exemplo']].map(([mode,label])=><button key={mode} type="button" aria-pressed={contentMode===mode} className={contentMode===mode?'active':''} onClick={()=>{closeOptionPreview();setContentMode(mode)}}>{label}</button>)}</div>{contentMode!=='real'&&<small role="status">{contentMode==='fill'?'As lacunas são preenchidas com conteúdo fictício. Seu conteúdo é preservado.':'Exemplos fictícios para explorar o modelo.'} Nada disso será publicado.</small>}</div>
+      <div className="cms-layout-canvas-toolbar"><div className="cms-layout-content-switch"><div className="cms-layout-preview-devices" role="group" aria-label="Conteúdo da prévia">{[['real','Meu conteúdo'],['fill','Completar com exemplos'],['example','Conteúdo de exemplo']].map(([mode,label])=><button key={mode} type="button" aria-pressed={contentMode===mode} className={contentMode===mode?'active':''} onClick={()=>{closeOptionPreview();setContentMode(mode)}}>{label}</button>)}</div>{contentMode!=='real'&&<small role="status">{contentMode==='fill'?'Exemplos apenas nas lacunas.':'Conteúdo fictício.'} Só na prévia.</small>}</div>
       <div className="cms-layout-preview-devices" role="group" aria-label="Modo da prévia completa"><button type="button" aria-pressed={visualEditing} className={visualEditing?'active':''} disabled={!canChange||saving} onClick={()=>setVisualEditing(true)}>Editar visualmente</button><button type="button" aria-pressed={!visualEditing} className={!visualEditing?'active':''} onClick={()=>{setVisualEditing(false);closeOptionPreview()}}>Modo visitante</button>{!focusMode&&<button type="button" onClick={enterFocus}>⛶ Editar em foco</button>}</div>
-      <div className="cms-layout-preview-devices" role="group" aria-label="Dispositivo da prévia completa">{Object.entries(PREVIEW_DEVICES).map(([key,device])=><button key={key} type="button" className={previewDevice===key?'active':''} aria-pressed={previewDevice===key} onClick={()=>setPreviewDevice(key)}>{device.label}</button>)}</div>
-      <div className="cms-layout-preview-frame cms-layout-preview-frame-inline cms-layout-preview-frame-scaled" ref={inlinePreviewViewportRef} data-device={previewDevice} data-preview-scale={inlinePreviewScale.toFixed(3)} style={{height:focusMode?undefined:inlinePreviewStageHeight,background:previewCanvasBackground}}><div className="cms-layout-preview-stage cms-layout-preview-stage-inline cms-layout-preview-stage-scaled" style={{width:inlinePreviewStageWidth,height:inlinePreviewStageHeight,background:previewCanvasBackground,marginInline:"auto"}}><iframe key={(previewingPresetId||'draft')} ref={inlinePreviewIframeRef} title={`Prévia completa do portfólio em ${PREVIEW_DEVICES[previewDevice].label}`} src={previewUrl} onLoad={handleInlinePreviewFrameLoad} loading="eager" scrolling="yes" style={{width:previewWidth,height:inlineLogicalHeight,transform:`scale(${inlinePreviewScale})`,transformOrigin:'top left'}}/></div></div>
+      <div className="cms-layout-preview-devices" role="group" aria-label="Dispositivo da prévia completa">{Object.entries(PREVIEW_DEVICES).map(([key,device])=><button key={key} type="button" className={previewDevice===key?'active':''} aria-pressed={previewDevice===key} onClick={()=>setPreviewDevice(key)}>{device.label}</button>)}</div></div>
+      <div className="cms-layout-preview-frame cms-layout-preview-frame-inline cms-layout-preview-frame-scaled" ref={inlinePreviewViewportRef} data-device={previewDevice} data-preview-scale={inlinePreviewScale.toFixed(3)} style={{height:focusMode?undefined:inlinePreviewStageHeight,background:previewCanvasBackground}}><div className="cms-layout-preview-stage cms-layout-preview-stage-inline cms-layout-preview-stage-scaled" style={{width:inlinePreviewStageWidth,height:inlinePreviewStageHeight,background:previewCanvasBackground,marginInline:"auto"}}><iframe key={(previewingPresetId||'draft')} ref={inlinePreviewIframeRef} title={`Prévia completa do portfólio em ${PREVIEW_DEVICES[previewDevice].label}`} src={previewUrl} onLoad={handleInlinePreviewFrameLoad} loading="eager" scrolling="yes" style={{width:inlineLogicalWidth,height:inlineLogicalHeight,transform:adaptiveDesktop?'none':`scale(${inlinePreviewScale})`,transformOrigin:'top left'}}/></div></div>
       <p className="cms-layout-preview-caption">Largura ajustada automaticamente ({Math.round(inlinePreviewScale*100)}%). Role para cima e para baixo para percorrer todo o portfólio.</p>
     </section>
     

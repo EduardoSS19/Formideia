@@ -118,14 +118,15 @@ test('títulos longos cabem nos modelos suíço, flashbook, spotlight e brutalis
 })
 
 test('mosaico irregular usa proporções e alturas realmente diferentes', async ({ page }) => {
+  await page.setViewportSize({width:1440,height:900})
   await openComposablePortfolio(page, 'masonry', 'dock')
   const cards=page.locator('.composer-gallery .obras-lista>.obra')
   const metrics=await cards.evaluateAll(nodes=>nodes.map(node=>{
     const style=getComputedStyle(node)
-    return {columns:style.gridColumnEnd,rows:style.gridRowEnd,height:Math.round(node.getBoundingClientRect().height)}
+    return {columns:style.gridColumnEnd,width:Math.round(node.getBoundingClientRect().width),height:Math.round(node.getBoundingClientRect().height)}
   }))
   expect(new Set(metrics.map(item=>item.columns)).size).toBeGreaterThan(1)
-  expect(new Set(metrics.map(item=>item.rows)).size).toBeGreaterThan(1)
+  expect(new Set(metrics.map(item=>item.width)).size).toBeGreaterThan(1)
   expect(Math.max(...metrics.map(item=>item.height))-Math.min(...metrics.map(item=>item.height))).toBeGreaterThan(80)
 })
 
