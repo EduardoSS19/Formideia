@@ -1328,3 +1328,12 @@
 /* The sticky dashboard header must not cover controls after scrolling out of a model card. */
 .cms-layout-page:not(.cms-layout-focus-mode) :is(.cms-layout-workspace-nav button,.cms-layout-option,.cms-layout-palette,.cms-layout-color-field){scroll-margin-block:110px 24px}
 .cms-layout-page:not(.cms-layout-focus-mode) .cms-layout-workspace-nav{scroll-margin-top:110px}
+
+.cms-model-preview-shell{min-width:0;display:grid;gap:8px}
+.cms-model-rendered-card>.cms-model-capture{display:block;width:100%;height:100%;object-fit:contain;background:var(--cms-panel-2,#262a24)}
+.cms-model-capture-controls{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.cms-model-capture-controls button{font:inherit;font-size:11px;padding:7px 9px;border:1px solid var(--cms-line);border-radius:7px;background:transparent;color:var(--cms-text);cursor:pointer;min-height:32px}
+.cms-model-capture-controls button[aria-pressed=true]{border-color:var(--cms-focus,#b6c58d);color:var(--cms-focus,#b6c58d);background:var(--cms-panel-2,#262a24)}
+.cms-model-capture-nav{flex:1 1 100%;min-width:0;display:flex;align-items:center;gap:8px}
+.cms-model-capture-nav button{flex:none;min-width:36px}
+.cms-model-capture-nav span{min-width:0;flex:1;overflow-wrap:anywhere;text-align:center;font-size:11px;color:var(--cms-muted)}

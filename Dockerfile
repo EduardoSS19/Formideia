@@ -7,6 +7,16 @@ COPY index.html vite.config.js ./
 COPY src ./src
 RUN npm run build
 
+# The browser exists only in this build stage. Production serves small JPEGs.
+FROM mcr.microsoft.com/playwright:v1.56.1-noble AS model-preview-build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci && npm install --no-save --package-lock=false @playwright/test@1.56.1
+COPY index.html vite.config.js ./
+COPY src ./src
+COPY scripts/generate-model-previews.mjs ./scripts/generate-model-previews.mjs
+RUN mkdir -p /app/model-previews && node scripts/generate-model-previews.mjs /app/model-previews
+
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -16,6 +26,7 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . ./
 COPY --from=frontend-build /app/dist ./frontend/dist
+COPY --from=model-preview-build /app/model-previews ./frontend/dist/model-previews
 # Build static files with the same manifest-based storage used in production.
 # Dummy Cloudinary values satisfy the production settings check; collectstatic
 # writes local static assets and does not upload media.

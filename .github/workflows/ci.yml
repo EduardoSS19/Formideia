@@ -61,6 +61,8 @@ jobs:
               - 'package.json'
               - 'package-lock.json'
               - 'vite.config.*'
+              - 'scripts/generate-model-previews.mjs'
+              - 'Dockerfile'
             cms:
               - 'src/cms/CmsContentManager.jsx'
               - 'src/cms/CmsWorkEditor.jsx'
@@ -235,6 +237,13 @@ jobs:
           test -n "$PLAYWRIGHT_TEST_PACKAGE"
           mkdir -p node_modules/@playwright
           ln -s "$(dirname "$PLAYWRIGHT_TEST_PACKAGE")" node_modules/@playwright/test
+
+      - name: Generate and validate real model captures
+        if: needs.changes.outputs.cms == 'true' || github.event_name == 'workflow_dispatch'
+        timeout-minutes: 5
+        env:
+          STRICT_MODEL_PREVIEWS: "1"
+        run: node scripts/generate-model-previews.mjs public/model-previews
 
       - name: Run CMS browser tests
         if: ${{ success() && (needs.changes.outputs.cms == 'true' || github.event_name == 'workflow_dispatch') }}
