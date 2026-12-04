@@ -111,7 +111,11 @@ export function PageRenderer({ pages = [], data, preview = false, renderCustomSe
   const navigationMode=data.layout?.navigation_mode||'curtain'
   const path = window.location.pathname.replace(/^\/+|\/+$/g, '')
   const publishedPages = pages.filter(page => page.published !== false)
-  const activePage = publishedPages.find(page => page.slug === path) || (!path ? publishedPages.find(page => page.slug === 'inicio') || publishedPages[0] : null)
+  const params=new URLSearchParams(window.location.search)
+  const previewPageId=preview?params.get('layout_preview_page'):null
+  const editablePreview=preview&&params.has('layout_preview_live')&&window.parent!==window
+  const previewPage=(editablePreview?pages:publishedPages).find(page=>page.id===previewPageId)
+  const activePage = previewPage || publishedPages.find(page => page.slug === path) || (!path ? publishedPages.find(page => page.slug === 'inicio') || publishedPages[0] : null)
   if (!activePage) return <main className="composer-site composer-not-found"><h1>Esta página não existe.</h1><a href={preview?'/'+window.location.search:'/'}>Voltar ao início</a></main>
   const profile = data.sobre || {}
   const modular=data.layout?.page_schema?.engine==='modular'
