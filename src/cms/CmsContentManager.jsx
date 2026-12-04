@@ -1,3 +1,4 @@
+import { useCmsDraftGuard } from './useCmsDraftGuard.js'
 import { useCallback, useEffect, useState } from 'react'
 import { useCmsConfirm } from './useCmsConfirm.jsx'
 
@@ -197,6 +198,7 @@ export function CmsContentManager() {
   const current = TYPES.find(item => item.id === type)
   const canEdit = permissions.canAdd || permissions.canChange
   const formHasChanges = JSON.stringify(form) !== JSON.stringify(initialForm)
+  useCmsDraftGuard(formHasChanges || files.length > 0, saving)
 
   return (
     <section className="cms-content-manager">
@@ -204,7 +206,7 @@ export function CmsContentManager() {
         <div><p className="cms-eyebrow">ELEMENTOS COMPLEMENTARES DO SITE</p><h1>Conteúdo complementar<span>.</span></h1><p>Esta área não cadastra obras: ela controla os links do rodapé, a seção Referências e as imagens de fundo do portfólio.</p></div>
       </header>
       <nav className="cms-content-tabs" aria-label="Tipos de conteúdo">
-        {TYPES.map(item => <button type="button" key={item.id} className={type === item.id ? 'active' : ''} onClick={() => { setItems([]); setType(item.id) }}>{item.label}</button>)}
+        {TYPES.map(item => <button type="button" key={item.id} className={type === item.id ? 'active' : ''} aria-current={type===item.id?'page':undefined} onClick={async () => { if(item.id===type||saving)return; if((formHasChanges||files.length)&&!(await confirm({title:'Trocar tipo de conteúdo?',message:'As alterações ainda não salvas serão descartadas.',confirmLabel:'Trocar e descartar',variant:'danger'})))return; setItems([]); setType(item.id) }}>{item.label}</button>)}
       </nav>
       <div className="cms-content-intro"><div><h2>{current.title}</h2><p>{current.description}</p></div><span>{items.length} {items.length === 1 ? 'item' : 'itens'}</span></div>
       {permissions.canChange && <p className="cms-sortable-hint">⠿ Arraste os itens para alterar a ordem em que aparecem no site. As setas também continuam disponíveis.</p>}
