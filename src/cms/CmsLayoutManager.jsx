@@ -18,7 +18,7 @@ const EDITOR_HINTS=[
  {title:'Veja como o visitante vê',body:'Use Modo visitante e os dispositivos na barra inferior para revisar o resultado.'},
  {title:'Experimente sem medo',body:'Desfaça mudanças ou consulte o histórico. Só Salvar design publica seu rascunho.'}
 ]
-const WORKSPACE_ICONS={models:<><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M10 9v12"/></>,identity:<><circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 8h5M12 16h5"/></>,composition:<><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/></>,experience:<><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M9 14h6m-3-3 3 3-3 3"/></>,content:<><path d="m3 7 9-4 9 4-9 4-9-4Zm0 5 9 4 9-4M3 17l9 4 9-4"/></>,history:<><path d="M3 12a9 9 0 1 1 3 6.7M3 5v7h7m2-5v5l4 2"/></></>}
+const WORKSPACE_ICONS={models:<><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M10 9v12"/></>,identity:<><circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 8h5M12 16h5"/></>,composition:<><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/></>,experience:<><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M9 14h6m-3-3 3 3-3 3"/></>,content:<><path d="m3 7 9-4 9 4-9 4-9-4Zm0 5 9 4 9-4M3 17l9 4 9-4"/></>,history:<><path d="M3 12a9 9 0 1 1 3 6.7M3 5v7h7m2-5v5l4 2"/></>}
 function WorkspaceIcon({id}){return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{WORKSPACE_ICONS[id]}</svg>}
 
 function draftHistory(state,action){
