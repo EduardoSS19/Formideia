@@ -9,13 +9,21 @@ const SECTION_TYPES = new Set(['hero','about','gallery','featured-work','rich-te
 const text = (value, fallback = '') => typeof value === 'string' ? value : fallback
 
 function Section({ section, data, preview, galleryMode, onGalleryModeChange, renderCustomSection }) {
-  const settings = section.settings || {}
+  const rawSettings=section.settings||{}
+  const settings={...rawSettings}
+  if(preview&&data.previewContentMode!=='real'){
+    const fill=(key,value)=>{if(data.previewContentMode==='example'||!String(settings[key]||'').trim())settings[key]=value}
+    if(section.type==='rich-text'){fill('title','Notas de exemplo');fill('body','Texto fictício para experimentar a composição e a leitura desta seção. Substitua pelo seu conteúdo quando desejar.')}
+    if(section.type==='image'){fill('image_url',data.categorias?.flatMap(category=>category.obras||[]).find(work=>work.imagem)?.imagem||'');fill('caption','Imagem de exemplo')}
+    if(section.type==='gallery'&&data.previewContentMode==='example')delete settings.category_key
+  }
   const categories = data.categorias || []
   const works = categories.flatMap(category => (category.obras || []).map(work => ({ ...work, categoria: category })))
   const category = categories.find(item => item.chave === settings.category_key)
   const custom = (data.layout?.custom_sections || []).find(item => item.id === settings.custom_section_id) || (section.type === 'tattoo-flash' ? (data.layout?.custom_sections || []).find(item => item.type === 'tattoo-flash') : null)
   const savedItems = Array.isArray(section.items) ? section.items : []
-  const items = savedItems.length ? savedItems : custom?.items?.length ? custom.items : preview ? (data.previewSectionExamples?.[section.type] || []) : []
+  const useExampleItems=preview&&data.previewContentMode!=='real'&&(data.previewContentMode==='example'||(!savedItems.length&&!custom?.items?.length))
+  const items = useExampleItems ? (data.previewSectionExamples?.[custom?.type||section.type]||[]) : savedItems.length?savedItems:custom?.items||[]
   const contentWidth=settings.width||data.layout?.content_width||'standard'
   const sectionAlignment=settings.align||(section.type==='hero'?data.layout?.hero_alignment:'left')||'left'
   const widths={compact:'760px',narrow:'760px',standard:'1180px',wide:'1600px',full:'100%',edge:'100%'}

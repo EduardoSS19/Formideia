@@ -424,6 +424,28 @@ function getLayoutPreviewDemo(layout = {}, previewPresetId = null) {
   }
 }
 
+// Preview-only projection. The raw API content is retained separately and never
+// passed to the CMS save endpoint. Only absent display fields are supplemented.
+function projectPreviewContent(original, demo, mode) {
+  if(mode==='real'||!demo)return {...original,previewContentMode:'real',previewSectionExamples:null}
+  if(mode==='example')return {categorias:demo.categorias,referencias:demo.referencias,frames:demo.frames,redes:demo.redes,sobre:demo.sobre,marca:demo.marca,previewContentMode:'example',previewSectionExamples:demo.sectionExamples}
+  const missing=value=>value==null||(typeof value==='string'&&!value.trim())
+  const profile={...(original.sobre||{})}
+  for(const field of ['nome','frase','bio','foto'])if(missing(profile[field]))profile[field]=demo.sobre?.[field]||''
+  const samples=demo.categorias.flatMap(category=>category.obras||[])
+  const categories=original.categorias?.length?original.categorias.map((category,index)=>{
+    if(!category.obras?.length)return {...category,obras:(demo.categorias[index%Math.max(1,demo.categorias.length)]?.obras||samples).map(work=>({...work,titulo:'Exemplo · '+work.titulo}))}
+    return {...category,obras:category.obras.map((work,workIndex)=>{
+      const sample=samples[workIndex%samples.length]||{}
+      const next={...work}
+      if(missing(work.imagem)&&!work.imagens?.length&&!work.videos?.length&&!work.youtube&&!work.video&&!work.midias?.length)next.imagem=sample.imagem||''
+      if(missing(work.descricao))next.descricao='Descrição de exemplo para visualizar o espaço do texto.'
+      return next
+    })}
+  }):demo.categorias.map(category=>({...category,titulo:'Exemplo · '+category.titulo}))
+  return {...original,categorias:categories,sobre:profile,referencias:original.referencias?.length?original.referencias:demo.referencias,previewContentMode:'fill',previewSectionExamples:demo.sectionExamples}
+}
+
 const perfilInicial = {
   nome: 'Nome da artista',
   frase: 'Arte · Pesquisa · Experimentação',
@@ -477,7 +499,7 @@ const PREVIEW_SECTION_EXAMPLES = {
   ],
 }
 
-function PortfolioCustomSections({ sections = [], preview = false, examples = null }) {
+function PortfolioCustomSections({ sections = [], preview = false, examples = null, contentMode = 'real' }) {
   const metaFields = {
     exhibitions:['venue','location','format'],process:['stage','technique','materials'],services:['format','price','duration'],
     press:['publication','author','period'],testimonials:['author','role','project'],'tattoo-flash':['size','placement','price','status'],
@@ -486,13 +508,14 @@ function PortfolioCustomSections({ sections = [], preview = false, examples = nu
   }
   const labels = {venue:'Espaço',location:'Local',format:'Formato',stage:'Etapa',technique:'Técnica',materials:'Materiais',price:'Investimento',duration:'Prazo',publication:'Publicação',author:'Autoria',role:'Função',project:'Projeto',size:'Tamanho',placement:'Local',status:'Disponibilidade',step:'Etapa',channel:'Contato',response_time:'Retorno',policy:'Orientação',healing_time:'Cicatrização',city:'Cidade',studio:'Estúdio',dates:'Datas',specialties:'Especialidades',instagram:'Instagram',period:'Período'}
   return sections.filter(section => section && section.title && Array.isArray(section.items) && (section.items.length || preview)).map(section => {
-    const items = section.items.length ? section.items : (preview ? examples?.[section.type] || PREVIEW_SECTION_EXAMPLES[section.type] || [] : [])
+    const usingExamples=preview&&contentMode!=='real'&&(contentMode==='example'||!section.items.length)
+    const items = usingExamples ? examples?.[section.type] || PREVIEW_SECTION_EXAMPLES[section.type] || [] : section.items
     const design = section.design || {}
     const defaultLayouts = {exhibitions:'timeline',process:'steps',services:'cards',press:'list',testimonials:'quotes','tattoo-flash':'flash-grid','tattoo-booking':'steps','healed-work':'gallery','guest-spots':'agenda','studio-team':'team-grid'}
     const layout = design.layout || defaultLayouts[section.type] || 'cards'
     return (
-      <section className={'secao portfolio-custom-section section-'+section.type+' section-layout-'+layout+' section-density-'+(design.density||'comfortable')} id={section.id} key={section.id} data-columns={design.columns||'2'} data-image-ratio={design.image_ratio||'landscape'} data-preview-example={preview && !section.items.length ? 'true' : undefined}>
-        <header className="secao-cabecalho visivel"><span className="secao-indice">{preview ? 'EXEMPLO DE CONTEÚDO' : 'PORTFÓLIO'}</span><h2>{section.title}</h2><span className="secao-contagem">{String(items.length).padStart(2,'0')} itens</span></header>
+      <section className={'secao portfolio-custom-section section-'+section.type+' section-layout-'+layout+' section-density-'+(design.density||'comfortable')} id={section.id} key={section.id} data-columns={design.columns||'2'} data-image-ratio={design.image_ratio||'landscape'} data-preview-example={usingExamples ? 'true' : undefined}>
+        <header className="secao-cabecalho visivel"><span className="secao-indice">{usingExamples ? 'EXEMPLO DE CONTEÚDO' : 'PORTFÓLIO'}</span><h2>{section.title}</h2><span className="secao-contagem">{String(items.length).padStart(2,'0')} itens</span></header>
         {section.intro && <p className="portfolio-custom-intro">{section.intro}</p>}
         <div className="portfolio-custom-grid">
           {items.map((item,index)=>{
@@ -631,29 +654,14 @@ export default function App() {
       const previewGalleryMode = LAYOUT_PREVIEW_CHOICES.presentation_mode.includes(event.data.previewMode)
         ? event.data.previewMode
         : safeSettings.presentation_mode
+      const requestedMode=['real','fill','example'].includes(event.data.previewContentMode)?event.data.previewContentMode:null
       const isPresetDemo = previewRoute && (event.data.previewDemo === true || (event.data.previewDemo !== false && (Boolean(event.data.previewPresetId) || (Array.isArray(safeSettings.custom_sections) && safeSettings.custom_sections.length > 0))))
-      if (isPresetDemo && !layoutPreviewOriginalContentRef.current) {
-        const original = conteudoAtualRef.current
-        layoutPreviewOriginalContentRef.current = {
-          categorias: original.categorias, referencias: original.referencias, frames: original.frames,
-          redes: original.redes, sobre: original.sobre, previewSectionExamples: original.previewSectionExamples, marca: original.marca,
-        }
-      }
-      // Captura e limpa o snapshot fora de setState. Nenhum efeito colateral
-      // deve ocorrer dentro do updater, pois o React pode repeti-lo em StrictMode.
-      const originalContent = previewRoute && !isPresetDemo ? layoutPreviewOriginalContentRef.current : null
-      if (originalContent) layoutPreviewOriginalContentRef.current = null
+      const mode=requestedMode||(isPresetDemo?'example':event.data.previewDemo===false?'real':null)
+      const originalContent=layoutPreviewOriginalContentRef.current
       setConteudo(current => {
         const nextLayout = { ...(event.data.snapshot === true ? DEFAULT_LAYOUT_SETTINGS : current.layout), ...safeSettings, ...(previewRoute && previewGalleryMode ? { preview_gallery_mode: previewGalleryMode } : {}) }
-        const demo = isPresetDemo ? getLayoutPreviewDemo(nextLayout, event.data.previewPresetId) : null
-        return {
-          ...current,
-          ...(originalContent || (demo ? {
-            categorias: demo.categorias, referencias: demo.referencias, frames: demo.frames,
-            redes: demo.redes, sobre: demo.sobre, previewSectionExamples: demo.sectionExamples, marca: demo.marca,
-          } : {})),
-          layout: nextLayout,
-        }
+        const projection=mode&&originalContent?projectPreviewContent(originalContent,mode==='real'?null:getLayoutPreviewDemo(nextLayout,event.data.previewPresetId),mode):{}
+        return {...current,...projection,layout:nextLayout}
       })
       const previewMode = event.data.previewMode
       if (LAYOUT_PREVIEW_CHOICES.presentation_mode.includes(previewMode)) setModoGaleria(previewMode)
@@ -810,16 +818,17 @@ export default function App() {
       .then(data => {
         const previewSettings = { ...DEFAULT_LAYOUT_SETTINGS, ...(data.layout || {}), ...(layoutPreview || {}) }
         const demoContent = params.has('layout_preview') && !params.has('layout_preview_live') && (!params.has('layout_preview_compact') || (!data.sobre && !data.categorias?.length)) ? getLayoutPreviewDemo(previewSettings) : null
-        setConteudo(atual => ({
-          categorias: demoContent ? demoContent.categorias : Array.isArray(data.categorias) ? data.categorias : [],
-          referencias: demoContent ? demoContent.referencias : Array.isArray(data.referencias) ? data.referencias : [],
-          frames: demoContent ? demoContent.frames : Array.isArray(data.frames) ? data.frames : [],
-          redes: demoContent ? demoContent.redes : Array.isArray(data.redes) ? data.redes : [],
-          previewSectionExamples: demoContent ? demoContent.sectionExamples : null,
-          sobre: demoContent ? demoContent.sobre : data.sobre && typeof data.sobre.bio === 'string' ? data.sobre : null,
-          marca: demoContent ? '' : data.marca || '',
-          layout: { ...DEFAULT_LAYOUT_SETTINGS, ...(data.layout || {}), ...(layoutPreview || {}) },
-        }))
+        const original={
+          categorias:Array.isArray(data.categorias)?data.categorias:[],
+          referencias:Array.isArray(data.referencias)?data.referencias:[],
+          frames:Array.isArray(data.frames)?data.frames:[],
+          redes:Array.isArray(data.redes)?data.redes:[],
+          sobre:data.sobre&&typeof data.sobre==='object'?data.sobre:null,
+          marca:data.marca||'',
+          previewSectionExamples:null,
+        }
+        layoutPreviewOriginalContentRef.current=original
+        setConteudo(atual=>({...atual,...projectPreviewContent(original,demoContent,demoContent?'example':'real'),layout:previewSettings}))
         const layout = { ...DEFAULT_LAYOUT_SETTINGS, ...(data.layout || {}), ...(layoutPreview || {}) }
         setModoGaleria(layout.default_gallery_view)
         setTema(layout.default_theme)
@@ -1073,9 +1082,9 @@ export default function App() {
   if (layout.page_schema?.version === 1 && Array.isArray(layout.page_schema.pages) && layout.page_schema.pages.length) {
     return (
       <div className="site-shell composer-shell" {...layoutAttributes}>
-        {isLayoutPreview && !isCompactLayoutPreview && <div className="layout-preview-banner" role="status">PRÉVIA DE COMPOSIÇÃO · alterações ainda não salvas</div>}
+        {isLayoutPreview && !isCompactLayoutPreview && <div className="layout-preview-banner" role="status">PRÉVIA DE COMPOSIÇÃO · {conteudo.previewContentMode==='fill'?'conteúdo real + exemplos':conteudo.previewContentMode==='example'?'conteúdo fictício':'meu conteúdo'} · não publicado</div>}
         <FundoFantasma frames={conteudo.frames} />
-        <PageRenderer pages={layout.page_schema.pages} data={{...conteudo, sobre, layout}} preview={isLayoutPreview} renderCustomSection={(section,id)=><PortfolioCustomSections key={id} sections={[{...section,id}]} preview={isLayoutPreview} examples={conteudo.previewSectionExamples}/>}/>
+        <PageRenderer pages={layout.page_schema.pages} data={{...conteudo, sobre, layout}} preview={isLayoutPreview} renderCustomSection={(section,id)=><PortfolioCustomSections key={id} sections={[{...section,id}]} preview={isLayoutPreview} examples={conteudo.previewSectionExamples} contentMode={conteudo.previewContentMode}/>}/>
         {visualEditing&&isLayoutPreview&&<VisualEditor layout={layout}/>}
       </div>
     )
@@ -1122,7 +1131,7 @@ export default function App() {
         ))
       )}
       {layout.show_references !== false && referencias.length > 0 && <Referencias referencias={referencias} />}
-      <PortfolioCustomSections sections={layout.custom_sections || []} preview={isLayoutPreview} examples={conteudo.previewSectionExamples} />
+      <PortfolioCustomSections sections={layout.custom_sections || []} preview={isLayoutPreview} examples={conteudo.previewSectionExamples} contentMode={conteudo.previewContentMode} />
       {isLayoutPreview && layout.show_references === false && <div id="Referências" className="layout-preview-hidden-anchor" aria-hidden="true" hidden style={{display:'none'}} />}
       {layout.show_contact !== false && <Contato endpoint={sobre.formulario} email={sobre.email} demoMode={isLayoutPreview} />}
       <Footer nome={sobre.nome} instagram={sobre.instagram} email={sobre.email} redes={conteudo.redes} />

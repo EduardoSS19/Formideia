@@ -27,3 +27,8 @@
 .visual-editor-structure-actions>.visual-editor-actions{margin:0}
 .visual-editor-structure-actions>button{font-size:12px}
 @media(max-width:760px){.visual-editor-panel{height:55dvh;max-height:55dvh}}
+
+.visual-editor-panel .visual-option-group{border:1px solid #495346;border-radius:7px;margin:5px 0;padding:8px}
+.visual-editor-panel .visual-option-group>summary{cursor:pointer;font-size:12px;font-weight:650}
+.visual-editor-panel .visual-option-group>summary small{display:block;margin:3px 0 0 15px;font-weight:400;color:#b4c0ae}
+.visual-editor-panel .visual-option-group fieldset{margin:8px 0 0}

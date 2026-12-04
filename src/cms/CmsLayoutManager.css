@@ -949,3 +949,26 @@
  .cms-layout-focus-mode .cms-layout-inline-preview .cms-layout-preview-heading{display:none}
  .cms-layout-focus-mode .cms-layout-preview-devices button{font-size:11px;padding:6px 8px}
 }
+
+/* A single content choice, available even when no preset has been selected. */
+.cms-layout-content-switch{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.cms-layout-content-switch>.cms-layout-preview-devices{margin:0;flex-wrap:wrap}
+.cms-layout-content-switch>small{color:var(--cms-muted,#aaa99f);font-size:11px;line-height:1.4}
+.cms-layout-focus-mode .cms-layout-content-switch{flex:0 0 auto}
+.cms-layout-focus-mode .cms-layout-content-switch>small{flex:1;min-width:min(200px,100%)}
+.cms-layout-focus-mode .cms-layout-workspace-nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.cms-layout-focus-mode .cms-layout-workspace-nav button{padding:8px;min-height:36px}
+.cms-layout-focus-mode .cms-layout-workspace-nav button strong{font-size:11px}
+.cms-layout-focus-mode .cms-layout-field{padding:0 10px 8px;border-radius:9px}
+.cms-layout-focus-mode .cms-layout-field legend{width:100%;padding:0}
+.cms-layout-field-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;padding:8px 0;background:none;border:0;color:var(--cms-text,#f2f0e8);font:600 12px/1.4 inherit;text-align:left;cursor:pointer}
+.cms-layout-field-toggle span:first-child{display:grid;gap:3px}
+.cms-layout-field-toggle small{font-weight:400;color:var(--cms-muted,#aaa99f);font-size:11px}
+.cms-layout-field-toggle:focus-visible{outline:2px solid var(--cms-focus,#b6c58d)}
+.cms-layout-focus-mode .cms-layout-field>div[hidden]{display:none!important}
+.cms-layout-focus-mode .cms-layout-group-fields{gap:6px}
+.cms-layout-focus-mode .cms-layout-field-group>.cms-layout-group-heading p{display:none}
+.cms-layout-focus-mode .cms-layout-preset-copy p{font-size:11px;line-height:1.4}
+.cms-layout-focus-mode .cms-layout-preset-tags{display:none}
+.cms-layout-focus-mode .cms-layout-preset-grid{gap:8px}
+@media(max-width:760px){.cms-layout-content-switch>small{font-size:10px}.cms-layout-content-switch .cms-layout-preview-devices button{white-space:normal;flex:1;min-width:0}}
