@@ -455,7 +455,9 @@ test('modelos prontos alteram somente a direção visual e não criam conteúdo 
   await expect.poll(()=>savedSettings?.presentation_mode).toBe('tattoo-book')
   expect(savedSettings.gallery_view_count).toBe('1')
   expect(savedSettings.gallery_secondary_mode).not.toBe('tattoo-book')
-  expect(savedSettings.page_schema.pages[0].sections.map(section => section.type)).toContain('gallery')
+  expect(savedSettings.page_schema.pages[0].sections.map(section => section.type)).toContain('tattoo-flash')
+  expect(savedSettings.page_schema.pages[0].sections.map(section => section.type)).not.toContain('gallery')
+  expect(savedSettings.page_schema.pages[0].sections.every(section=>!section.items?.length)).toBe(true)
   expect(savedSettings.custom_sections).toEqual([])
 })
 
@@ -526,7 +528,7 @@ test('selecionar um modelo substitui as opções antigas pelas configurações c
   const experience = page.locator('.cms-layout-field-group').filter({ has: page.getByRole('heading', { name: 'Experiência do visitante' }) })
   await expect(experience.getByLabel('Grid suíço')).toBeChecked()
   await expect(experience.getByLabel('Uma experiência')).toBeChecked()
-  await expect(experience.getByLabel('Índice editorial')).toBeChecked()
+  await expect(experience.locator('input[name="navigation_mode"][value="topbar"]')).toBeChecked()
   await expect(experience.getByLabel('Claro')).toBeChecked()
 
   await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /^Conteúdo/ }).click()
@@ -585,7 +587,7 @@ test('voltar aos modelos após personalizar continua atualizando a prévia compl
     await tabs.getByRole('button',{name:/Modelos/}).click()
     await page.locator('.cms-layout-preset-card').filter({hasText:title}).getByRole('button',{name:/Visualizar modelo/}).click()
     await expect(frame.locator('.composer-site')).toHaveAttribute('data-gallery-mode',mode)
-    await expect(frame.locator('.composer-gallery')).toBeVisible()
+    await expect(frame.locator(mode==='tattoo-book'?'#block-tattoo-flash':'.composer-gallery')).toBeVisible()
     await inline.getByRole('button',{name:'Confirmar este layout'}).click()
     await expect(frame.locator('.composer-site')).toHaveAttribute('data-gallery-mode',mode)
     await expect(frame.locator('.composer-hero h1')).toHaveText('Luli Becker')
