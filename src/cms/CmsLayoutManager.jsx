@@ -803,13 +803,15 @@ export function CmsLayoutManager(){
           if(item.id!==pageId)return item
           const sections=[...item.sections],index=sections.findIndex(s=>s.id===sectionId)
           if(action==='add'&&sections.length<40){
+            if(['before','after'].includes(message.position)&&index<0)return item
+            const insertAt=index<0?sections.length:index+(message.position==='before'?0:1)
             const initial=SITE_BLOCKS[value]?{title:SITE_BLOCKS[value].title,layout:SITE_BLOCKS[value].layout}:value==='rich-text'?{title:'Novo texto',body:''}:value==='image'?{caption:'Nova imagem'}:{}
             const template=SECTION_TEMPLATES.find(item=>item.type===value)
             if(template&&value!=='tattoo-flash'){
               if(customSections.length>=10)return item
               customSections.push({id:newId,type:template.type,title:template.title,intro:'',design:{layout:SECTION_DESIGNS[template.type]?.[0]?.[0]||'cards',columns:'2',image_ratio:'landscape',density:'comfortable'},items:[]})
-              sections.splice(index<0?sections.length:index+1,0,{id:newId,type:'custom',settings:{custom_section_id:newId}})
-            }else sections.splice(index<0?sections.length:index+1,0,{id:newId,type:value,settings:{...initial,...(ADAPTIVE_VARIANTS[value]?.some(([id])=>id===message.variant)?{layout:message.variant}:{})}})
+              sections.splice(insertAt,0,{id:newId,type:'custom',settings:{custom_section_id:newId}})
+            }else sections.splice(insertAt,0,{id:newId,type:value,settings:{...initial,...((ADAPTIVE_VARIANTS[value]?.some(([id])=>id===message.variant)||SITE_BLOCKS[value]?.layouts.includes(message.variant))?{layout:message.variant}:{})}})
           }else if(action==='duplicate'&&index>=0&&sections.length<40){
             const copy={...structuredClone(sections[index]),id:newId}
             const original=customSections.find(item=>item.id===copy.settings?.custom_section_id)
