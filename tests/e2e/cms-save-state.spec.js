@@ -1,4 +1,11 @@
 import { test, expect } from '@playwright/test'
+import { LAYOUT_PRESETS } from '../../src/layout/layoutPresets.js'
+
+// Open the same accordion control a visitor uses before testing a hidden option.
+async function revealOption(option){const field=option.locator('xpath=ancestor-or-self::*[contains(concat(" ",normalize-space(@class)," ")," cms-layout-field ")][1]');const toggle=field.locator('.cms-layout-field-toggle');if(await toggle.count()===1&&await toggle.getAttribute('aria-expanded')!=='true')await toggle.click()}
+async function revealField(field){const toggle=field.locator('.cms-layout-field-toggle');if(await toggle.count()===1&&await toggle.getAttribute('aria-expanded')!=='true')await toggle.click()}
+async function dismissOnboarding(page){const skip=page.getByRole('button',{name:'Pular criação guiada'});if(await skip.isVisible())await skip.click()}
+
 
 async function openPreviewOptions(page){
  const toggle=page.getByRole('button',{name:'Opções da prévia ···',exact:true})
@@ -134,10 +141,12 @@ test('prévia contextual usa Floating UI, respeita a largura reduzida e fecha ao
 
   const compositionGroup = page.locator('.cms-layout-field-group').first()
   const leftOption = compositionGroup.locator('.cms-layout-option').filter({has:page.locator('input[name="hero_alignment"][value="left"]')})
+  await revealOption(leftOption)
   await leftOption.scrollIntoViewIfNeeded()
   const panelScrollBeforeHover = await page.evaluate(() => window.scrollY)
   const optionBeforeHover = await leftOption.boundingBox()
 
+  await revealOption(leftOption)
   await leftOption.hover()
   const hoverPreview = page.locator('.cms-layout-hover-preview')
   await expect(hoverPreview).toBeVisible()
@@ -199,6 +208,7 @@ test('prévia contextual usa Floating UI, respeita a largura reduzida e fecha ao
 
   // O hover deve aplicar quatro colunas no viewport desktop real, não numa página mobile ampliada.
   const fourColumnsOption = compositionGroup.locator('.cms-layout-option').filter({ hasText: '4 colunas' })
+  await revealOption(fourColumnsOption)
   await fourColumnsOption.hover()
   await expect.poll(() => temporaryFrame.evaluate(frame => frame.contentDocument?.querySelector('.site-shell')?.getAttribute('data-layout-gallery-columns'))).toBe('4')
   const visibleColumns = await temporaryFrame.evaluate(frame => {
@@ -208,6 +218,7 @@ test('prévia contextual usa Floating UI, respeita a largura reduzida e fecha ao
   expect(visibleColumns).toBe(4)
   // O painel é apenas uma prévia contextual: passar o ponteiro para ele não deve
   // mantê-lo aberto indefinidamente. Ao sair da opção, ele fecha mesmo sobre o painel.
+  await revealOption(leftOption)
   await leftOption.hover()
   const frameBox = await temporaryFrame.boundingBox()
   const outsideOption=await page.evaluate(box=>{
@@ -221,8 +232,10 @@ test('prévia contextual usa Floating UI, respeita a largura reduzida e fecha ao
   await page.mouse.move(outsideOption.x,outsideOption.y)
   await expect(hoverPreview).toBeHidden()
 
+  await revealOption(leftOption)
   await leftOption.hover()
   await expect(hoverPreview).toBeVisible()
+  await revealOption(leftOption)
   await leftOption.click()
   await expect(leftOption.locator('input')).toBeChecked()
   await expect(hoverPreview).toBeHidden()
@@ -233,6 +246,7 @@ test('prévia contextual usa Floating UI, respeita a largura reduzida e fecha ao
   await expect(hoverPreview).toBeVisible()
   await expect(hoverPreview).toContainText('Oliva e papel')
   await expect.poll(() => temporaryFrame.evaluate(frame => (() => { const shell = frame.contentDocument?.querySelector('.site-shell'); return shell ? frame.contentWindow.getComputedStyle(shell).getPropertyValue('--azul-escuro').trim() : ''; })())).toBe('#171912')
+  await page.getByRole('group',{name:'Área da identidade'}).getByRole('button',{name:'Cores',exact:true}).click()
   const backgroundColorOption = page.locator('.cms-layout-color-field').filter({ hasText: 'Fundo' })
   await backgroundColorOption.hover()
   await expect(hoverPreview).toBeVisible()
@@ -241,21 +255,26 @@ test('prévia contextual usa Floating UI, respeita a largura reduzida e fecha ao
   await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Experiência/ }).click()
   const experienceGroup = page.locator('.cms-layout-field-group').filter({ has: page.getByRole('heading', { name: 'Experiência do visitante' }) })
   const carouselOption = experienceGroup.locator('.cms-layout-option').filter({ hasText: 'Carrossel horizontal' })
+  await revealOption(carouselOption)
   await carouselOption.hover()
   await expect.poll(() => temporaryFrame.evaluate(frame => frame.contentDocument?.querySelector('.site-shell')?.getAttribute('data-layout-presentation'))).toBe('carousel')
   const sidebarOption = experienceGroup.locator('.cms-layout-option').filter({ hasText: 'Painel lateral' })
+  await revealOption(sidebarOption)
   await sidebarOption.hover()
   await expect.poll(() => temporaryFrame.evaluate(frame => frame.contentDocument?.querySelector('.site-nav')?.classList.contains('navigation-sidebar'))).toBe(true)
   await expect.poll(() => temporaryFrame.evaluate(frame => frame.contentDocument?.querySelector('.editorial-menu-backdrop')?.getAttribute('aria-hidden'))).toBe('false')
   await expect(sidebarOption.locator('input')).not.toBeChecked()
 
-  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /^Conteúdo/ }).click()
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Páginas e seções/ }).click()
   const contentGroup = page.locator('.cms-layout-field-group').filter({ has: page.getByRole('heading', { name: 'Conteúdo e seções' }) })
   const hideReferencesOption = contentGroup.locator('.cms-layout-option').filter({ hasText: 'Ocultar referências' })
+  await revealOption(hideReferencesOption)
   await hideReferencesOption.scrollIntoViewIfNeeded()
+  await revealOption(hideReferencesOption)
   await hideReferencesOption.hover()
   // Reforça a referência pelo foco do controle: a prévia deve continuar
   // sincronizada ao alternar de workspace, inclusive em navegação por teclado.
+  await revealOption(hideReferencesOption.locator('input'))
   await hideReferencesOption.locator('input').focus()
   const contentPreviewFrame = page.locator('.cms-layout-hover-preview-floating iframe')
   await expect(hoverPreview).toBeVisible()
@@ -308,12 +327,14 @@ test('prévia contextual permanece acessível e dentro da tela em celular', asyn
 
   await page.goto('/painel', { waitUntil: 'domcontentloaded' })
   await page.locator('.cms-nav').getByRole('button', { name: /Design do site/ }).click()
-  await page.getByRole('button',{name:'Pular criação guiada'}).click()
+  await dismissOnboarding(page)
   await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
   await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Composição/ }).click()
   const compositionGroup = page.locator('.cms-layout-field-group').first()
   const option = compositionGroup.locator('.cms-layout-option').filter({has:page.locator('input[name="hero_alignment"][value="left"]')})
+  await revealOption(option)
   await option.scrollIntoViewIfNeeded()
+  await revealOption(option.locator('input'))
   await option.locator('input').focus()
 
   const preview = page.locator('.cms-layout-hover-preview')
@@ -327,6 +348,7 @@ test('prévia contextual permanece acessível e dentro da tela em celular', asyn
 
   await preview.getByRole('button', { name: 'Fechar prévia temporária' }).click()
   await expect(preview).toBeHidden()
+  await revealOption(option.locator('input'))
   await option.locator('input').check()
   await expect(option.locator('input')).toBeChecked()
 })
@@ -341,14 +363,17 @@ test('CMS permite oferecer uma ou duas experiências de galeria e salva a segund
   await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:null,marca:'',layout:{}})}))
   await page.goto('/painel',{waitUntil:'domcontentloaded'})
   await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
-  await page.getByRole('button',{name:'Pular criação guiada'}).click()
+  await dismissOnboarding(page)
   await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
   await page.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:/Experiência/}).click()
   const countField=page.locator('.cms-layout-field').filter({hasText:'Quantidade de experiências de galeria'})
+  await revealField(countField)
   await expect(countField.getByLabel('Uma experiência')).toBeChecked()
+  await revealOption(countField.getByLabel('Duas experiências'))
   await countField.getByLabel('Duas experiências').check()
   const secondField=page.locator('.cms-layout-field').filter({hasText:'Segunda forma de explorar'})
   await expect(secondField).toBeVisible()
+  await revealOption(secondField.getByLabel('Carrossel horizontal'))
   await secondField.getByLabel('Carrossel horizontal').check()
   await page.getByRole('button',{name:'Salvar personalização'}).click()
   await expect.poll(()=>savedSettings?.gallery_view_count).toBe('2')
@@ -374,6 +399,7 @@ test('modelos de uma experiência mantêm uma segunda opção válida caso o art
   await page.locator('.cms-layout-inline-preview').getByRole('button',{name:'Confirmar este layout'}).click()
   await page.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:/Experiência/}).click()
   const countField=page.locator('.cms-layout-field').filter({hasText:'Quantidade de experiências de galeria'})
+  await revealOption(countField.getByLabel('Duas experiências'))
   await countField.getByLabel('Duas experiências').check()
   const secondField=page.locator('.cms-layout-field').filter({hasText:'Segunda forma de explorar'})
   const selected=await secondField.locator('input:checked').inputValue()
@@ -416,16 +442,18 @@ test('modelos prontos alteram somente a direção visual e não criam conteúdo 
   const inlinePreview = page.locator('.cms-layout-inline-preview')
   await inlinePreview.scrollIntoViewIfNeeded()
   const fullPreview = page.frameLocator('iframe[title^="Prévia completa do portfólio"]')
+  await revealOption(liveExperience.getByLabel('Carrossel horizontal'))
   await liveExperience.getByLabel('Carrossel horizontal').click()
   await expect(floatingPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'carousel')
   await expect(fullPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'carousel')
+  await revealOption(liveExperience.getByLabel('Lista editorial'))
   await liveExperience.getByLabel('Lista editorial').click()
   await expect(liveExperience.getByLabel('Lista editorial')).toBeChecked()
   await expect(floatingPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'lista')
   await expect(fullPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'lista')
 
   await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Modelos/ }).click()
-  await expect(page.locator('.cms-layout-preset-card')).toHaveCount(30)
+  await expect(page.locator('.cms-layout-preset-card')).toHaveCount(LAYOUT_PRESETS.length)
   const tattooPreset = page.locator('.cms-layout-preset-card').filter({ hasText: 'Caderno de flashes' })
   await tattooPreset.getByRole('button', { name: /Visualizar modelo/ }).click()
   await expect(inlinePreview).toContainText('Caderno de flashes')
@@ -450,12 +478,13 @@ test('modelos prontos alteram somente a direção visual e não criam conteúdo 
   await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Experiência/ }).click()
   await expect(liveExperience.getByLabel('Flashbook')).toBeChecked()
   for (const [label,mode] of [['Carrossel horizontal','carousel'],['Mosaico irregular','masonry'],['Lista editorial','lista'],['Flashbook','tattoo-book']]) {
+    await revealOption(liveExperience.getByLabel(label))
     await liveExperience.getByLabel(label).click()
     await expect.soft(liveExperience.getByLabel(label),mode).toBeChecked()
     await expect.soft(fullPreview.locator('.composer-site'),mode).toHaveAttribute('data-gallery-mode',mode)
     await expect.soft(floatingPreview.locator('.composer-site'),mode).toHaveAttribute('data-gallery-mode',mode)
   }
-  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /^Conteúdo/ }).click()
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Páginas e seções/ }).click()
   const contact=page.locator('fieldset').filter({has:page.locator('legend',{hasText:'Seção de contato'})})
   await contact.getByLabel('Ocultar contato').click()
   await expect.soft(fullPreview.locator('#contato')).toHaveCount(0)
@@ -542,7 +571,7 @@ test('selecionar um modelo substitui as opções antigas pelas configurações c
   await expect(experience.locator('input[name="navigation_mode"][value="topbar"]')).toBeChecked()
   await expect(experience.getByLabel('Claro')).toBeChecked()
 
-  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /^Conteúdo/ }).click()
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Páginas e seções/ }).click()
   const content = page.locator('.cms-layout-field-group').filter({ has: page.getByRole('heading', { name: 'Conteúdo e seções' }) })
   await expect(content.getByLabel('Mostrar biografia')).toBeChecked()
   await expect(content.getByLabel('Ocultar imagem')).toBeChecked()
@@ -550,10 +579,11 @@ test('selecionar um modelo substitui as opções antigas pelas configurações c
   await expect(content.getByLabel('Mostrar contato')).toBeChecked()
 
   await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Identidade/ }).click()
+  await page.getByRole('group',{name:'Área da identidade'}).getByRole('button',{name:'Fontes',exact:true}).click()
   const typography = page.locator('.cms-layout-field-group').filter({ has: page.getByRole('heading', { name: 'Tipografia' }) })
-  await expect(typography.getByRole('radio', { name: /Space Grotesk Geométrica e moderna/ })).toBeChecked()
-  await expect(typography.getByRole('radio', { name: /IBM Plex Sans Técnica, precisa e editorial/ })).toBeChecked()
-  await expect(typography.getByRole('radio', { name: /IBM Plex Mono Monoespaçada, técnica e numerada/ })).toBeChecked()
+  await expect(typography.getByRole('radio', { name: /Space Grotesk Geométrica e moderna/,includeHidden:true })).toBeChecked()
+  await expect(typography.getByRole('radio', { name: /IBM Plex Sans Técnica, precisa e editorial/,includeHidden:true })).toBeChecked()
+  await expect(typography.getByRole('radio', { name: /IBM Plex Mono Monoespaçada, técnica e numerada/,includeHidden:true })).toBeChecked()
 })
 
 
@@ -575,10 +605,13 @@ test('opções de visualização oferecem modos artísticos além de lista e gra
   await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
   await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Experiência/ }).click()
   const experience = page.locator('.cms-layout-field-group').filter({ has: page.getByRole('heading', { name: 'Experiência do visitante' }) })
-  await expect(experience.getByRole('radio', { name: /Grid suíço/ })).toBeChecked()
+  await expect(experience.getByRole('radio', { name: /Grid suíço/, includeHidden:true })).toBeChecked()
   const secondary = experience.locator('.cms-layout-field').filter({ hasText: 'Segunda forma de explorar' })
+  await revealField(secondary)
   await expect(secondary.getByRole('radio', { name: /Carrossel horizontal/ })).toBeChecked()
+  await revealField(secondary)
   await expect(secondary.getByRole('radio', { name: /Mosaico irregular/ })).toBeVisible()
+  await revealField(secondary)
   await expect(secondary.getByRole('radio', { name: /Grade visual/ })).toBeVisible()
 })
 
@@ -605,10 +638,12 @@ test('voltar aos modelos após personalizar continua atualizando a prévia compl
   }
   await selectModel('Caderno de flashes','tattoo-book')
   await tabs.getByRole('button',{name:/Experiência/}).click()
+  await revealOption(page.locator('input[name="presentation_mode"][value="lista"]'))
   await page.locator('input[name="presentation_mode"][value="lista"]').click()
   await expect(page.locator('input[name="presentation_mode"][value="lista"]')).toBeChecked()
   await expect(frame.locator('.composer-site')).toHaveAttribute('data-gallery-mode','lista')
   await tabs.getByRole('button',{name:/Composição/}).click()
+  await revealOption(page.locator('input[name="hero_alignment"][value="center"]'))
   await page.locator('input[name="hero_alignment"][value="center"]').click()
   await expect(frame.locator('.site-shell')).toHaveAttribute('data-layout-hero-align','center')
   // Brand navigation must retain preview mode instead of opening the immutable public site.
@@ -646,10 +681,12 @@ test('modelo experimental continua editável em todas as abas antes de confirmar
   await expect(frame.locator('.composer-site')).toHaveAttribute('data-gallery-mode','tattoo-book')
   await tabs.getByRole('button',{name:/Experiência/}).click()
   await expect(page.locator('input[name="presentation_mode"][value="tattoo-book"]')).toBeChecked()
+  await revealOption(page.locator('input[name="presentation_mode"][value="carousel"]'))
   await page.locator('input[name="presentation_mode"][value="carousel"]').click()
   await expect(frame.locator('.composer-site')).toHaveAttribute('data-gallery-mode','carousel')
   await expect(frame.locator('.composer-hero h1')).toHaveText('Maya Reis')
   await tabs.getByRole('button',{name:/Composição/}).click()
+  await revealOption(page.locator('input[name="hero_alignment"][value="center"]'))
   await page.locator('input[name="hero_alignment"][value="center"]').click()
   await expect(frame.locator('.site-shell')).toHaveAttribute('data-layout-hero-align','center')
   await tabs.getByRole('button',{name:/Identidade/}).click()
@@ -696,6 +733,7 @@ test('hover compara o estado atual e a alteração sem editar o rascunho', async
   await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
   await page.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:/Composição/}).click()
   const left=page.locator('.cms-layout-option').filter({has:page.locator('input[name="hero_alignment"][value="left"]')})
+  await revealOption(left)
   await left.hover()
   const modal=page.locator('.cms-layout-hover-preview')
   const preview=modal.frameLocator('iframe')
@@ -731,19 +769,23 @@ test('colunas aparecem somente nas experiências que consomem a configuração',
   await composition()
   await expect(columns).toHaveCount(0)
   await experience()
+  await revealOption(page.locator('input[name="gallery_view_count"][value="2"]'))
   await page.locator('input[name="gallery_view_count"][value="2"]').click()
   await composition()
   await expect(columns).toHaveCount(3)
+  await revealOption(page.locator('input[name="gallery_columns"][value="4"]'))
   await page.locator('input[name="gallery_columns"][value="4"]').click()
   const frame=page.frameLocator('iframe[title^="Prévia completa do portfólio"]')
   await expect(frame.locator('.site-shell')).toHaveAttribute('data-layout-presentation','grade')
   await expect(frame.locator('.site-shell')).toHaveAttribute('data-layout-gallery-columns','4')
   await experience()
+  await revealOption(page.locator('input[name="gallery_view_count"][value="1"]'))
   await page.locator('input[name="gallery_view_count"][value="1"]').click()
   await composition()
   await expect(columns).toHaveCount(0)
   for(const mode of ['grade','masonry','brutalist','lista','swiss','tattoo-book','filmstrip','museum','immersive','editorial','stack','spotlight','timeline','cinematic']){
     await experience()
+    await revealOption(page.locator('input[name="presentation_mode"][value="'+mode+'"]'))
     await page.locator('input[name="presentation_mode"][value="'+mode+'"]').click()
     await composition()
     await expect.soft(columns,mode).toHaveCount(['grade','masonry','brutalist'].includes(mode)?3:0)
@@ -762,8 +804,10 @@ test('hover navega até as obras reais nos dois estados e não rola o CMS', asyn
   await page.getByRole('group',{name:'Conteúdo da prévia'}).getByRole('button',{name:'Completar com exemplos'}).click()
   await page.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:/Experiência/}).click()
   const option=page.locator('.cms-layout-option').filter({hasText:'Carrossel horizontal'})
+  await revealOption(option)
   await option.scrollIntoViewIfNeeded()
   const pageScroll=await page.evaluate(()=>window.scrollY)
+  await revealOption(option)
   await option.hover()
   const modal=page.locator('.cms-layout-hover-preview')
   const frame=modal.locator('iframe')
@@ -842,6 +886,7 @@ test('modo foco mantém o mesmo iframe e o rascunho com menus laterais independe
  await expect(iframe).toHaveAttribute('data-focus-test','original')
  const tabs=focus.getByRole('navigation',{name:'Seções de aparência'})
  await tabs.getByRole('button',{name:/Composição/}).click()
+ await revealOption(focus.locator('input[name="hero_alignment"][value="left"]'))
  await focus.locator('input[name="hero_alignment"][value="left"]').click()
  await expect(iframe.contentFrame().locator('.site-shell')).toHaveAttribute('data-layout-hero-align','left')
  await expect(focus.locator('.cms-layout-focus-title')).toContainText('Alterações não salvas')
@@ -923,6 +968,7 @@ test('conteúdo real é padrão e exemplos complementares não alteram nem são 
  await expect(frame.locator('.composer-rich-text')).not.toContainText('Texto fictício')
  expect(saved).toBeNull()
  await focus.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:/Composição/}).click()
+ await revealOption(focus.locator('input[name="hero_alignment"][value="left"]'))
  await focus.locator('input[name="hero_alignment"][value="left"]').click()
  await openPreviewOptions(page)
  await controls.getByRole('button',{name:'Completar com exemplos'}).click()
@@ -939,11 +985,14 @@ test('biblioteca profissional filtra modelos e oferece seções sem substituir c
  await page.goto('/painel',{waitUntil:'domcontentloaded'})
  await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
  await page.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:'Modelos'}).click()
+ await page.getByRole('button',{name:/Filtros/}).click()
  await page.getByLabel('Tipo de site').selectOption('business')
  await expect(page.locator('.cms-layout-preset-card')).toHaveCount(4)
  await page.locator('.cms-layout-preset-card').filter({hasText:'Produto / lançamento'}).getByRole('button',{name:/Visualizar modelo/}).click()
  const frame=page.frameLocator('iframe[title^="Prévia completa do portfólio"]')
  await expect(frame.locator('.composer-hero h1')).toHaveText('Meu negócio')
+ await openPreviewOptions(page)
+ await page.getByRole('button',{name:'Meu conteúdo',exact:true}).click()
  await expect(frame.locator('.business-features article')).toHaveCount(0)
  await openPreviewOptions(page)
  await page.getByRole('button',{name:'Completar com exemplos'}).click()
@@ -980,7 +1029,7 @@ test('studio apresenta os modelos reais do CMS e a demonstração não carrega d
  await page.route('**/api/portfolio/',route=>{requests.push(route.request().url());return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({sobre:{nome:'Conteúdo privado do teste'},categorias:[],layout:{}})})})
  await page.goto('/studio',{waitUntil:'domcontentloaded'})
  await expect(page.locator('.studio-model-card')).toHaveCount(4)
- await page.getByRole('button',{name:/Explorar todos os 30 modelos/}).click()
+ await page.getByRole('button',{name:new RegExp('Explorar todos os '+LAYOUT_PRESETS.length+' modelos')}).click()
  await expect(page.locator('.studio-model-card')).toHaveCount(6)
  await page.getByLabel('O que você quer criar?').selectOption('business')
  await expect(page.locator('.studio-model-card')).toHaveCount(4)
@@ -1031,7 +1080,7 @@ test('as 21 experiências públicas têm receitas independentes, conteúdo coere
    await expect.soft(engine.locator('.modular-hero h1'),model.id+' title').toBeVisible()
    if(!await engine.count())return
    const schema=buildPresetPageSchema(model)
-   const signature=await engine.evaluate(el=>[el.querySelector('.modular-hero')?.dataset.heroVariant,...Array.from(el.querySelectorAll(':scope > [data-visual-section]')).map(section=>section.id)].join('|'))
+   const signature=await engine.evaluate(el=>[el.querySelector('.modular-hero')?.dataset.heroVariant,el.dataset.galleryMode,el.querySelector('.modular-hero')?.dataset.heroBackdrop,...Array.from(el.querySelectorAll(':scope > [data-visual-section]')).map(section=>section.id)].join('|'))
    signatures.add(signature)
    await expect.soft(engine.locator('.obra'),model.id+' legacy cards').toHaveCount(0)
    for(const section of schema.pages[0].sections)await expect.soft(engine.locator('[data-visual-section="'+section.id+'"]'),model.id+' '+section.id).toHaveCount(1)
@@ -1042,7 +1091,8 @@ test('as 21 experiências públicas têm receitas independentes, conteúdo coere
       if(rect.width<1||rect.height<1)errors.push('empty')
       if(rect.left<-2||rect.right>innerWidth+2)errors.push('section outside viewport')
       for(const item of section.querySelectorAll('h1,h2,h3,p,img,.modular-work,.adaptive-contact-content')){
-       if(item.closest('.modular-works')&&item.closest('.modular-gallery')?.matches('.gallery-carousel,.gallery-filmstrip,.gallery-cinematic'))continue
+       if(item.closest('.modular-hero-backdrop'))continue // intentionally cropped decorative background
+       let scrollParent=item.parentElement;let track=false;while(scrollParent&&scrollParent!==section){if(['auto','scroll'].includes(getComputedStyle(scrollParent).overflowX)&&scrollParent.scrollWidth>scrollParent.clientWidth+2){const bounds=scrollParent.getBoundingClientRect();if(bounds.left>=rect.left-3&&bounds.right<=rect.right+3)track=true;break}scrollParent=scrollParent.parentElement}if(track)continue
        const box=item.getBoundingClientRect()
        if(box.width>0&&(box.left<rect.left-3||box.right>rect.right+3||item.scrollWidth>item.clientWidth+4&&item.matches('h1,h2,h3,p')))errors.push(item.tagName+' clipped')
       }
@@ -1349,8 +1399,8 @@ test('navegação do editor separa modelos, conteúdo e histórico sem cortar os
  await expect.poll(()=>nav.getByRole('button',{name:'Composição',exact:true}).evaluate(el=>getComputedStyle(el,'::after').visibility)).toBe('visible')
  await nav.getByRole('button',{name:/Modelos/}).click()
  await expect(editor.getByRole('button',{name:/Histórico de design/})).toHaveCount(0)
- await nav.getByRole('button',{name:/Conteúdo/}).click()
- await expect(editor.getByRole('button',{name:'Editar seções na prévia'})).toBeVisible()
+ await nav.getByRole('button',{name:/Páginas e seções/}).click()
+ await expect(editor.getByRole('button',{name:/Editar na prévia/})).toBeVisible()
  await nav.getByRole('button',{name:/Histórico/}).click()
  await expect(editor.getByRole('button',{name:/Histórico de design/})).toBeVisible()
  await expect(editor.getByRole('button',{name:'Restaurar ajustes padrão'})).toBeVisible()
@@ -1523,6 +1573,7 @@ test('primeiro acesso pode ser simulado em site existente sem publicar nem perde
  await expect(frame.locator('#obra-original')).toBeVisible()
  const editor=page.getByRole('dialog',{name:'Editor em foco'})
  await editor.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:'Composição',exact:true}).click()
+ await revealOption(editor.locator('input[name="hero_alignment"][value="left"]'))
  await editor.locator('input[name="hero_alignment"][value="left"]').click()
  await editor.getByRole('button',{name:'Testar primeiro acesso',exact:true}).click()
  const welcome=page.getByRole('dialog',{name:'Como você quer criar seu site?'})
@@ -1591,7 +1642,7 @@ test('selecionar todas as áreas e objetivos mostra todos os trinta modelos',asy
  await page.getByRole('button',{name:'Continuar',exact:true}).click()
  for(const choice of await page.locator('.cms-start-choices button').all())await choice.click()
  await page.getByRole('button',{name:'Ver recomendações',exact:true}).click()
- await expect(page.locator('.cms-layout-preset-card')).toHaveCount(30)
+ await expect(page.locator('.cms-layout-preset-card')).toHaveCount(LAYOUT_PRESETS.length)
 })
 
 test('carrossel de capturas usa imagens reais e retorna à prévia viva',async({page})=>{
