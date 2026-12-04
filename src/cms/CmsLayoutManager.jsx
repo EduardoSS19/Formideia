@@ -297,7 +297,9 @@ export function CmsLayoutManager(){
   const hoverCloseTimerRef=useRef(null)
   const hoverReferenceRef=useRef(null)
   const hoverPreviewIframeRef=useRef(null)
-  const hoverPreviewStateRef=useRef(null)
+  const hoverDeliveryRef=useRef(null)
+  const hoverComparisonIdRef=useRef(0)
+  const [hoverComparisonPhase,setHoverComparisonPhase]=useState('loading')
   // O hover simula o viewport do dispositivo atual; a escala afeta apenas a moldura,
   // nunca o viewport CSS do site dentro do iframe.
   const hoverDevice=PREVIEW_DEVICES[previewDevice]
@@ -465,8 +467,10 @@ export function CmsLayoutManager(){
     const focus=['gallery_columns','presentation_mode','gallery_view_count','gallery_secondary_mode'].includes(option.name)?'gallery':['hero_alignment','hero_size'].includes(option.name)?'hero':['show_bio','show_bio_image'].includes(option.name)?'bio':option.name==='show_references'?'references':option.name==='show_contact'?'contact':option.name==='navigation_mode'?'navigation':'page'
     return {settings:nextSettings,focus,previewMode:nextMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):nextSettings.default_theme,previewPresetId:showDemoContent?previewingPresetId:null,previewDemo:showDemoContent,animatePreview:true}
   }
-  const hoverPreviewState=()=>buildHoverPreviewState(hoveredOption)
-  hoverPreviewStateRef.current=hoverPreviewState()
+  const hoverBeforeLabel=hoveredOption
+    ?(FIELDS.find(field=>field.name===hoveredOption.name)?.options.find(([value])=>value===settings[hoveredOption.name])?.[1]
+      ||(hoveredOption.name==='palette'?(PALETTES.find(palette=>palette.darkColors.every((value,index)=>settings[['dark_color_background','dark_color_surface','dark_color_text','dark_color_muted','dark_color_accent'][index]]===value)&&palette.lightColors.every((value,index)=>settings[['light_color_background','light_color_surface','light_color_text','light_color_muted','light_color_accent'][index]]===value))?.name||'Paleta atual'):String(settings[hoveredOption.name]??'Configuração atual')))
+    :'Configuração atual'
   const sendPreviewUpdate=(target,override)=>{
     const payload=override||{settings,focus:previewFocus,previewMode,animatePreview:false}
     // O rascunho é comum aos previews; exemplos são exclusivos da visualização.
@@ -566,29 +570,66 @@ export function CmsLayoutManager(){
     return()=>window.removeEventListener('message',ready)
   },[])
 
-  // A simulação de hover é isolada do preview final. O iframe pode concluir
-  // o carregamento entre o commit do portal e a instalação do listener do pai;
-  // por isso combinamos o handshake "ready" com reenvios curtos após a montagem.
-  // Isso evita perder a primeira atualização ao trocar rapidamente de opção.
+  // Compare the actual draft and the proposed change inside one passive iframe.
+  // Start the dwell time only after the iframe has applied the before state.
   useEffect(()=>{
     if(!hoverPreviewMounted||!hoveredOption)return
     const hoverWindow=hoverPreviewIframeRef.current?.contentWindow
     if(!hoverWindow)return
-    const deliverPreview=()=>sendPreviewUpdate(hoverWindow,hoverPreviewStateRef.current||hoverPreviewState())
-    const handlePreviewReady=event=>{
-      if(event.origin===window.location.origin&&event.data?.type==='cms-layout-preview:ready'&&event.source===hoverWindow)deliverPreview()
+    const comparisonId=++hoverComparisonIdRef.current
+    const after=buildHoverPreviewState(hoveredOption)
+    const beforeMode=hoveredOption.name==='gallery_secondary_mode'&&settings.gallery_view_count==='2'?settings.gallery_secondary_mode:previewMode
+    const before={...after,settings,previewMode:beforeMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):settings.default_theme}
+    const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const changed=Object.entries(after.settings).some(([name,value])=>name!=='palette'&&value!==before.settings[name])||before.previewMode!==after.previewMode
+    let phase=changed?'before':'after'
+    let revision=++previewRevisionRef.current
+    let dwellTimer=null
+    let fallbackTimer=null
+    let acknowledged=false
+    let cancelled=false
+    setHoverComparisonPhase('loading')
+    const deliver=()=>{
+      if(cancelled)return
+      sendPreviewUpdate(hoverWindow,{...(phase==='before'?before:after),snapshot:true,revision,hoverComparisonId:comparisonId,hoverComparisonPhase:phase})
     }
-    window.addEventListener('message',handlePreviewReady)
-    const frame=window.requestAnimationFrame(deliverPreview)
-    // O documento do preview pode hidratar depois do iframe (fontes, bundle e React).
-    // O handshake cobre a inicialização normal; estes reenvios cobrem a corrida em CI.
-    const retries=[100,250,500,900,1500,2500,4000].map(delay=>window.setTimeout(deliverPreview,delay))
+    const showAfter=()=>{
+      if(cancelled||phase==='after')return
+      phase='after'
+      revision=++previewRevisionRef.current
+      acknowledged=false
+      setHoverComparisonPhase(reducedMotion?'loading':'transition')
+      deliver()
+    }
+    const receive=event=>{
+      if(cancelled||event.origin!==window.location.origin||event.source!==hoverWindow)return
+      if(event.data?.type==='cms-layout-preview:ready'){deliver();return}
+      if(event.data?.type!=='cms-layout-preview:applied'||event.data.comparisonId!==comparisonId||event.data.phase!==phase||acknowledged)return
+      acknowledged=true
+      if(phase==='before'){
+        setHoverComparisonPhase('before')
+        window.clearTimeout(fallbackTimer)
+        dwellTimer=window.setTimeout(showAfter,reducedMotion?350:750)
+      }else{
+        setHoverComparisonPhase('after')
+      }
+    }
+    hoverDeliveryRef.current=deliver
+    window.addEventListener('message',receive)
+    const frame=window.requestAnimationFrame(deliver)
+    const retries=[100,250,500,900,1500,2500,4000].map(delay=>window.setTimeout(deliver,delay))
+    // If an old/slow document never acknowledges, still recover the final preview.
+    fallbackTimer=window.setTimeout(showAfter,2200)
     return()=>{
+      cancelled=true
+      if(hoverDeliveryRef.current===deliver)hoverDeliveryRef.current=null
       window.cancelAnimationFrame(frame)
+      window.clearTimeout(dwellTimer)
+      window.clearTimeout(fallbackTimer)
       retries.forEach(timer=>window.clearTimeout(timer))
-      window.removeEventListener('message',handlePreviewReady)
+      window.removeEventListener('message',receive)
     }
-  },[settings,previewFocus,previewMode,hoveredOption,hoverPreviewMounted,previewingPresetId,showDemoContent,activeWorkspace,editingTheme])
+  },[settings,previewMode,hoveredOption,hoverPreviewMounted,previewingPresetId,showDemoContent,activeWorkspace,editingTheme,previewDevice])
 
   const closeOptionPreview=()=>{if(hoverCloseTimerRef.current)window.clearTimeout(hoverCloseTimerRef.current);hoverCloseTimerRef.current=null;hoverReferenceRef.current=null;setHoverPreviewMounted(false);setHoveredOption(null)}
   const scheduleOptionPreviewClose=(event)=>{
@@ -624,10 +665,9 @@ export function CmsLayoutManager(){
     hoverCloseTimerRef.current=null
     if(event?.currentTarget){hoverReferenceRef.current=event.currentTarget;hoverFloating.refs.setReference(event.currentTarget)}
     const nextOption={name,value,label,detail,patch}
-    // Atualiza o payload antes do próximo render para que onLoad/retries nunca
-    // enviem a configuração anterior durante uma troca rápida de opção.
-    hoverPreviewStateRef.current=buildHoverPreviewState(nextOption)
-    setHoveredOption(nextOption)
+    // Pointer, mouse and keyboard focus can describe the same option.
+    // Deduplicate them so the comparison does not restart mid-animation.
+    setHoveredOption(current=>current?.name===name&&current.value===value&&JSON.stringify(current.patch)===JSON.stringify(patch)?current:nextOption)
     setHoverPreviewMounted(true)
   }
   const colorKey=name=>`${editingTheme}_${name}`
@@ -777,14 +817,20 @@ export function CmsLayoutManager(){
           className="cms-layout-hover-preview cms-layout-hover-preview-floating"
           aria-label="Prévia temporária da opção"
           data-device={hoverDevice.label.toLowerCase()}
+          data-comparison-phase={hoverComparisonPhase}
           style={{...hoverFloating.floatingStyles,width:`min(600px, calc(100vw - 32px))`,boxSizing:'border-box',zIndex:2147483000,pointerEvents:'none'}}>
           <header className="cms-layout-hover-preview-heading">
             <div><p className="cms-eyebrow">PRÉVIA DA ALTERAÇÃO · {hoverDevice.label.toUpperCase()}</p><strong>{hoveredOption.label}</strong><small>{hoveredOption.detail}</small></div>
             <button type="button" aria-label="Fechar prévia temporária" onClick={closeOptionPreview}>×</button>
           </header>
-          <div className="cms-layout-hover-preview-frame" style={{height:Math.min(640,hoverStageHeight),maxHeight:'calc(100vh - 110px)'}}>
+          <div className="cms-hover-comparison" aria-label="Comparação antes e depois">
+            <span className={hoverComparisonPhase==='before'?'is-active':''}><b>Antes</b><small>{hoverBeforeLabel}</small></span>
+            <span aria-hidden="true" className="cms-hover-comparison-arrow">→</span>
+            <span className={hoverComparisonPhase==='after'?'is-active':''}><b>Depois</b><small>{hoveredOption.label}</small></span>
+          </div>
+          <div className="cms-layout-hover-preview-frame" style={{height:Math.min(640,hoverStageHeight),maxHeight:'calc(100vh - 155px)'}}>
             <div className="cms-layout-hover-preview-stage" style={{width:hoverStageWidth,height:hoverStageHeight}}>
-              <iframe ref={hoverPreviewIframeRef} title={`Prévia interativa do portfólio em ${hoverDevice.label}`} src="/?layout_preview=1&layout_preview_compact=1" onLoad={event=>sendPreviewUpdate(event.currentTarget.contentWindow,hoverPreviewStateRef.current||hoverPreviewState())} loading="eager" scrolling="auto" tabIndex={-1} style={{width:hoverDevice.width,height:hoverDevice.height,display:'block',border:0,transform:`scale(${hoverPreviewScale})`,transformOrigin:'top left',pointerEvents:'none'}}/>
+              <iframe ref={hoverPreviewIframeRef} title={`Prévia interativa do portfólio em ${hoverDevice.label}`} src="/?layout_preview=1&layout_preview_compact=1" onLoad={()=>hoverDeliveryRef.current?.()} loading="eager" scrolling="auto" tabIndex={-1} style={{width:hoverDevice.width,height:hoverDevice.height,display:'block',border:0,transform:`scale(${hoverPreviewScale})`,transformOrigin:'top left',pointerEvents:'none'}}/>
             </div>
           </div>
           <p className="cms-layout-preview-caption">Viewport real de {hoverDevice.width}px · escala visual {Math.round(hoverPreviewScale*100)}%. Esta prévia é apenas visual; use o iframe completo abaixo para interagir.</p>

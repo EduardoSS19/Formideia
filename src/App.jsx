@@ -647,12 +647,12 @@ export default function App() {
       if (event.data.animatePreview !== true) return
 
       const focus = event.data.focus
-      const selector = focus === 'hero' ? '.hero'
+      const selector = focus === 'hero' ? '.composer-hero, .hero'
         : focus === 'gallery'
-          ? (document.querySelector('.composer-gallery') ? '.composer-gallery' : previewMode === 'grade' ? '.galeria-grade-global' : '.secao:not(.sobre-secao):not(.secao-contato)')
+          ? '.composer-gallery, ' + (previewMode === 'grade' ? '.galeria-grade-global' : '.secao:not(.sobre-secao):not(.secao-contato)')
           : focus === 'bio' ? '.sobre-secao'
-            : focus === 'references' ? '#Referências'
-              : focus === 'contact' ? '#Contato'
+            : focus === 'references' ? '.composer-references, #Referências'
+              : focus === 'contact' ? '#contato, #Contato'
                 : null
       // Wait for React to commit the temporary settings before resolving the target.
       // Querying before the commit can capture a stale/hidden section and make the
@@ -663,9 +663,9 @@ export default function App() {
           const visibleTarget = target && target.getClientRects().length ? target : null
           const fallbackTarget = visibleTarget
             || (focus === 'bio'
-              ? document.querySelector('.galeria-grade-global, .secao:not(.sobre-secao):not(.secao-contato)')
+              ? document.querySelector('.composer-gallery, .galeria-grade-global, .secao:not(.sobre-secao):not(.secao-contato)')
               : focus === 'references' || focus === 'contact'
-                ? document.querySelector('#Contato, .rodape')
+                ? document.querySelector('#contato, #Contato, .rodape')
                 : null)
           if (!fallbackTarget) return
           if (!hoverSnapshot) {
@@ -697,6 +697,15 @@ export default function App() {
         window.requestAnimationFrame(() => {
           window.requestAnimationFrame(focusPreviewTarget)
         })
+      }
+      // Acknowledge only after React and the contextual scroll have had a
+      // paint opportunity. Old comparison callbacks must not advance a new hover.
+      if (hoverSnapshot && Number.isInteger(event.data.hoverComparisonId)) {
+        window.requestAnimationFrame(() => window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+          if (revision !== layoutPreviewRevisionRef.current) return
+          if (focus === 'navigation' || focus === 'page') window.scrollTo({top:0,left:0,behavior:'instant'})
+          window.parent.postMessage({type:'cms-layout-preview:applied',comparisonId:event.data.hoverComparisonId,phase:event.data.hoverComparisonPhase},window.location.origin)
+        })))
       }
     }
     window.addEventListener('message', handleLayoutPreviewUpdate)

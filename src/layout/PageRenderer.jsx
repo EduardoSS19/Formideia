@@ -65,6 +65,12 @@ function PortfolioNavigation({ pages, activePage, profile, mode, preview }) {
   const pageHref=slug=>{const path=slug==='inicio'?'/':`/${slug}`;return preview?path+window.location.search:path}
   const [open,setOpen]=useState(false)
   const expandable=['curtain','dropdown','sidebar','index'].includes(mode)
+  useEffect(()=>{
+    if(!preview||new URLSearchParams(window.location.search).get('layout_preview_compact')!=='1')return undefined
+    const syncPreview=event=>setOpen(Boolean(event.detail?.open))
+    window.addEventListener('cms-layout-preview:navigation',syncPreview)
+    return()=>window.removeEventListener('cms-layout-preview:navigation',syncPreview)
+  },[preview])
   useEffect(()=>{if(!open)return undefined;const closeOnEscape=event=>{if(event.key==='Escape')setOpen(false)};window.addEventListener('keydown',closeOnEscape);return()=>window.removeEventListener('keydown',closeOnEscape)},[open])
   const label=mode==='curtain'?'Abrir navegação':mode==='sidebar'?'Abrir índice lateral':mode==='index'?'Abrir índice de capítulos':'Abrir menu'
   return <nav className={"composer-navigation nav-style-"+mode+(open?' is-open':'')} aria-label="Navegação do portfólio">

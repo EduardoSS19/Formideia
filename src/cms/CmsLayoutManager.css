@@ -885,3 +885,18 @@
   .cms-layout-hover-preview-floating.cms-layout-hover-preview .cms-layout-hover-preview-frame,
   .cms-layout-hover-preview-floating.cms-layout-hover-preview iframe {pointer-events:none!important}
 }
+
+/* The same contextual iframe renders before and after; no second document or
+   interactive overlay is needed. Reserve a small line for the comparison. */
+.cms-hover-comparison{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;margin:5px 0 8px;flex-shrink:0;font-size:.72rem;color:#aaa99f}
+.cms-hover-comparison>span:not(.cms-hover-comparison-arrow){display:flex;flex-direction:column;min-width:0;border:1px solid rgba(255,255,255,.10);border-radius:7px;padding:5px 8px;line-height:1.2}
+.cms-hover-comparison b{font-size:.63rem;text-transform:uppercase;letter-spacing:.06em}
+.cms-hover-comparison small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.72rem}
+.cms-hover-comparison .is-active{border-color:#c9d39a;color:#f0eee6;background:rgba(201,211,154,.10)}
+.cms-hover-comparison-arrow{color:#c9d39a}
+.cms-layout-hover-preview-floating[data-comparison-phase="transition"] .cms-layout-hover-preview-stage{opacity:.65;transition:opacity 120ms ease}
+.cms-layout-hover-preview-floating[data-comparison-phase="after"] .cms-layout-hover-preview-stage{animation:cms-hover-after 220ms ease-out both}
+@keyframes cms-hover-after{from{opacity:.65}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+  .cms-layout-hover-preview-floating[data-comparison-phase] .cms-layout-hover-preview-stage{animation:none!important;transition:none!important;opacity:1!important}
+}
