@@ -1048,3 +1048,48 @@ test('desfazer e refazer preservam o rascunho sem publicar',async({page})=>{
  await page.getByRole('button',{name:'Refazer alteração'}).click()
  await expect(frame.locator('.modular-hero h1')).toHaveText('Meu título novo')
 })
+
+
+test('CMS acessível: primeiros passos, nomes longos e menu cabem sem rolagem horizontal',async({page})=>{
+ await mockDashboard(page)
+ const name='ArtistaComNomeMuitoCompridoSemEspacosParaTestarQuebra'
+ await page.route('**/api/cms/profile/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({profile:{name,bio:'',brand_image:''},permissions:{canChange:true}})}))
+ await page.route('**/api/cms/works/**',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({results:[{id:1,title:'ObraComTituloExtremamenteLongoSemEspacosQueNaoDeveSerCortado',category:{title:'Categoria longa para exposição individual'},published:true,media:{images:0,gallery:0,videos:0}}],pagination:{total:1,hasMore:false}})}))
+ await page.setViewportSize({width:320,height:740})
+ await page.goto('/painel',{waitUntil:'domcontentloaded'})
+ await expect(page.locator('.cms-welcome h1')).toContainText(name)
+ await expect(page.getByText('Por onde começar?',{exact:true})).toBeVisible()
+ await expect(page.locator('.cms-nav button[aria-current="page"]')).toContainText('Visão geral')
+ await page.locator('.cms-nav').getByRole('button',{name:/Obras/}).click()
+ const title=page.locator('.cms-work-info h3').first()
+ await expect(title).toContainText('ObraComTitulo')
+ for(const width of [320,390,768,1280]){
+   await page.setViewportSize({width,height:740})
+   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2)
+   await expect.poll(()=>title.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(2)
+ }
+ await expect(page.locator('.cms-nav button[aria-current="page"]')).toContainText('Obras')
+})
+
+test('CMS acessível: editor estreito mantém opções legíveis e dashboard fora do foco',async({page})=>{
+ await mockDashboard(page)
+ await page.route('**/api/cms/layout/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:{},permissions:{canChange:true}})}))
+ await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Artista',bio:'Arte'},layout:{}})}))
+ await page.setViewportSize({width:320,height:740})
+ await page.goto('/painel',{waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+ const editor=page.getByRole('dialog',{name:'Editor em foco'})
+ await expect(editor).toBeVisible()
+ await expect.poll(()=>page.locator('.cms-sidebar').evaluate(el=>el.inert)).toBe(true)
+ await editor.getByRole('button',{name:'Mostrar menu'}).click()
+ await editor.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:/Modelos/}).click().catch(()=>{})
+ // The Models rail toggles its own panel; reopen when initially selected.
+ if(!await editor.locator('#cms-layout-focus-sidebar').isVisible())await editor.getByRole('button',{name:'Mostrar menu'}).click()
+ const cards=editor.locator('.cms-layout-preset-card')
+ await expect(cards.first()).toBeVisible()
+ await expect.poll(()=>cards.evaluateAll(items=>items.flatMap(card=>Array.from(card.querySelectorAll('.cms-layout-preset-copy strong,.cms-layout-preset-copy p')).filter(el=>el.scrollWidth>el.clientWidth+2||el.scrollHeight>el.clientHeight+2).map(el=>el.textContent)))).toEqual([])
+ await editor.getByRole('button',{name:'Fechar painel de ajustes'}).click()
+ await expect(editor.locator('iframe[title^="Prévia completa"]')).toBeVisible()
+ await editor.getByRole('button',{name:/Voltar ao dashboard/}).click()
+ await expect.poll(()=>page.locator('.cms-sidebar').evaluate(el=>el.inert)).toBe(false)
+})
