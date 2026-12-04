@@ -1081,10 +1081,8 @@ test('CMS acessível: editor estreito mantém opções legíveis e dashboard for
  const editor=page.getByRole('dialog',{name:'Editor em foco'})
  await expect(editor).toBeVisible()
  await expect.poll(()=>page.locator('.cms-sidebar').evaluate(el=>el.inert)).toBe(true)
- await editor.getByRole('button',{name:'Mostrar menu'}).click()
- await editor.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:/Modelos/}).click().catch(()=>{})
- // The Models rail toggles its own panel; reopen when initially selected.
- if(!await editor.locator('#cms-layout-focus-sidebar').isVisible())await editor.getByRole('button',{name:'Mostrar menu'}).click()
+ await editor.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:/Modelos/}).click()
+ await expect(editor.locator('#cms-layout-focus-sidebar')).toBeVisible()
  const cards=editor.locator('.cms-layout-preset-card')
  await expect(cards.first()).toBeVisible()
  await expect.poll(()=>cards.evaluateAll(items=>items.flatMap(card=>Array.from(card.querySelectorAll('.cms-layout-preset-copy strong,.cms-layout-preset-copy p')).filter(el=>el.scrollWidth>el.clientWidth+2||el.scrollHeight>el.clientHeight+2).map(el=>el.textContent)))).toEqual([])
