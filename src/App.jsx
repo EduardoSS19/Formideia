@@ -511,6 +511,7 @@ export default function App() {
   const [carregando, setCarregando] = useState(true)
   const [previsualizacao, setPrevisualizacao] = useState(null)
   const layoutPreviewOriginalContentRef = useRef(null)
+  const layoutPreviewRevisionRef = useRef(0)
   // Mantém o último conteúdo confirmado fora dos atualizadores funcionais.
   // Atualizadores de estado precisam ser puros: React pode executá-los mais de uma vez.
   const conteudoAtualRef = useRef(conteudo)
@@ -584,6 +585,13 @@ export default function App() {
     if (carregando || !new URLSearchParams(window.location.search).has('layout_preview')) return undefined
     const handleLayoutPreviewUpdate = event => {
       if (event.origin !== window.location.origin || event.source !== window.parent || event.data?.type !== 'cms-layout-preview:update') return
+      // Mensagens antigas podem chegar depois de uma interação mais recente
+      // quando há reenvios de recuperação em dois iframes independentes.
+      const revision = Number(event.data.revision)
+      if (Number.isFinite(revision)) {
+        if (revision < layoutPreviewRevisionRef.current) return
+        layoutPreviewRevisionRef.current = revision
+      }
       const safeSettings = parseLayoutPreview(JSON.stringify(event.data.settings || {}))
       if (!safeSettings) return
       const previewRoute = new URLSearchParams(window.location.search).has('layout_preview')
