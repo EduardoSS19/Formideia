@@ -38,6 +38,16 @@ class ArtistProfile(models.Model):
         return self.name
 
 
+class LayoutRevision(models.Model):
+    """A superseded published layout, scoped to one portfolio."""
+    portfolio = models.ForeignKey(ArtistProfile, on_delete=models.CASCADE, related_name="layout_revisions")
+    settings = models.JSONField()
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-recorded_at", "-pk")
+
+
 class SocialLink(models.Model):
     portfolio = models.ForeignKey(
         ArtistProfile, on_delete=models.PROTECT, related_name="social_links",
