@@ -210,6 +210,11 @@ export function CmsLayoutManager(){
   const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
   const [previewOpen,setPreviewOpen]=useState(false)
   const [visualEditing,setVisualEditing]=useState(false)
+  const [focusMode,setFocusMode]=useState(false)
+  const [focusSidebarOpen,setFocusSidebarOpen]=useState(true)
+  const focusExitRef=useRef(null)
+  const focusReturnRef=useRef(null)
+  const focusWorkspaceRef=useRef(null)
   const [previewingPresetId,setPreviewingPresetId]=useState(null)
   const [isComparingPreset,setIsComparingPreset]=useState(false)
   const [showDemoContent,setShowDemoContent]=useState(false)
@@ -277,9 +282,11 @@ export function CmsLayoutManager(){
   const previewStageWidth=previewWidth*previewScale
   const previewStageHeight=previewDocumentHeight*previewScale
   // Mantém o viewport lógico do dispositivo e reduz a página inteira pela largura disponível.
-  const inlinePreviewScale=inlinePreviewSize.width>0?Math.min(1,inlinePreviewSize.width/previewWidth):1
+  const inlineWidthScale=inlinePreviewSize.width>0?Math.min(1,inlinePreviewSize.width/previewWidth):1
+  const inlinePreviewScale=focusMode&&previewDevice!=='desktop'&&inlinePreviewSize.height>0?Math.min(inlineWidthScale,inlinePreviewSize.height/previewHeight):inlineWidthScale
+  const inlineLogicalHeight=focusMode&&previewDevice==='desktop'&&inlinePreviewSize.height>0?Math.max(1,Math.floor(inlinePreviewSize.height/inlinePreviewScale)):previewHeight
   const inlinePreviewStageWidth=previewWidth*inlinePreviewScale
-  const inlinePreviewStageHeight=previewHeight*inlinePreviewScale
+  const inlinePreviewStageHeight=inlineLogicalHeight*inlinePreviewScale
   const startPreviewDrag=event=>{
     if(event.button!==0||event.target.closest('button'))return
     const rect=event.currentTarget.closest('.cms-layout-preview-panel').getBoundingClientRect()
@@ -393,7 +400,7 @@ export function CmsLayoutManager(){
     const observer=new ResizeObserver(update)
     observer.observe(element)
     return()=>observer.disconnect()
-  },[loading])
+  },[loading,focusMode,focusSidebarOpen])
   useEffect(()=>{
     let active=true
     fetch('/api/cms/layout/',{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'})
@@ -418,12 +425,12 @@ export function CmsLayoutManager(){
   const sendPreviewUpdate=(target,override)=>{
     const payload=override||{settings,focus:previewFocus,previewMode,animatePreview:false}
     // O rascunho é comum aos previews; exemplos são exclusivos da visualização.
-    target?.postMessage({type:'cms-layout-preview:update',...payload,visualEditing:payload.visualEditing===true&&target===inlinePreviewIframeRef.current?.contentWindow,revision:payload.revision??previewRevisionRef.current,previewDemo:payload.previewDemo===true},window.location.origin)
+    target?.postMessage({type:'cms-layout-preview:update',...payload,visualEditing:payload.visualEditing===true&&target===inlinePreviewIframeRef.current?.contentWindow,visualFocus:payload.visualFocus===true&&target===inlinePreviewIframeRef.current?.contentWindow,revision:payload.revision??previewRevisionRef.current,previewDemo:payload.previewDemo===true},window.location.origin)
   }
   const previewingPreset=LAYOUT_PRESETS.find(preset=>preset.id===previewingPresetId)||null
   const previewRevisionRef=useRef(0)
   const inlinePreviewPayloadRef=useRef(null)
-  const inlinePreviewPayload={settings,visualEditing:visualEditing&&canChange,focus:previewFocus,previewMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):settings.default_theme,previewPresetId:showDemoContent?previewingPresetId:null,previewDemo:showDemoContent,animatePreview:false,snapshot:true}
+  const inlinePreviewPayload={settings,visualEditing:visualEditing&&canChange,visualFocus:focusMode,focus:previewFocus,previewMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):settings.default_theme,previewPresetId:showDemoContent?previewingPresetId:null,previewDemo:showDemoContent,animatePreview:false,snapshot:true}
   // Mantém o último payload efetivamente publicado, com revisão atribuída
   // somente após o commit do React (nunca durante uma renderização interrompida).
   const restorePreviewRoute=frame=>{
@@ -461,7 +468,7 @@ export function CmsLayoutManager(){
   }
   const previewLayoutPreset=preset=>{
     startPresetExperiment(preset)
-    window.requestAnimationFrame(()=>{const target=inlinePreviewSectionRef.current;if(target){const top=target.getBoundingClientRect().top+window.scrollY;window.scrollTo({top,behavior:'instant'})}})
+    if(!focusMode)window.requestAnimationFrame(()=>{const target=inlinePreviewSectionRef.current;if(target){const top=target.getBoundingClientRect().top+window.scrollY;window.scrollTo({top,behavior:'instant'})}})
   }
   const stepPreviewPreset=direction=>{
     const currentIndex=Math.max(0,LAYOUT_PRESETS.findIndex(preset=>preset.id===previewingPresetId))
@@ -488,7 +495,7 @@ export function CmsLayoutManager(){
     presetExperimentRef.current=null
     setIsComparingPreset(false)
     setNotice('Escolha de modelo cancelada. Suas configurações anteriores foram mantidas.')
-    window.requestAnimationFrame(()=>{const target=presetSectionRef.current;if(target){const top=target.getBoundingClientRect().top+window.scrollY;window.scrollTo({top,behavior:'instant'})}})
+    if(!focusMode)window.requestAnimationFrame(()=>{const target=presetSectionRef.current;if(target){const top=target.getBoundingClientRect().top+window.scrollY;window.scrollTo({top,behavior:'instant'})}})
   }
   // Os dois previews persistentes recebem exatamente o mesmo estado editado.
   // O handshake cobre carregamentos normais; reenvios curtos cobrem a corrida
@@ -504,7 +511,7 @@ export function CmsLayoutManager(){
     deliver()
     const retries=[100,300,700].map(delay=>window.setTimeout(deliver,delay))
     return()=>retries.forEach(timer=>window.clearTimeout(timer))
-  },[settings,previewFocus,previewMode,previewOpen,previewingPresetId,showDemoContent,loading,activeWorkspace,editingTheme,visualEditing,canChange,saving])
+  },[settings,previewFocus,previewMode,previewOpen,previewingPresetId,showDemoContent,loading,activeWorkspace,editingTheme,visualEditing,canChange,saving,focusMode])
   useLayoutEffect(()=>{
     const ready=event=>{
       if(event.origin!==window.location.origin||event.data?.type!=='cms-layout-preview:ready')return
@@ -583,6 +590,22 @@ export function CmsLayoutManager(){
     }
   },[settings,previewMode,hoveredOption,hoverPreviewMounted,previewingPresetId,showDemoContent,activeWorkspace,editingTheme,previewDevice])
 
+  const enterFocus=event=>{
+    focusReturnRef.current=event?.currentTarget||document.activeElement
+    closeOptionPreview();setPreviewOpen(false);setFocusSidebarOpen(window.innerWidth>760);setVisualEditing(canChange);setFocusMode(true)
+  }
+  const exitFocus=()=>{closeOptionPreview();setFocusMode(false)}
+  useEffect(()=>{
+    if(!focusMode)return undefined
+    const previous={body:document.body.style.overflow,html:document.documentElement.style.overflow}
+    document.body.style.overflow='hidden';document.documentElement.style.overflow='hidden'
+    const frame=window.requestAnimationFrame(()=>focusExitRef.current?.focus({preventScroll:true}))
+    const key=event=>{if(event.key==='Escape'&&!event.defaultPrevented){event.preventDefault();exitFocus()}}
+    const message=event=>{if(event.origin===window.location.origin&&event.source===inlinePreviewIframeRef.current?.contentWindow&&event.data?.type==='cms-visual-editor:focus-exit')exitFocus()}
+    window.addEventListener('keydown',key);window.addEventListener('message',message)
+    return()=>{window.cancelAnimationFrame(frame);document.body.style.overflow=previous.body;document.documentElement.style.overflow=previous.html;window.removeEventListener('keydown',key);window.removeEventListener('message',message);focusReturnRef.current?.focus?.({preventScroll:true})}
+  },[focusMode])
+  useEffect(()=>{if(focusMode&&focusSidebarOpen)focusWorkspaceRef.current?.scrollTo({top:0,behavior:'instant'})},[activeWorkspace,focusMode,focusSidebarOpen])
   const closeOptionPreview=()=>{if(hoverCloseTimerRef.current)window.clearTimeout(hoverCloseTimerRef.current);hoverCloseTimerRef.current=null;hoverReferenceRef.current=null;setHoverPreviewMounted(false);setHoveredOption(null)}
   const scheduleOptionPreviewClose=(event)=>{
     // Sempre cancela qualquer fechamento pendente antes de decidir se a
@@ -837,12 +860,13 @@ export function CmsLayoutManager(){
   },[visualEditing,canChange,saving,settings,previewMode,hasColumnControl,activeWorkspace,editingTheme])
 
   if(loading)return <div className="cms-loading">Carregando opções de layout…</div>
-  return <section className="cms-layout-page">
+  return <section className={"cms-layout-page"+(focusMode?" cms-layout-focus-mode":"")+(focusMode&&!focusSidebarOpen?" cms-layout-focus-collapsed":"")} role={focusMode?"dialog":undefined} aria-modal={focusMode?true:undefined} aria-label={focusMode?"Editor em foco":undefined}>
+    {focusMode&&<header className="cms-layout-focus-header"><div className="cms-layout-focus-title"><button type="button" ref={focusExitRef} className="cms-secondary-link" onClick={exitFocus}>← Sair do modo foco</button><div><strong>Editor em foco</strong><small>{hasChanges?"Alterações não salvas":"Tudo salvo"}</small></div></div><div className="cms-layout-focus-actions"><button type="button" className="cms-secondary-link" aria-controls="cms-layout-focus-sidebar" aria-expanded={focusSidebarOpen} onClick={()=>{closeOptionPreview();setFocusSidebarOpen(value=>!value)}}>{focusSidebarOpen?"Recolher menu":"Mostrar menu"}</button><button type="button" className="cms-primary-button" disabled={!canChange||saving||!hasChanges} onClick={save}>{saving?"Salvando…":"Salvar design"}</button></div></header>}
     <header className="cms-library-heading"><div><p className="cms-eyebrow">APARÊNCIA DO PORTFÓLIO</p><h1>Layout<span>.</span></h1><p>Personalize a composição e as cores vendo o resultado antes de salvar.</p></div>
-      <div className="cms-layout-heading-actions"><button type="button" className="cms-secondary-link cms-layout-preview-toggle" onClick={()=>setPreviewOpen(value=>!value)}>{previewOpen?'Ocultar janela flutuante':'◉ Abrir janela flutuante'}</button><a className="cms-secondary-link" href="/" target="_blank" rel="noreferrer">Site publicado ↗</a></div>
+      <div className="cms-layout-heading-actions"><button type="button" className="cms-primary-button" onClick={enterFocus}>⛶ Modo foco</button><button type="button" className="cms-secondary-link cms-layout-preview-toggle" onClick={()=>setPreviewOpen(value=>!value)}>{previewOpen?'Ocultar janela flutuante':'◉ Abrir janela flutuante'}</button><a className="cms-secondary-link" href="/" target="_blank" rel="noreferrer">Site publicado ↗</a></div>
     </header>
     <div className="cms-layout-intro"><span className="cms-layout-intro-mark" aria-hidden="true">✳</span><div><strong>Experimente sem medo</strong><p>As mudanças aparecem na prévia e ficam apenas neste editor até você salvar. Testar combinações não altera o site publicado.</p></div></div>
-    <div className={"cms-layout-workspace"+(hoverPreviewMounted&&hoveredOption?" has-hover-preview":"")}>
+    <div id="cms-layout-focus-sidebar" ref={focusWorkspaceRef} className={"cms-layout-workspace"+(hoverPreviewMounted&&hoveredOption?" has-hover-preview":"")}>
       <form className="cms-layout-form" onSubmit={save}>
         <nav className="cms-layout-workspace-nav" aria-label="Seções de aparência">
           {[
@@ -918,9 +942,9 @@ export function CmsLayoutManager(){
         <div className="cms-layout-preset-preview-actions"><button type="button" className="cms-editor-cancel" onClick={cancelPreviewPreset}>Voltar sem escolher</button><button type="button" className="cms-primary-button" onClick={confirmPreviewPreset}>Confirmar este layout <span>✓</span></button></div>
       </div>}
       {previewingPreset&&<div className="cms-layout-preview-devices" role="group" aria-label="Conteúdo da prévia"><button type="button" aria-pressed={showDemoContent} className={showDemoContent?'active':''} onClick={()=>setShowDemoContent(true)}>Conteúdo de exemplo</button><button type="button" aria-pressed={!showDemoContent} className={!showDemoContent?'active':''} onClick={()=>setShowDemoContent(false)}>Meu conteúdo</button></div>}
-      <div className="cms-layout-preview-devices" role="group" aria-label="Modo da prévia completa"><button type="button" aria-pressed={visualEditing} className={visualEditing?'active':''} disabled={!canChange||saving} onClick={()=>setVisualEditing(true)}>Editar visualmente</button><button type="button" aria-pressed={!visualEditing} className={!visualEditing?'active':''} onClick={()=>{setVisualEditing(false);closeOptionPreview()}}>Modo visitante</button></div>
+      <div className="cms-layout-preview-devices" role="group" aria-label="Modo da prévia completa"><button type="button" aria-pressed={visualEditing} className={visualEditing?'active':''} disabled={!canChange||saving} onClick={()=>setVisualEditing(true)}>Editar visualmente</button><button type="button" aria-pressed={!visualEditing} className={!visualEditing?'active':''} onClick={()=>{setVisualEditing(false);closeOptionPreview()}}>Modo visitante</button>{!focusMode&&<button type="button" onClick={enterFocus}>⛶ Editar em foco</button>}</div>
       <div className="cms-layout-preview-devices" role="group" aria-label="Dispositivo da prévia completa">{Object.entries(PREVIEW_DEVICES).map(([key,device])=><button key={key} type="button" className={previewDevice===key?'active':''} aria-pressed={previewDevice===key} onClick={()=>setPreviewDevice(key)}>{device.label}</button>)}</div>
-      <div className="cms-layout-preview-frame cms-layout-preview-frame-inline cms-layout-preview-frame-scaled" ref={inlinePreviewViewportRef} data-device={previewDevice} data-preview-scale={inlinePreviewScale.toFixed(3)} style={{height:inlinePreviewStageHeight,background:previewCanvasBackground}}><div className="cms-layout-preview-stage cms-layout-preview-stage-inline cms-layout-preview-stage-scaled" style={{width:inlinePreviewStageWidth,height:inlinePreviewStageHeight,background:previewCanvasBackground,marginInline:"auto"}}><iframe key={(previewingPresetId||'draft')+(showDemoContent?'-demo':'-real')} ref={inlinePreviewIframeRef} title={`Prévia completa do portfólio em ${PREVIEW_DEVICES[previewDevice].label}`} src={previewUrl} onLoad={handleInlinePreviewFrameLoad} loading="eager" scrolling="yes" style={{width:previewWidth,height:previewHeight,transform:`scale(${inlinePreviewScale})`,transformOrigin:'top left'}}/></div></div>
+      <div className="cms-layout-preview-frame cms-layout-preview-frame-inline cms-layout-preview-frame-scaled" ref={inlinePreviewViewportRef} data-device={previewDevice} data-preview-scale={inlinePreviewScale.toFixed(3)} style={{height:focusMode?undefined:inlinePreviewStageHeight,background:previewCanvasBackground}}><div className="cms-layout-preview-stage cms-layout-preview-stage-inline cms-layout-preview-stage-scaled" style={{width:inlinePreviewStageWidth,height:inlinePreviewStageHeight,background:previewCanvasBackground,marginInline:"auto"}}><iframe key={(previewingPresetId||'draft')+(showDemoContent?'-demo':'-real')} ref={inlinePreviewIframeRef} title={`Prévia completa do portfólio em ${PREVIEW_DEVICES[previewDevice].label}`} src={previewUrl} onLoad={handleInlinePreviewFrameLoad} loading="eager" scrolling="yes" style={{width:previewWidth,height:inlineLogicalHeight,transform:`scale(${inlinePreviewScale})`,transformOrigin:'top left'}}/></div></div>
       <p className="cms-layout-preview-caption">Largura ajustada automaticamente ({Math.round(inlinePreviewScale*100)}%). Role para cima e para baixo para percorrer todo o portfólio.</p>
     </section>
     

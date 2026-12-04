@@ -515,6 +515,13 @@ export default function App() {
   const layoutPreviewOriginalContentRef = useRef(null)
   const layoutPreviewRevisionRef = useRef(0)
   const [visualEditing,setVisualEditing]=useState(false)
+  const [visualFocus,setVisualFocus]=useState(false)
+  useEffect(()=>{
+    if(!visualFocus)return undefined
+    const key=event=>{if(event.key==='Escape'&&!event.defaultPrevented&&!event.target?.closest?.('input,textarea,select,[contenteditable=true]'))window.parent.postMessage({type:'cms-visual-editor:focus-exit'},window.location.origin)}
+    window.addEventListener('keydown',key)
+    return()=>window.removeEventListener('keydown',key)
+  },[visualFocus])
   // Mantém o último conteúdo confirmado fora dos atualizadores funcionais.
   // Atualizadores de estado precisam ser puros: React pode executá-los mais de uma vez.
   const conteudoAtualRef = useRef(conteudo)
@@ -633,6 +640,7 @@ export default function App() {
       else if (safeSettings.default_theme) setTema(safeSettings.default_theme)
       const hoverSnapshot = new URLSearchParams(window.location.search).get('layout_preview_compact') === '1'
       setVisualEditing(event.data.visualEditing===true && !hoverSnapshot && new URLSearchParams(window.location.search).has('layout_preview_live') && window.parent!==window)
+      setVisualFocus(event.data.visualFocus===true && !hoverSnapshot && new URLSearchParams(window.location.search).has('layout_preview_live') && window.parent!==window)
       const navigationPreview = {
         // O hover preview abre o menu no próprio iframe ao comparar a navegação.
         // A prévia completa continua navegável pelo próprio usuário.
