@@ -1091,3 +1091,22 @@ test('CMS acessível: editor estreito mantém opções legíveis e dashboard for
  await editor.getByRole('button',{name:/Voltar ao dashboard/}).click()
  await expect.poll(()=>page.locator('.cms-sidebar').evaluate(el=>el.inert)).toBe(false)
 })
+
+
+test('CMS acessível: sair de uma edição exige confirmação e cancelar preserva o texto',async({page})=>{
+ await mockDashboard(page)
+ await page.route('**/api/cms/profile/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({profile:{id:1,name:'Artista',bio:'Texto original'},permissions:{canChange:true}})}))
+ await page.goto('/painel',{waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:/Perfil/}).click()
+ await page.getByLabel('Nome',{exact:true}).fill('Nome ainda não salvo')
+ await page.locator('.cms-nav').getByRole('button',{name:'Visão geral'}).click()
+ const dialog=page.getByRole('alertdialog',{name:'Sair sem salvar?'})
+ await expect(dialog).toBeVisible()
+ await dialog.getByRole('button',{name:'Cancelar'}).click()
+ await expect(page.getByLabel('Nome',{exact:true})).toHaveValue('Nome ainda não salvo')
+ await page.locator('.cms-nav').getByRole('button',{name:'Visão geral'}).click()
+ await dialog.getByRole('button',{name:'Sair e descartar'}).click()
+ await expect(page.getByRole('button',{name:'Personalizar meu site'})).toBeVisible()
+ await page.locator('.cms-nav').getByRole('button',{name:/Perfil/}).click()
+ await expect(page.getByLabel('Nome',{exact:true})).toHaveValue('Artista')
+})
