@@ -404,7 +404,7 @@ class CmsWorkEditForm(forms.ModelForm):
             "category", "title", "description", "detail", "technique", "material",
             "support", "year", "height", "width", "depth", "dimension_unit",
             "price", "currency", "availability", "series", "edition", "print_run",
-            "signed", "creation_location", "condition", "exhibitions", "position", "image_url", "is_share_image",
+            "signed", "creation_location", "condition", "exhibitions", "position", "image_url", "is_share_image", "image_alt",
         )
 
     def __init__(self, *args, **kwargs):
@@ -447,6 +447,7 @@ def cms_work_update(request, work_id):
             "id": work.pk,
             "image": cover_url,
             "image_url": work.image_url,
+            "image_alt": work.image_alt,
             "is_share_image": work.is_share_image,
             "category": work.category_id,
             "title": work.title,
@@ -547,6 +548,7 @@ def cms_work_update(request, work_id):
         "position": work.position,
         "published": work.is_active,
         "image_url": work.image_url,
+            "image_alt": work.image_alt,
         "is_share_image": work.is_share_image,
     }, encoder=DjangoJSONEncoder)
 
@@ -628,6 +630,7 @@ def cms_work_create(request):
         "position": work.position,
         "published": work.is_active,
         "image_url": work.image_url,
+            "image_alt": work.image_alt,
         "is_share_image": work.is_share_image,
     }, status=201, encoder=DjangoJSONEncoder)
 
@@ -763,6 +766,7 @@ def cms_work_gallery(request, work_id):
         images = [{
             "id": item.pk,
             "url": _cms_image_url(item.image),
+            "alt_text": item.alt_text,
             "position": item.position,
         } for item in work.gallery_images.all().order_by("position", "pk")]
         return JsonResponse({"results": images, "total": len(images)})
@@ -799,6 +803,7 @@ def cms_work_gallery(request, work_id):
         return JsonResponse({
             "id": gallery_image.pk,
             "url": _cms_image_url(gallery_image.image),
+            "alt_text": gallery_image.alt_text,
             "position": gallery_image.position,
         }, status=201)
 
@@ -827,6 +832,7 @@ def cms_work_gallery(request, work_id):
     images = [{
         "id": item.pk,
         "url": _cms_image_url(item.image),
+            "alt_text": item.alt_text,
         "position": item.position,
     } for item in work.gallery_images.all().order_by("position", "pk")]
     return JsonResponse({"results": images, "total": len(images)})
@@ -847,6 +853,18 @@ def cms_work_gallery_item(request, work_id, image_id):
         item = legacy_queryset(WorkImage).select_related("work").get(pk=image_id, work_id=work_id)
     except WorkImage.DoesNotExist:
         return JsonResponse({"error": "gallery_image_not_found"}, status=404)
+    if request.content_type == "application/json":
+        if len(request.body) > 4096:
+            return JsonResponse({"error": "payload_too_large"}, status=413)
+        try:
+            payload = json.loads(request.body)
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return JsonResponse({"error": "invalid_json"}, status=400)
+        if not isinstance(payload, dict) or set(payload) != {"alt_text"} or not isinstance(payload["alt_text"], str) or len(payload["alt_text"]) > 250:
+            return JsonResponse({"error": "invalid_alt_text"}, status=400)
+        item.alt_text = payload["alt_text"].strip()
+        item.save(update_fields=["alt_text"])
+        return JsonResponse({"id": item.pk, "url": _cms_image_url(item.image), "position": item.position, "alt_text": item.alt_text})
     if not request.content_type.startswith("multipart/form-data"):
         return JsonResponse({"error": "multipart_form_data_required"}, status=415)
     if set(request.FILES.keys()) != {"image"} or len(request.FILES.getlist("image")) != 1:
@@ -877,7 +895,7 @@ def cms_work_gallery_item(request, work_id, image_id):
             default_storage.delete(old_name)
         except Exception:
             logger.exception("Could not delete replaced gallery image %s", old_name)
-    return JsonResponse({"id": item.pk, "url": _cms_image_url(item.image), "position": item.position})
+    return JsonResponse({"id": item.pk, "url": _cms_image_url(item.image), "position": item.position, "alt_text": item.alt_text})
 
 
 @require_POST
