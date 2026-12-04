@@ -811,7 +811,7 @@ export function CmsLayoutManager(){
               if(customSections.length>=10)return item
               customSections.push({id:newId,type:template.type,title:template.title,intro:'',design:{layout:SECTION_DESIGNS[template.type]?.[0]?.[0]||'cards',columns:'2',image_ratio:'landscape',density:'comfortable'},items:[]})
               sections.splice(insertAt,0,{id:newId,type:'custom',settings:{custom_section_id:newId}})
-            }else sections.splice(insertAt,0,{id:newId,type:value,settings:{...initial,...(ADAPTIVE_VARIANTS[value]?.some(([id])=>id===message.variant)?{layout:message.variant}:{})}})
+            }else sections.splice(insertAt,0,{id:newId,type:value,settings:{...initial,...((ADAPTIVE_VARIANTS[value]?.some(([id])=>id===message.variant)||SITE_BLOCKS[value]?.layouts.includes(message.variant))?{layout:message.variant}:{})}})
           }else if(action==='duplicate'&&index>=0&&sections.length<40){
             const copy={...structuredClone(sections[index]),id:newId}
             const original=customSections.find(item=>item.id===copy.settings?.custom_section_id)
