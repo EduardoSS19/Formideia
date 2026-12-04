@@ -385,14 +385,28 @@ test('modelos prontos alteram somente a direção visual e não criam conteúdo 
   await page.getByRole('button',{name:/Abrir janela flutuante/}).click()
   const floatingPreview = page.frameLocator('iframe[title^="Prévia flutuante em"]')
   await expect(floatingPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'editorial')
+
+  // A prévia do rodapé precisa acompanhar alterações feitas diretamente nos controles,
+  // não apenas receber o estado inicial ou a comparação de um modelo.
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Experiência/ }).click()
+  const liveExperience = page.locator('.cms-layout-field-group').filter({ has: page.getByRole('heading', { name: 'Experiência do visitante' }) })
+  const inlinePreview = page.locator('.cms-layout-inline-preview')
+  await inlinePreview.scrollIntoViewIfNeeded()
+  const fullPreview = page.frameLocator('iframe[title^="Prévia completa do portfólio"]')
+  await liveExperience.getByLabel('Carrossel horizontal').click()
+  await expect(floatingPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'carousel')
+  await expect(fullPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'carousel')
+  await liveExperience.getByLabel('Lista editorial').click()
+  await expect(floatingPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'lista')
+  await expect(fullPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'lista')
+
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Modelos/ }).click()
   await expect(page.locator('.cms-layout-preset-card')).toHaveCount(11)
   const tattooPreset = page.locator('.cms-layout-preset-card').filter({ hasText: 'Caderno de flashes' })
   await tattooPreset.getByRole('button', { name: /Visualizar modelo/ }).click()
-  const inlinePreview = page.locator('.cms-layout-inline-preview')
   await expect(inlinePreview).toContainText('Caderno de flashes')
   // The full-width iframe at the bottom must receive the same selected preset,
   // not merely update the heading outside the iframe.
-  const fullPreview = page.frameLocator('iframe[title^="Prévia completa do portfólio"]')
   await expect(fullPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'tattoo-book')
   await expect(floatingPreview.locator('.site-shell')).toHaveAttribute('data-layout-presentation', 'tattoo-book')
   await expect(fullPreview.locator('.composer-hero h1')).toContainText('Maya Reis')
