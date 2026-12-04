@@ -7,7 +7,7 @@ from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_http_methods
 
 from .layout_settings import is_valid_layout_setting, normalize_layout_settings
-from .models import ArtistProfile
+from .tenant_content import legacy_profile
 
 
 def _staff_required(view):
@@ -26,7 +26,7 @@ def _staff_required(view):
 @csrf_protect
 @_staff_required
 def cms_layout(request):
-    profile = ArtistProfile.objects.order_by("pk").first()
+    profile = legacy_profile()
     if request.method == "GET":
         return JsonResponse({
             "settings": normalize_layout_settings(profile.layout_settings if profile else {}, legacy_profile=bool(profile)),
