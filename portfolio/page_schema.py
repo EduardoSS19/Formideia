@@ -119,7 +119,20 @@ def normalize_page_schema(value):
             if section_type in PAGE_ITEM_TYPES and isinstance(section.get("items"), list):
                 normalized_section["items"] = normalize_page_items(section_type, section.get("items"))
             sections.append(normalized_section)
-        pages.append({"id":page_id,"slug":slug,"title":title.strip()[:100],"published":page.get("published") is not False,"sections":sections})
+        normalized_page = {"id":page_id,"slug":slug,"title":title.strip()[:100],"published":page.get("published") is not False,"sections":sections}
+        seo = page.get("seo")
+        if isinstance(seo, dict):
+            clean_seo = {}
+            for key, limit in {"title": 70, "description": 160, "image_url": 500}.items():
+                candidate = seo.get(key)
+                if isinstance(candidate, str) and candidate.strip():
+                    candidate = candidate.strip()
+                    if key == "image_url" and not candidate.startswith(("https://", "http://", "/media/", "/static/")):
+                        continue
+                    clean_seo[key] = candidate[:limit]
+            if clean_seo:
+                normalized_page["seo"] = clean_seo
+        pages.append(normalized_page)
     if not pages:
         return None
     result = {"version":1,"pages":pages}
