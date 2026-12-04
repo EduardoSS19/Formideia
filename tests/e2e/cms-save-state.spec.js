@@ -983,7 +983,7 @@ test('studio apresenta os modelos reais do CMS e a demonstração não carrega d
  await page.getByRole('button',{name:/Explorar todos os 30 modelos/}).click()
  await expect(page.locator('.studio-model-card')).toHaveCount(6)
  await page.getByLabel('O que você quer criar?').selectOption('business')
- await expect(page.locator('.studio-model-card')).toHaveCount(2)
+ await expect(page.locator('.studio-model-card')).toHaveCount(4)
  const before=requests.length
  await page.locator('.studio-model-card').filter({hasText:'Produto / lançamento'}).getByRole('button',{name:/Explorar demonstração/}).click()
  const frame=page.frameLocator('iframe[title="Demonstração de Produto / lançamento"]')

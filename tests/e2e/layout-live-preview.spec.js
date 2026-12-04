@@ -837,9 +837,9 @@ test('novas explorações preservam o conteúdo, permitem selecionar e cabem em 
    if(mode==='accordion-gallery'){
     const detail=collection.locator('.modular-archive>details').first()
     await expect(detail).toHaveAttribute('open','')
-    await detail.locator('summary').click()
+    await detail.locator(':scope > summary').click()
     await expect(detail).not.toHaveAttribute('open','')
-    await detail.locator('summary').click()
+    await detail.locator(':scope > summary').click()
     await expect(detail.locator('.modular-work')).toBeVisible()
    }
    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true)
@@ -871,5 +871,27 @@ test('os 30 modelos respeitam a largura real das seções e dos títulos em trê
    })
    expect.soft(issues,preset.id+' / '+width).toEqual([])
   }
+ }
+})
+
+test('contato modular herda a direção do modelo, apresenta campos completos e não envia na demonstração',async({page})=>{
+ await page.goto('/?layout_preview=1&studio_demo=signal-console',{waitUntil:'domcontentloaded'})
+ const contact=page.locator('.adaptive-contact')
+ await expect(contact).toHaveAttribute('data-contact-style','technical')
+ await expect(contact.getByRole('heading',{level:2})).toBeVisible()
+ await expect(contact.locator('.adaptive-channels')).toBeVisible()
+ let sends=0
+ await page.route('**/api/contact/',route=>{sends++;return route.fulfill({status:200,body:'{}'})})
+ const form=contact.locator('form')
+ await form.getByLabel(/Nome/).fill('Ana')
+ await form.getByLabel(/E-mail/).fill('ana@example.com')
+ await form.getByLabel(/Telefone/).fill('51999999999')
+ await form.getByLabel(/Mensagem/).fill('Mensagem demonstrativa.')
+ await form.getByRole('button',{name:/Enviar mensagem|Solicitar orçamento/}).click()
+ await expect(form.getByRole('status')).toContainText('nenhuma mensagem foi enviada')
+ expect(sends).toBe(0)
+ for(const width of [1440,768,320]){
+  await page.setViewportSize({width,height:900})
+  await expect.poll(()=>contact.evaluate(section=>section.scrollWidth<=section.clientWidth+2)).toBe(true)
  }
 })

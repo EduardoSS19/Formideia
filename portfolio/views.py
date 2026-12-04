@@ -258,7 +258,7 @@ def _release_contact_lock(key):
 @require_POST
 def contact(request):
     try:
-        if int(request.META.get("CONTENT_LENGTH") or 0) > 65536 or len(request.body) > 65536:
+        if int(request.META.get("CONTENT_LENGTH") or 0) > 65536 or (request.content_type == "application/json" and len(request.body) > 65536):
             return JsonResponse({"erro": "Dados enviados muito extensos."}, status=413)
     except (ValueError, RequestDataTooBig):
         return JsonResponse({"erro": "Dados enviados muito extensos."}, status=413)
