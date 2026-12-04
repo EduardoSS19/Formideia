@@ -5,6 +5,7 @@ tenant-facing request. A caller must resolve membership before reading or
 writing private content. This module does not enable tenant routing.
 """
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
 
 from portfolio.models import (
     ArtistProfile, BackgroundFrame, Category, Reference, ReferenceLink,
@@ -68,3 +69,53 @@ class PortfolioContent:
 
     def background_frames(self):
         return BackgroundFrame.objects.filter(portfolio_id=self.portfolio_id)
+
+
+def legacy_profile():
+    """The single published site until verified host routing is implemented."""
+    return ArtistProfile.objects.order_by("pk").first()
+
+
+def legacy_queryset(model):
+    """Legacy endpoint boundary. Null ownership is reserved for old records.
+
+    New tenant endpoints must use PortfolioContent, never this compatibility
+    scope. Subqueries avoid locking nullable joined tables in PostgreSQL.
+    """
+    profile = legacy_profile()
+    owner = Q(portfolio__isnull=True)
+    if profile:
+        owner |= Q(portfolio_id=profile.pk)
+    if model in (Category, Reference, SocialLink, BackgroundFrame):
+        return model.objects.filter(owner)
+    categories = Category.objects.filter(owner).values("pk")
+    if model is Work:
+        return Work.objects.filter(category_id__in=categories)
+    works = Work.objects.filter(category_id__in=categories).values("pk")
+    if model in (WorkImage, WorkVideo):
+        return model.objects.filter(work_id__in=works)
+    if model is ReferenceLink:
+        return model.objects.filter(reference_id__in=Reference.objects.filter(owner).values("pk"))
+    raise ValueError("Unsupported legacy content model.")
+
+
+def legacy_cms_allowed(user, *, write=False):
+    """Existing staff can manage the legacy site, not future tenant content.
+
+    Membership-aware staff must have an active membership of the legacy
+    account; old staff without membership remain compatible until onboarding.
+    Future artist accounts must not be given Django staff privileges.
+    """
+    if not user.is_authenticated or not user.is_active or not user.is_staff:
+        return False
+    if user.is_superuser:
+        return True
+    memberships = ArtistMembership.objects.filter(user=user)
+    if not memberships.exists():
+        return True
+    profile = legacy_profile()
+    if not profile or not profile.account_id:
+        return False
+    roles = WRITE_ROLES if write else READ_ROLES
+    return memberships.filter(account_id=profile.account_id, is_active=True,
+                              account__is_active=True, role__in=roles).exists()
