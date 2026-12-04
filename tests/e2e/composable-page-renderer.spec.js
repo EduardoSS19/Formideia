@@ -241,3 +241,46 @@ test('CMS mantém conteúdo de flash na área Páginas e salva os itens da sess�
   await expect.poll(() => savedPayload?.page_schema?.pages?.[0]?.sections?.[0]?.items?.[0]?.title).toBe('Lua crescente')
   expect(savedPayload.page_schema.pages[0].sections[0].items[0].price).toBe('R$ 450')
 })
+
+
+test('os sete estilos de navegação preservam todos os destinos, marca e área de leitura',async({page})=>{
+ test.setTimeout(90000)
+ const modes=['topbar','curtain','dropdown','sidebar','rail','dock','index']
+ const schema={version:1,engine:'modular',pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'hero',type:'hero',settings:{}},...Array.from({length:8},(_,i)=>({id:'capitulo-'+i,type:'rich-text',settings:{title:'Capítulo de pesquisa e experimentação '+(i+1),body:'Conteúdo de exemplo para testar o espaço de leitura.'}})),{id:'contato',type:'contact',settings:{}}]}]}
+ let mode='topbar'
+ await page.route('**/api/portfolio/**',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Estúdio de pesquisa visual e desenvolvimento profissional',bio:'Apresentação do estúdio'},layout:{page_schema:schema,navigation_mode:mode,show_contact:false,default_theme:'claro'}})}))
+ for(const width of [1440,768,320]){
+  await page.setViewportSize({width,height:740})
+  for(mode of modes){
+   await page.goto('/',{waitUntil:'domcontentloaded'})
+   const nav=page.locator('.composer-nav-v2')
+   await expect(nav).toHaveAttribute('data-navigation-mode',mode)
+   const trigger=nav.locator('.composer-navigation-toggle')
+   const links=nav.locator('.composer-navigation-links')
+   if(await trigger.count()){
+    await expect(trigger).toHaveAttribute('aria-expanded','false')
+    await expect(links).toBeHidden()
+    await trigger.click()
+    await expect(trigger).toHaveAttribute('aria-expanded','true')
+   }
+   await expect(links).toBeVisible()
+   await expect(links.locator('a')).toHaveCount(9)
+   await expect(links.locator('a[href="#contato"]')).toHaveCount(0)
+   const bounds=await nav.evaluate(el=>{const list=el.querySelector('.composer-navigation-links'),rect=list.getBoundingClientRect();return {fits:rect.left>=-2&&rect.right<=innerWidth+2&&rect.top>=-2&&rect.bottom<=innerHeight+2,page:document.documentElement.scrollWidth<=innerWidth+2}})
+   expect.soft(bounds.fits,mode+' '+width+' navigation').toBe(true)
+   expect.soft(bounds.page,mode+' '+width+' page').toBe(true)
+   const last=links.locator('a[href="#capitulo-7"]')
+   await last.scrollIntoViewIfNeeded()
+   await last.click()
+   await expect(page).toHaveURL(/#capitulo-7$/)
+   await expect(last).toHaveAttribute('aria-current','location')
+   if(await trigger.count()){
+    await expect(links).toBeHidden()
+    await trigger.click()
+    await page.keyboard.press('Escape')
+    await expect(links).toBeHidden()
+    await expect(trigger).toBeFocused()
+   }
+  }
+ }
+})

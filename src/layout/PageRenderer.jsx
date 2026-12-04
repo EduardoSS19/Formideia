@@ -6,6 +6,7 @@ import { Contato } from '../components/Contato.jsx'
 import { Footer } from '../components/Footer.jsx'
 
 import { SITE_BLOCKS, BLOCK_EXAMPLES } from './siteLibrary.js'
+import { SiteNavigation } from './SiteNavigation.jsx'
 import { ModularHero, ModularGallery, ModularAbout, ModularReferences, ModularFooter } from './ModularBlocks.jsx'
 const SECTION_TYPES = new Set([...Object.keys(SITE_BLOCKS),'hero','about','gallery','featured-work','rich-text','image','references','contact','tattoo-flash','custom'])
 const text = (value, fallback = '') => typeof value === 'string' ? value : fallback
@@ -95,30 +96,6 @@ function Section({ section, data, preview, galleryMode, onGalleryModeChange, ren
   return null
 }
 
-function PortfolioNavigation({ pages, activePage, profile, mode, preview }) {
-  const pageHref=slug=>{const path=slug==='inicio'?'/':`/${slug}`;return preview?path+window.location.search:path}
-  const [open,setOpen]=useState(false)
-  const expandable=['curtain','dropdown','sidebar','index'].includes(mode)
-  useEffect(()=>{
-    if(!preview||new URLSearchParams(window.location.search).get('layout_preview_compact')!=='1')return undefined
-    const syncPreview=event=>setOpen(Boolean(event.detail?.open))
-    window.addEventListener('cms-layout-preview:navigation',syncPreview)
-    return()=>window.removeEventListener('cms-layout-preview:navigation',syncPreview)
-  },[preview])
-  useEffect(()=>{if(!open)return undefined;const closeOnEscape=event=>{if(event.key==='Escape')setOpen(false)};window.addEventListener('keydown',closeOnEscape);return()=>window.removeEventListener('keydown',closeOnEscape)},[open])
-  const label=mode==='curtain'?'Abrir navegação':mode==='sidebar'?'Abrir índice lateral':mode==='index'?'Abrir índice de capítulos':'Abrir menu'
-  return <nav className={"composer-navigation nav-style-"+mode+(open?' is-open':'')} aria-label="Navegação do portfólio">
-    <div className="composer-navigation-bar">
-      <a className="composer-brand" href={pageHref('inicio')}>{profile.nome||'Portfólio'}</a>
-      {expandable&&<button type="button" className="composer-navigation-toggle" aria-expanded={open} aria-label={open?'Fechar navegação':label} onClick={()=>setOpen(value=>!value)}><span>{open?'Fechar':'Explorar'}</span><i aria-hidden="true">{open?'×':'＋'}</i></button>}
-    </div>
-    <div className="composer-navigation-links" aria-hidden={expandable&&!open}>
-      {pages.map((page,index)=><a key={page.id} href={pageHref(page.slug)} aria-current={page.id===activePage.id?'page':undefined} onClick={()=>setOpen(false)}><span className="composer-navigation-number">{String(index+1).padStart(2,'0')}</span>{page.title}</a>)}
-      {pages.length===1&&(activePage.sections||[]).filter(section=>['gallery','contact',...Object.keys(SITE_BLOCKS)].includes(section.type)).map(section=><a key={section.id} href={'#'+section.id} onClick={()=>setOpen(false)}>{section.settings?.title||SITE_BLOCKS[section.type]?.title||(section.type==='contact'?'Contato':'Projetos')}</a>)}
-    </div>
-  </nav>
-}
-
 export function PageRenderer({ pages = [], data, preview = false, renderCustomSection }) {
   const mode=data.layout?.preview_gallery_mode||data.layout?.presentation_mode||'editorial'
   const [activeGalleryMode,setActiveGalleryMode]=useState(mode)
@@ -130,8 +107,8 @@ export function PageRenderer({ pages = [], data, preview = false, renderCustomSe
   if (!activePage) return <main className="composer-site composer-not-found"><h1>Esta página não existe.</h1><a href={preview?'/'+window.location.search:'/'}>Voltar ao início</a></main>
   const profile = data.sobre || {}
   const modular=data.layout?.page_schema?.engine==='modular'
-  return <main data-site-engine={modular?'modular':undefined} data-site-recipe={modular?data.layout.page_schema.recipe:undefined} className={(modular?'composer-site modular-site mode-':'composer-site mode-')+activeGalleryMode+" nav-"+navigationMode+" spacing-"+(data.layout?.section_spacing||"comfortable")+" width-"+(data.layout?.content_width||"standard")} data-gallery-mode={activeGalleryMode} style={{"--composer-gallery-columns":data.layout?.gallery_columns||"3"}} id="topo">
-    <PortfolioNavigation pages={publishedPages} activePage={activePage} profile={profile} mode={navigationMode} preview={preview}/>
+  return <main data-navigation-system="v2" data-site-engine={modular?'modular':undefined} data-site-recipe={modular?data.layout.page_schema.recipe:undefined} className={(modular?'composer-site modular-site mode-':'composer-site mode-')+activeGalleryMode+" nav-"+navigationMode+" spacing-"+(data.layout?.section_spacing||"comfortable")+" width-"+(data.layout?.content_width||"standard")} data-gallery-mode={activeGalleryMode} style={{"--composer-gallery-columns":data.layout?.gallery_columns||"3"}} id="topo">
+    <SiteNavigation pages={publishedPages} activePage={activePage} profile={profile} mode={navigationMode} preview={preview} data={data}/>
     {(activePage.sections || []).map(section=><Section key={section.id} section={section} data={data} preview={preview} galleryMode={activeGalleryMode} onGalleryModeChange={setActiveGalleryMode} renderCustomSection={renderCustomSection}/>)}
     {activePage.slug==='inicio'&&renderCustomSection&&(data.layout?.custom_sections||[]).filter(item=>!pages.some(page=>page.sections.some(section=>section.settings?.custom_section_id===item.id))).map(item=>renderCustomSection(item,item.id))}
     {modular?<ModularFooter profile={profile} links={data.redes||[]}/>:<Footer nome={profile.nome} instagram={profile.instagram} email={profile.email} redes={data.redes || []}/>}

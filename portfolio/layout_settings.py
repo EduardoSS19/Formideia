@@ -62,7 +62,7 @@ LAYOUT_SETTING_CHOICES = {
     "presentation_mode": {"editorial", "lista", "grade", "carousel", "immersive", "masonry", "filmstrip", "timeline", "stack", "spotlight", "brutalist", "museum", "cinematic", "swiss", "tattoo-book"},
     "gallery_view_count": {"1", "2"},
     "gallery_secondary_mode": {"editorial", "lista", "grade", "carousel", "immersive", "masonry", "filmstrip", "timeline", "stack", "spotlight", "brutalist", "museum", "cinematic", "swiss", "tattoo-book"},
-    "navigation_mode": {"curtain", "dropdown", "sidebar", "rail", "dock", "index"},
+    "navigation_mode": {"curtain", "dropdown", "sidebar", "rail", "dock", "index", "topbar"},
     "heading_font": {"fraunces", "playfair", "space-grotesk", "cormorant", "archivo-black"},
     "body_font": {"dm-sans", "manrope", "ibm-plex", "lora", "source-sans"},
     "navigation_font": {"dm-sans", "space-grotesk", "ibm-plex-mono", "manrope"},

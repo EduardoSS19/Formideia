@@ -20,6 +20,7 @@ import { StudioHome } from './studio/StudioHome.jsx'
 import { StudioManager } from './studio/StudioManager.jsx'
 import './layout/page-renderer.css'
 import './layout/modular-site.css'
+import './layout/site-navigation.css'
 
 const DEFAULT_LAYOUT_SETTINGS = {
   content_position:'center',page_gutter:'normal',heading_scale:'normal',body_scale:'normal',artwork_ratio:'auto',artwork_fit:'auto',artwork_scale:'normal',artwork_gap:'normal',caption_style:'auto',
@@ -73,7 +74,7 @@ const LAYOUT_PREVIEW_CHOICES = {
   presentation_mode: ['editorial', 'lista', 'grade', 'carousel', 'immersive', 'masonry', 'filmstrip', 'timeline', 'stack', 'spotlight', 'brutalist', 'museum', 'cinematic', 'swiss', 'tattoo-book'],
   gallery_view_count: ['1', '2'],
   gallery_secondary_mode: ['editorial', 'lista', 'grade', 'carousel', 'immersive', 'masonry', 'filmstrip', 'timeline', 'stack', 'spotlight', 'brutalist', 'museum', 'cinematic', 'swiss', 'tattoo-book'],
-  navigation_mode: ['curtain', 'dropdown', 'sidebar', 'rail', 'dock', 'index'],
+  navigation_mode: ['curtain', 'dropdown', 'sidebar', 'rail', 'dock', 'index', 'topbar'],
   heading_font: ['fraunces', 'playfair', 'space-grotesk', 'cormorant', 'archivo-black'],
   body_font: ['dm-sans', 'manrope', 'ibm-plex', 'lora', 'source-sans'],
   navigation_font: ['dm-sans', 'space-grotesk', 'ibm-plex-mono', 'manrope'],
