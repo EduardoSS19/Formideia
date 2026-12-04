@@ -34,6 +34,7 @@ function ModelArtwork({ shape, index }) {
 
 export function StudioHome() {
   const [catalog, setCatalog] = useState(experiences)
+  const [partners,setPartners]=useState([])
   const [family,setFamily]=useState('all')
   const [query,setQuery]=useState('')
   const [demo,setDemo]=useState(null)
@@ -67,6 +68,7 @@ export function StudioHome() {
       .catch(error => {
         if (error.name !== 'AbortError') console.warn('Não foi possível carregar o catálogo do estúdio.', error)
       })
+    fetch('/api/studio/partners/',{signal:controller.signal}).then(response=>response.ok?response.json():null).then(payload=>{if(Array.isArray(payload?.results))setPartners(payload.results)}).catch(error=>{if(error.name!=='AbortError')console.warn('Não foi possível carregar os parceiros.',error)})
     return () => controller.abort()
   }, [])
 
@@ -82,7 +84,7 @@ export function StudioHome() {
     <header className="studio-nav">
       <a className="studio-wordmark" href="/studio" aria-label="Estúdio, início"><span className="studio-mark">◎</span> ESTÚDIO<span className="studio-wordmark-dot">.</span></a>
       <nav aria-label="Navegação do estúdio">
-        <a href="#modelos">Modelos</a><a href="#planos">Planos</a><a href="#projetos">Projetos</a><a className="studio-nav-cta" href="mailto:leduardoss19@gmail.com">Vamos conversar ↗</a>
+        <a href="#modelos">Modelos</a><a href="#planos">Planos</a>{partners.length>0&&<a href="#projetos">Projetos</a>}<a className="studio-nav-cta" href="mailto:leduardoss19@gmail.com">Vamos conversar ↗</a>
       </nav>
     </header>
 
@@ -112,7 +114,7 @@ export function StudioHome() {
     </section>
 
     {demo&&<div className="studio-demo-overlay" role="presentation" onClick={event=>{if(event.target===event.currentTarget)setDemo(null)}}><section className="studio-demo-window" role="dialog" aria-modal="true" aria-label={'Demonstração: '+demo.name}><header><div><strong>{demo.name}</strong><small>Exemplo fictício · nenhuma alteração será salva</small></div><a href={demo.demo} target="_blank" rel="noreferrer">Abrir site ↗</a><button type="button" autoFocus aria-label="Fechar demonstração" onClick={()=>setDemo(null)}>×</button></header><iframe title={'Demonstração de '+demo.name} src={demo.demo}/></section></div>}
-    <section className="studio-projects" id="projetos"><p className="studio-section-label">PROJETOS / PESSOAS REAIS</p><div className="studio-project-content"><div><h2>É sobre o que as pessoas <em>constroem.</em></h2><p>O portfólio de Luli Becker é o primeiro projeto que dá forma a essa ideia: um espaço autoral, com identidade e autonomia.</p><a href="/">Conheça o portfólio ↗</a></div><div className="studio-project-label"><span>01 / MODELO ORIGINAL · PROJETO PUBLICADO</span><strong>Luli Becker</strong><small>Artes visuais · Portfólio digital</small></div></div></section>
+    {partners.length>0&&<section className="studio-projects" id="projetos"><p className="studio-section-label">PROJETOS / PESSOAS REAIS</p><div className="studio-section-heading"><h2>Feito com <em>pessoas reais.</em></h2><p>Conheça os portfólios de artistas que escolheram compartilhar sua presença digital na nossa vitrine.</p></div>{partners.map(partner=><div className="studio-project-content" key={partner.id}><div><h2>{partner.name}</h2><p>{partner.description}</p><a href={partner.portfolioUrl} target="_blank" rel="noopener noreferrer">Conheça o portfólio ↗</a></div><div className="studio-project-label">{partner.imageUrl&&<img src={partner.imageUrl} alt="" loading="lazy" style={{width:'100%',maxHeight:240,objectFit:'cover'}}/>}<strong>{partner.name}</strong><small>{partner.discipline}</small></div></div>)}</section>}
     <section className="studio-plans" id="planos" aria-labelledby="studio-plans-title">
       <div className="studio-section-heading"><div><p className="studio-section-label">03 / PLANOS EM PREPARAÇÃO</p><h2 id="studio-plans-title">Seu espaço.<br/><em>No seu ritmo.</em></h2></div><p>Escolha o tamanho da sua presença digital, não o seu estilo. Todos os planos propostos compartilham a liberdade de criação.</p></div>
       <div className="studio-plan-grid">{plans.map(plan=><article key={plan.id} className={'studio-plan-card studio-plan-'+plan.id}>
