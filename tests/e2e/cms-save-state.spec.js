@@ -1110,3 +1110,27 @@ test('CMS acessível: sair de uma edição exige confirmação e cancelar preser
  await page.locator('.cms-nav').getByRole('button',{name:/Perfil/}).click()
  await expect(page.getByLabel('Nome',{exact:true})).toHaveValue('Artista')
 })
+
+
+test('design history loads the previous version as a draft without publishing',async({page})=>{
+ await mockDashboard(page)
+ let patches=0
+ await page.route('**/api/cms/layout/',route=>{
+  if(route.request().method()==='PATCH')patches++
+  return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:{default_theme:'escuro'},permissions:{canChange:true}})})
+ })
+ await page.route('**/api/cms/layout/history/**',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(new URL(route.request().url()).searchParams.has('revision')?{settings:{default_theme:'claro'}}:{results:[{id:42,recordedAt:'2026-12-04T10:00:00Z',recipe:null}]})}))
+ await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Artista',bio:'Arte'},layout:{}})}))
+ await page.goto('/painel',{waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+ const editor=page.getByRole('dialog',{name:'Editor em foco'})
+ await editor.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:/Modelos/}).click()
+ await editor.getByRole('button',{name:/Histórico de design/}).click()
+ await editor.getByRole('button',{name:'Experimentar versão'}).click()
+ await expect(editor.getByText(/Versão anterior carregada na prévia/)).toBeVisible()
+ await expect(editor.getByRole('button',{name:'Salvar design'})).toBeEnabled()
+ expect(patches).toBe(0)
+ await editor.getByRole('button',{name:'Desfazer alteração'}).click()
+ await expect(editor.getByRole('button',{name:'Salvar design'})).toBeDisabled()
+ expect(patches).toBe(0)
+})
