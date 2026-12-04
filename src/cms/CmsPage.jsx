@@ -1,3 +1,4 @@
+import { CmsQuickHelp } from './CmsQuickHelp.jsx'
 import { CmsDraftContext } from './useCmsDraftGuard.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './CmsPage.css'
@@ -85,6 +86,7 @@ export function CmsPage() {
   const [error, setError] = useState(null)
   const [forbidden, setForbidden] = useState(false)
   const [section, setSection] = useState('overview')
+  const [helpOpen,setHelpOpen] = useState(false)
   const draftRegistry = useRef(new Map())
   const navigateSection = async (next, resetWork = false) => {
     if (next === section && !resetWork) return
@@ -574,7 +576,8 @@ export function CmsPage() {
           <div className="cms-top-actions">
             <span className="cms-live-label"><i /> Site publicado</span>
             <button className="cms-home-shortcut" type="button" onClick={() => navigateSection('overview', true)}>← Início do painel</button>
-            <a href="/" target="_blank" rel="noreferrer">Ver portfólio ↗</a>
+            <button className="cms-home-shortcut cms-help-trigger" type="button" onClick={()=>setHelpOpen(true)}>⌕ <span>Encontrar ferramenta</span></button>
+            <a href="/" target="_blank" rel="noreferrer">Ver site publicado ↗</a>
           </div>
         </header>
 
@@ -610,16 +613,16 @@ export function CmsPage() {
                 <div className="cms-welcome-art" aria-hidden="true" style={{ backgroundColor: brandBackgroundColor }}>{brandImage ? <img src={brandImage} alt="" /> : <><span>✳</span><i>{artistName ? artistName.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join("").toUpperCase() : "S"}</i></>}</div>
               </section>
               <section className="cms-creative-launch" aria-labelledby="cms-creative-title">
-                <div className="cms-creative-copy"><p className="cms-eyebrow">SEU SITE, DO SEU JEITO</p><h2 id="cms-creative-title">Seu trabalho merece um espaço único.</h2><p>Explore os modelos, experimente cores e navegações e veja o resultado com suas próprias obras. Seu site só muda quando você salva.</p><button type="button" className="cms-primary-button" onClick={()=>navigateSection('layout')}>Personalizar meu site <span aria-hidden="true">→</span></button></div>
+                <div className="cms-creative-copy"><p className="cms-eyebrow">SEU SITE, DO SEU JEITO</p><h2 id="cms-creative-title">Seu trabalho merece um espaço único.</h2><p>Explore os modelos, experimente cores e navegações e veja o resultado com seu próprio conteúdo. Seu site só muda quando você salva.</p><button type="button" className="cms-primary-button" onClick={()=>navigateSection('layout')}>Personalizar meu site <span aria-hidden="true">→</span></button></div>
                 <div className="cms-creative-illustration" aria-hidden="true"><div className="cms-creative-window"><div className="cms-creative-window-top"><i/><i/><i/></div><div className="cms-creative-window-inner"><i/><i/><i/><i/></div></div><div className="cms-creative-swatch"><i/><i/><i/></div></div>
               </section>
               <section className="cms-start-guide" aria-labelledby="cms-start-heading">
                 <details open={!overview?.works?.total}>
                   <summary id="cms-start-heading">Por onde começar?</summary>
-                  <p>Você pode editar o site na ordem que preferir. Estas três etapas ajudam a criar seu primeiro portfólio.</p>
+                  <p>Você pode editar o site na ordem que preferir. Estas três etapas ajudam a preparar seu site.</p>
                   <div className="cms-start-steps">
-                    <button type="button" onClick={()=>setSection('profile')}><strong>1. Preencha seu perfil</strong><span>Nome, apresentação, foto e contato.</span></button>
-                    <button type="button" onClick={()=>setSection('library')}><strong>2. Adicione seus trabalhos</strong><span>Organize as obras e imagens do seu acervo.</span></button>
+                    <button type="button" onClick={()=>setSection('profile')}><strong>1. Preencha sua apresentação</strong><span>Nome, apresentação, foto e contato.</span></button>
+                    <button type="button" onClick={()=>navigateSection('pages')}><strong>2. Organize seu conteúdo</strong><span>Adicione trabalhos, projetos, serviços ou outras informações.</span></button>
                     <button type="button" onClick={()=>setSection('layout')}><strong>3. Escolha o visual do site</strong><span>Teste modelos, cores e fontes antes de salvar.</span></button>
                   </div>
                 </details>
@@ -736,6 +739,7 @@ export function CmsPage() {
         </div>
       </main>
       {showBackToTop && <button className="cms-back-to-top" type="button" onClick={scrollDashboardToTop} aria-label="Voltar ao topo do painel" title="Voltar ao topo">↑<span>Topo</span></button>}
+      {helpOpen&&<CmsQuickHelp onClose={()=>setHelpOpen(false)} onNavigate={id=>navigateSection(id,id==='library')}/>}
       {dialogNode}
     </div></CmsDraftContext.Provider>
   )
