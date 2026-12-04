@@ -1056,3 +1056,9 @@
  .cms-layout-page .cms-layout-focus-title>div small{overflow-wrap:anywhere}
 }
 @media(max-height:500px) and (max-width:900px){.cms-layout-focus-mode .cms-layout-canvas-toolbar{max-height:26dvh}.cms-layout-focus-mode .cms-canvas-help{font-size:11px}}
+
+
+.cms-layout-focus-title .cms-focus-feedback{font-size:12px;line-height:1.4;margin:2px 0;color:#d5dfac;max-width:44ch;overflow-wrap:anywhere}
+.cms-layout-focus-title .cms-focus-feedback.error{color:#ffc8bf}
+.cms-layout-focus-title .cms-focus-feedback{max-height:4.3em;overflow-y:auto}
+@media(max-width:900px){.cms-layout-focus-title .cms-focus-feedback{max-height:3.1em}}
