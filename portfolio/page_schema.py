@@ -27,12 +27,12 @@ def normalize_page_items(section_type, value):
         if not isinstance(title, str) or not title.strip():
             continue
         clean = {"title": title.strip()[:120]}
-        for key, limit in {"description":1200,"image_url":500,"link_url":500,**PAGE_ITEM_FIELDS[section_type]}.items():
+        for key, limit in {"description":1200,"image_url":500,"alt":250,"link_url":500,**PAGE_ITEM_FIELDS[section_type]}.items():
             candidate = item.get(key)
             if not isinstance(candidate, str):
                 continue
             candidate = candidate.strip()
-            if key in {"image_url","link_url"} and candidate and not candidate.startswith(("https://","http://")):
+            if key in {"image_url","link_url"} and candidate and not candidate.startswith(("https://","http://", "/media/", "/static/") if key == "image_url" else ("https://","http://")):
                 continue
             clean[key] = candidate[:limit]
         items.append(clean)
@@ -41,6 +41,20 @@ def normalize_page_items(section_type, value):
 PAGE_ALIGNMENTS = {"left","center","right"}
 PAGE_WIDTHS = {"narrow","standard","wide","full","edge"}
 PAGE_RATIOS = {"landscape","portrait","square"}
+
+
+def normalize_seo(value):
+    clean = {}
+    if isinstance(value, dict):
+        for key, limit in {"title": 70, "description": 160, "image_url": 500}.items():
+            candidate = value.get(key)
+            if not isinstance(candidate, str) or not candidate.strip():
+                continue
+            candidate = candidate.strip()
+            if key == "image_url" and not candidate.startswith(("https://", "http://", "/media/", "/static/")):
+                continue
+            clean[key] = candidate[:limit]
+    return clean
 
 
 def normalize_page_schema(value):
@@ -120,18 +134,9 @@ def normalize_page_schema(value):
                 normalized_section["items"] = normalize_page_items(section_type, section.get("items"))
             sections.append(normalized_section)
         normalized_page = {"id":page_id,"slug":slug,"title":title.strip()[:100],"published":page.get("published") is not False,"sections":sections}
-        seo = page.get("seo")
-        if isinstance(seo, dict):
-            clean_seo = {}
-            for key, limit in {"title": 70, "description": 160, "image_url": 500}.items():
-                candidate = seo.get(key)
-                if isinstance(candidate, str) and candidate.strip():
-                    candidate = candidate.strip()
-                    if key == "image_url" and not candidate.startswith(("https://", "http://", "/media/", "/static/")):
-                        continue
-                    clean_seo[key] = candidate[:limit]
-            if clean_seo:
-                normalized_page["seo"] = clean_seo
+        clean_seo = normalize_seo(page.get("seo"))
+        if clean_seo:
+            normalized_page["seo"] = clean_seo
         pages.append(normalized_page)
     if not pages:
         return None
