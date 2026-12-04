@@ -184,3 +184,5 @@ YOUTUBE_API_KEY = os.environ.get("YOUTUBE_API_KEY", "")
 
 if EMAIL_USE_TLS and EMAIL_USE_SSL:
     raise ImproperlyConfigured("EMAIL_USE_TLS e EMAIL_USE_SSL não podem estar ativos juntos.")
+# Canonical origin of the installation; never take reset links from request headers.
+STUDIO_PASSWORD_RESET_ORIGIN = os.environ.get("STUDIO_PASSWORD_RESET_ORIGIN", "http://localhost:8000" if DEBUG else "https://www.lulibecker.com.br").strip()
