@@ -69,6 +69,7 @@ export function CmsPage() {
   const { confirm, dialogNode } = useCmsConfirm()
   const [overview, setOverview] = useState(null)
   const [brandImage, setBrandImage] = useState('')
+  const [artistName, setArtistName] = useState('')
   const [brandBackgroundColor, setBrandBackgroundColor] = useState('#151612')
   const [analytics, setAnalytics] = useState(null)
   const [works, setWorks] = useState([])
@@ -101,7 +102,7 @@ export function CmsPage() {
 
   useEffect(() => {
     let active = true
-    fetch('/api/cms/profile/', { credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' }).then(response => response.ok ? response.json() : null).then(data => { if (active && data?.profile) { setBrandImage(data.profile.brand_image || ''); setBrandBackgroundColor(data.profile.brand_background_color || '#151612') } }).catch(() => {})
+    fetch('/api/cms/profile/', { credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' }).then(response => response.ok ? response.json() : null).then(data => { if (active && data?.profile) { setArtistName(data.profile.name || ''); setBrandImage(data.profile.brand_image || ''); setBrandBackgroundColor(data.profile.brand_background_color || '#151612') } }).catch(() => {})
     const updateBrand = event => { const detail = event.detail || {}; setBrandImage(detail.image || ''); setBrandBackgroundColor(detail.backgroundColor || '#151612') }
     window.addEventListener('portfolio-brand-image-updated', updateBrand)
     return () => { active = false; window.removeEventListener('portfolio-brand-image-updated', updateBrand) }
@@ -511,49 +512,50 @@ export function CmsPage() {
 
   return (
     <div className="cms-shell">
+      <a className="cms-skip-link" href="#cms-main">Ir para o conteúdo do painel</a>
       <aside className="cms-sidebar">
         <a className="cms-brand" href="/" aria-label="Voltar ao portfólio">
-          {brandImage ? <img className="cms-brand-image" src={brandImage} alt="" style={{ backgroundColor: brandBackgroundColor }} /> : <span className="cms-brand-mark">LB<span>.</span></span>}
+          {brandImage ? <img className="cms-brand-image" src={brandImage} alt="" style={{ backgroundColor: brandBackgroundColor }} /> : <span className="cms-brand-mark">{artistName ? artistName.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join("").toUpperCase() : "S"}<span>.</span></span>}
           <span className="cms-brand-caption">ESPAÇO DE EDIÇÃO</span>
         </a>
         <div className="cms-sidebar-label">ESPAÇO DE TRABALHO</div>
         <nav className="cms-nav" aria-label="Menu do painel">
           <div className="cms-nav-group">
             <span className="cms-nav-group-label">PAINEL</span>
-            <button className={isOverview ? 'active' : ''} onClick={() => setSection('overview')}><span>◫</span> Visão geral</button>
+            <button type="button" aria-current={isOverview ? 'page' : undefined} className={isOverview ? 'active' : ''} onClick={() => setSection('overview')}><span aria-hidden="true">◫</span> Visão geral</button>
           </div>
           <div className="cms-nav-group">
             <span className="cms-nav-group-label">CONTEÚDO</span>
-            <button className={isLibrary ? 'active' : ''} onClick={() => { setSelectedWork(null); setCreatingWork(false); setSection('library') }}><span>▦</span> Obras <span className="cms-nav-count">{formatNumber(overview?.works?.total)}</span></button>
-            <button className={isCategories ? 'active' : ''} onClick={() => setSection('categories')}><span>▤</span> Categorias</button>
-            <button className={isPages ? 'active' : ''} onClick={() => setSection('pages')}><span>☷</span> Páginas</button>
-            <button className={isContent ? 'active' : ''} onClick={() => setSection('content')}><span>↗</span> Sessões</button>
-            <button className={isMedia ? 'active' : ''} onClick={() => setSection('media')}><span>▧</span> Mídias</button>
+            <button type="button" aria-current={isLibrary ? 'page' : undefined} className={isLibrary ? 'active' : ''} onClick={() => { setSelectedWork(null); setCreatingWork(false); setSection('library') }}><span aria-hidden="true">▦</span> Obras <span className="cms-nav-count">{formatNumber(overview?.works?.total)}</span></button>
+            <button type="button" aria-current={isCategories ? 'page' : undefined} className={isCategories ? 'active' : ''} onClick={() => setSection('categories')}><span aria-hidden="true">▤</span> Categorias</button>
+            <button type="button" aria-current={isPages ? 'page' : undefined} className={isPages ? 'active' : ''} onClick={() => setSection('pages')}><span aria-hidden="true">☷</span> Páginas</button>
+            <button type="button" aria-current={isContent ? 'page' : undefined} className={isContent ? 'active' : ''} onClick={() => setSection('content')}><span aria-hidden="true">↗</span> Sessões e conteúdo</button>
+            <button type="button" aria-current={isMedia ? 'page' : undefined} className={isMedia ? 'active' : ''} onClick={() => setSection('media')}><span aria-hidden="true">▧</span> Mídias</button>
           </div>
           <div className="cms-nav-group">
             <span className="cms-nav-group-label">APARÊNCIA</span>
-            <button className={isLayout ? 'active' : ''} onClick={() => setSection('layout')}><span>▧</span> Design do site</button>
+            <button type="button" aria-current={isLayout ? 'page' : undefined} className={isLayout ? 'active' : ''} onClick={() => setSection('layout')}><span aria-hidden="true">▧</span> Design do site</button>
           </div>
           <div className="cms-nav-group">
             <span className="cms-nav-group-label">IDENTIDADE</span>
-            <button className={isProfile ? 'active' : ''} onClick={() => setSection('profile')}><span>◉</span> Perfil e presença</button>
+            <button type="button" aria-current={isProfile ? 'page' : undefined} className={isProfile ? 'active' : ''} onClick={() => setSection('profile')}><span aria-hidden="true">◉</span> Perfil e presença</button>
           </div>
           <div className="cms-nav-group">
             <span className="cms-nav-group-label">DESEMPENHO</span>
-            <button className={isAnalytics ? 'active' : ''} onClick={() => setSection('analytics')}><span>◷</span> Estatísticas</button>
+            <button type="button" aria-current={isAnalytics ? 'page' : undefined} className={isAnalytics ? 'active' : ''} onClick={() => setSection('analytics')}><span aria-hidden="true">◷</span> Estatísticas</button>
           </div>
-          <div className="cms-nav-group"><span className="cms-nav-group-label">EXPANSÃO</span><button className={isFuture?'active':''} onClick={()=>setSection('future')}><span>＋</span> Recursos futuros</button></div>
+          <div className="cms-nav-group"><span className="cms-nav-group-label">EXPANSÃO</span><button type="button" aria-current={isFuture?'page':undefined} className={isFuture?'active':''} onClick={()=>setSection('future')}><span aria-hidden="true">＋</span> Recursos futuros</button></div>
         </nav>
         <div className="cms-sidebar-bottom">
           <span className="cms-online-dot" />
           <span>Conectado ao portfólio</span>
-          <a href="/" title="Abrir site público">↗</a>
+          <a href="/" aria-label="Abrir site público" title="Abrir site público">↗</a>
         </div>
       </aside>
 
-      <main className="cms-main">
+      <main className="cms-main" id="cms-main" tabIndex={-1}>
         <header className="cms-topbar">
-          <div className="cms-breadcrumb">LULI BECKER <span>/</span> {isOverview ? 'VISÃO GERAL' : isCategories ? 'CATEGORIAS' : isProfile ? 'PERFIL' : isLayout ? 'LAYOUT' : isPages ? 'PÁGINAS' : isContent ? 'CONTEÚDO' : isMedia ? 'MÍDIAS' : isAnalytics ? 'ESTATÍSTICAS' : isFuture ? 'RECURSOS FUTUROS' : 'BIBLIOTECA'}</div>
+          <div className="cms-breadcrumb">{artistName || "MEU PORTFÓLIO"} <span aria-hidden="true">/</span> {isOverview ? 'VISÃO GERAL' : isCategories ? 'CATEGORIAS' : isProfile ? 'PERFIL' : isLayout ? 'LAYOUT' : isPages ? 'PÁGINAS' : isContent ? 'CONTEÚDO' : isMedia ? 'MÍDIAS' : isAnalytics ? 'ESTATÍSTICAS' : isFuture ? 'RECURSOS FUTUROS' : 'BIBLIOTECA'}</div>
           <div className="cms-top-actions">
             <span className="cms-live-label"><i /> Site publicado</span>
             <button className="cms-home-shortcut" type="button" onClick={() => { setSelectedWork(null); setCreatingWork(false); setEditError(null); setSection('overview') }}>← Início do painel</button>
@@ -587,16 +589,27 @@ export function CmsPage() {
               <section className="cms-welcome">
                 <div>
                   <p className="cms-eyebrow">SEU ESPAÇO CRIATIVO</p>
-                  <h1>Olá, Luli<span>.</span></h1>
+                  <h1>{artistName ? `Olá, ${artistName.split(/\s+/)[0]}` : "Boas-vindas"}<span>.</span></h1>
                   <p>Seu trabalho, organizado em um só lugar.</p>
                 </div>
-                <div className="cms-welcome-art" aria-hidden="true" style={{ backgroundColor: brandBackgroundColor }}>{brandImage ? <img src={brandImage} alt="" /> : <><span>✳</span><i>LB</i></>}</div>
+                <div className="cms-welcome-art" aria-hidden="true" style={{ backgroundColor: brandBackgroundColor }}>{brandImage ? <img src={brandImage} alt="" /> : <><span>✳</span><i>{artistName ? artistName.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join("").toUpperCase() : "S"}</i></>}</div>
+              </section>
+              <section className="cms-start-guide" aria-labelledby="cms-start-heading">
+                <details open={!overview?.works?.total}>
+                  <summary id="cms-start-heading">Por onde começar?</summary>
+                  <p>Você pode editar o site na ordem que preferir. Estas três etapas ajudam a criar seu primeiro portfólio.</p>
+                  <div className="cms-start-steps">
+                    <button type="button" onClick={()=>setSection('profile')}><strong>1. Preencha seu perfil</strong><span>Nome, apresentação, foto e contato.</span></button>
+                    <button type="button" onClick={()=>setSection('library')}><strong>2. Adicione seus trabalhos</strong><span>Organize as obras e imagens do seu acervo.</span></button>
+                    <button type="button" onClick={()=>setSection('layout')}><strong>3. Escolha o visual do site</strong><span>Teste modelos, cores e fontes antes de salvar.</span></button>
+                  </div>
+                </details>
               </section>
               <section className="cms-section-heading">
                 <div><p className="cms-eyebrow">ACERVO</p><h2>Seu portfólio em números</h2></div>
-                <button className="cms-text-button" onClick={() => setSection('library')}>Explorar obras <span>↗</span></button>
+                <button className="cms-text-button" onClick={() => setSection('library')}>Explorar obras <span aria-hidden="true">↗</span></button>
               </section>
-              {loading && !overview ? <div className="cms-loading">Carregando seu espaço…</div> : (
+              {loading && !overview ? <div className="cms-loading" role="status">Carregando seu espaço…</div> : (
                 <section className="cms-stats-grid">
                   <StatCard label="Obras no acervo" value={overview?.works?.total} detail="Todas as obras cadastradas" icon="▧" />
                   <StatCard label="Publicadas" value={overview?.works?.published} detail="Visíveis no portfólio" icon="◉" />
@@ -613,7 +626,7 @@ export function CmsPage() {
                   <p className="cms-eyebrow">BIBLIOTECA DE OBRAS</p>
                   <h3>Um lugar para cuidar de cada detalhe.</h3>
                   <p>Consulte suas obras, encontre trabalhos rapidamente e acompanhe o que já está publicado.</p>
-                  <button className="cms-primary-button" onClick={() => setSection('library')}>Abrir biblioteca <span>↗</span></button>
+                  <button className="cms-primary-button" onClick={() => setSection('library')}>Abrir biblioteca <span aria-hidden="true">↗</span></button>
                 </article>
                 <article className="cms-quick-card">
                   <p className="cms-eyebrow">CONTEÚDO DO SITE</p>
@@ -673,7 +686,7 @@ export function CmsPage() {
               </section>
               {error && <div className="cms-error" role="alert">{error.message}<button onClick={() => load()}>Tentar novamente</button></div>}
               {selectedWorkIds.length > 0 && overview?.permissions?.canEditWork && <div className="cms-bulk-actions"><strong>{selectedWorkIds.length} obra(s) selecionada(s)</strong><button type="button" onClick={() => bulkSetPublication(true)}>Publicar selecionadas</button><button type="button" onClick={() => bulkSetPublication(false)}>Despublicar selecionadas</button><button type="button" onClick={() => setSelectedWorkIds([])}>Limpar seleção</button></div>}
-              {loading ? <div className="cms-loading">Atualizando biblioteca…</div> : works.length ? (
+              {loading ? <div className="cms-loading" role="status">Atualizando biblioteca…</div> : works.length ? (
                 <>
                   <section className="cms-work-grid" aria-label="Obras cadastradas">
                     {works.map(work => (
