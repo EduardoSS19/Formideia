@@ -60,9 +60,9 @@ LAYOUT_SETTING_CHOICES = {
     "section_spacing": {"compact", "comfortable", "spacious"},
     "gallery_columns": {"2", "3", "4"},
     "default_gallery_view": {"lista", "grade"},
-    "presentation_mode": {"editorial", "lista", "grade", "carousel", "immersive", "masonry", "filmstrip", "timeline", "stack", "spotlight", "brutalist", "museum", "cinematic", "swiss", "tattoo-book", "contact-sheet","accordion-gallery","diptych"},
+    "presentation_mode": {"editorial", "lista", "grade", "carousel", "immersive", "masonry", "filmstrip", "timeline", "stack", "spotlight", "brutalist", "museum", "cinematic", "swiss", "tattoo-book", "contact-sheet","accordion-gallery","diptych","curtain-reveal","page-turn","scroll-layers","polaroid"},
     "gallery_view_count": {"1", "2"},
-    "gallery_secondary_mode": {"editorial", "lista", "grade", "carousel", "immersive", "masonry", "filmstrip", "timeline", "stack", "spotlight", "brutalist", "museum", "cinematic", "swiss", "tattoo-book", "contact-sheet","accordion-gallery","diptych"},
+    "gallery_secondary_mode": {"editorial", "lista", "grade", "carousel", "immersive", "masonry", "filmstrip", "timeline", "stack", "spotlight", "brutalist", "museum", "cinematic", "swiss", "tattoo-book", "contact-sheet","accordion-gallery","diptych","curtain-reveal","page-turn","scroll-layers","polaroid"},
     "navigation_mode": {"curtain", "dropdown", "sidebar", "rail", "dock", "index", "topbar"},
     "heading_font": {"fraunces", "playfair", "space-grotesk", "cormorant", "archivo-black"},
     "body_font": {"dm-sans", "manrope", "ibm-plex", "lora", "source-sans"},
@@ -189,7 +189,7 @@ def normalize_layout_settings(value, legacy_profile=False):
     normalized["page_schema"] = normalize_page_schema(source.get("page_schema"))
     # The three new experiences require the modular collection renderer.
     if (normalized["page_schema"] or {}).get("engine") != "modular":
-        modular_only = {"contact-sheet", "accordion-gallery", "diptych"}
+        modular_only = {"contact-sheet", "accordion-gallery", "diptych","curtain-reveal","page-turn","scroll-layers","polaroid"}
         if normalized["presentation_mode"] in modular_only:
             normalized["presentation_mode"] = "editorial"
         if normalized["gallery_secondary_mode"] in modular_only:
