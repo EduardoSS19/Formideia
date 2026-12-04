@@ -60,3 +60,7 @@
  .visual-editor-focused-canvas .visual-editor-toolbar select{max-width:calc(100% - 50px)}
  .visual-section-order li button:not(:first-child){min-width:44px}
 }
+
+/* Contextual inspector selection without changing the published theme. */
+.visual-content-field.is-selected{border-inline-start:3px solid #b5d897;padding-inline-start:8px;color:#e0f2d4;font-weight:700}
+.visual-content-field.is-selected input{border-color:#b5d897}
