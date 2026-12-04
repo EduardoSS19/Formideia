@@ -8,12 +8,17 @@ async function dismissOnboarding(page){const skip=page.getByRole('button',{name:
 
 
 async function openPreviewOptions(page){
- const toggle=page.getByRole('button',{name:'Opções da prévia ···',exact:true})
- if(await toggle.isVisible()&&await toggle.getAttribute('aria-expanded')!=='true')await toggle.click()
+ const toolbar=page.locator('.cms-layout-inline-preview .cms-layout-canvas-toolbar')
+ const expand=toolbar.getByRole('button',{name:'Mostrar controles da prévia',exact:true})
+ if(await expand.isVisible())await expand.click()
+ const toggle=toolbar.getByRole('button',{name:'Opções da prévia ···',exact:true})
+ await expect(toggle).toBeVisible()
+ if(await toggle.getAttribute('aria-expanded')!=='true')await toggle.click()
 }
 
 
 async function mockDashboard(page) {
+  await page.route('**/api/cms/profile/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({profile:{},permissions:{canChange:true}})}))
   await page.route('**/api/cms/overview/', route => route.fulfill({
     status: 200, contentType: 'application/json',
     body: JSON.stringify({
@@ -846,16 +851,22 @@ test('edição visual sincroniza design e estrutura, preservando modo visitante'
  await expect(frame.getByLabel('Selecionar seção')).toHaveValue('obras')
  const panel=frame.getByRole('complementary',{name:'Design da seção'})
  await expect(panel).toBeVisible()
+ const right=panel.getByRole('button',{name:'Direita',exact:true,includeHidden:true})
+ await right.locator('xpath=ancestor::details[1]/summary').click()
  await panel.getByRole('button',{name:'Direita',exact:true}).click()
  await expect(frame.locator('#obras')).toHaveCSS('text-align','right')
+ const carousel=panel.getByRole('button',{name:'Carrossel horizontal',exact:true,includeHidden:true})
+ await carousel.locator('xpath=ancestor::details[1]/summary').click()
  await panel.getByRole('button',{name:'Carrossel horizontal',exact:true}).click()
  await expect(frame.locator('.composer-site')).toHaveAttribute('data-gallery-mode','carousel')
+ await panel.getByText('Organização e ações',{exact:true}).click()
  await panel.getByRole('button',{name:'Duplicar seção'}).click()
  await expect(frame.locator('.composer-gallery')).toHaveCount(2)
  await panel.getByRole('button',{name:'Adicionar seção'}).click()
  await panel.getByLabel('Tipo de seção').selectOption('rich-text')
  await panel.getByRole('button',{name:'Adicionar ao rascunho'}).click()
  await expect(frame.locator('.composer-rich-text')).toHaveCount(1)
+ await panel.getByText('Organizar seções',{exact:true}).click()
  await panel.getByRole('button',{name:'Mover Galeria para cima'}).first().click()
  await expect(frame.locator('.composer-site > .composer-section').first()).toHaveClass(/composer-gallery/)
  expect(saved).toBeNull()
