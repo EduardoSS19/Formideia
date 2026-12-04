@@ -73,6 +73,7 @@ export function CmsPage() {
   const [artistName, setArtistName] = useState('')
   const [brandBackgroundColor, setBrandBackgroundColor] = useState('#151612')
   const [analytics, setAnalytics] = useState(null)
+  const [analyticsRetry,setAnalyticsRetry] = useState(0)
   const [works, setWorks] = useState([])
   const [pagination, setPagination] = useState({ total: 0, hasMore: false })
   const [query, setQuery] = useState('')
@@ -502,13 +503,13 @@ export function CmsPage() {
       })
 
     return () => controller.abort()
-  }, [section])
+  }, [section, analyticsRetry])
 
   useEffect(() => {
-    document.title = 'Painel editorial · Luli Becker'
+    document.title = artistName ? 'Painel editorial · '+artistName : 'Painel editorial · Studio'
     document.documentElement.dataset.theme = 'escuro'
     return () => { document.title = 'Portfólio' }
-  }, [])
+  }, [artistName])
 
   if (forbidden) return <LoginRequired forbidden />
   if (error?.code === 'authentication_required') return <LoginRequired />
@@ -579,7 +580,7 @@ export function CmsPage() {
 
         <div className="cms-content">
           {isFuture ? <CmsFutureModules/> : isAnalytics ? (
-            <><section className="cms-library-heading"><div><p className="cms-eyebrow">DESEMPENHO DO PORTFÓLIO</p><h1>Estatísticas<span>.</span></h1><p>Acompanhe como as pessoas encontram e navegam pelo site.</p></div></section><CmsAnalytics data={analytics} /></>
+            <><section className="cms-library-heading"><div><p className="cms-eyebrow">DESEMPENHO DO PORTFÓLIO</p><h1>Estatísticas<span>.</span></h1><p>Acompanhe como as pessoas encontram e navegam pelo site.</p></div></section><CmsAnalytics data={analytics} onRetry={()=>setAnalyticsRetry(value=>value+1)} /></>
           ) : isProfile ? (
             <CmsProfileManager />
           ) : isLayout ? (
@@ -636,7 +637,7 @@ export function CmsPage() {
                 </section>
               )}
               <section className="cms-section-heading cms-analytics-shortcut"><div><p className="cms-eyebrow">GOOGLE ANALYTICS 4</p><h2>Entenda o alcance do seu trabalho</h2></div><button className="cms-text-button" onClick={() => setSection('analytics')}>Abrir estatísticas ↗</button></section>
-              <CmsAnalytics data={analytics} compact />
+              <CmsAnalytics data={analytics} compact onRetry={()=>setAnalyticsRetry(value=>value+1)} />
               <section className="cms-dashboard-shortcuts" aria-label="Atalhos de gestão"><button type="button" onClick={() => setSection('categories')}><strong>Categorias</strong><span>Organize as seções e a ordem do acervo →</span></button><button type="button" onClick={() => setSection('profile')}><strong>Perfil</strong><span>Edite apresentação e contato →</span></button><button type="button" onClick={() => setSection('content')}><strong>Conteúdo complementar</strong><span>Redes sociais, referências e fundos →</span></button></section>
               <section className="cms-lower-grid">
                 <article className="cms-feature-card">
@@ -692,8 +693,9 @@ export function CmsPage() {
                   {overview?.permissions?.canCreateWork && <button className="cms-primary-button" type="button" onClick={startNewWork} disabled={!categoryOptions.length}>+ Nova obra</button>}
                 </div>
               </section>
+              {overview?.permissions?.canCreateWork && !categoryOptions.length && <div className="cms-library-prerequisite"><p>Antes de cadastrar uma obra, crie uma categoria para organizar seus trabalhos.</p><button type="button" className="cms-primary-button" onClick={()=>navigateSection('categories')}>Criar categoria</button></div>}
               <section className="cms-library-tools" aria-label="Filtros da biblioteca">
-                <label className="cms-search"><span aria-hidden="true">⌕</span><input value={query} onChange={event => { setQuery(event.target.value); setOffset(0) }} placeholder="Buscar por nome, descrição…" /></label>
+                <label className="cms-search"><span aria-hidden="true">⌕</span><input aria-label="Buscar obras" value={query} onChange={event => { setQuery(event.target.value); setOffset(0) }} placeholder="Buscar por nome, descrição…" /></label>
                 <select aria-label="Filtrar por publicação" value={status} onChange={event => { setStatus(event.target.value); setOffset(0) }}>
                   <option value="all">Todas as obras</option><option value="published">Publicadas</option><option value="draft">Rascunhos</option>
                 </select>
@@ -725,7 +727,7 @@ export function CmsPage() {
                     <div><button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>← Anterior</button><button disabled={!pagination.hasMore} onClick={() => setOffset(offset + PAGE_SIZE)}>Próxima →</button></div>
                   </div>
                 </>
-              ) : <div className="cms-empty"><span>⌕</span><h3>Nenhuma obra encontrada</h3><p>Tente mudar os filtros ou buscar por outro termo.</p><button onClick={() => { setQuery(''); setStatus('all'); setCategory('all'); setOffset(0) }}>Limpar filtros</button></div>}
+              ) : <div className="cms-empty"><span>⌕</span><h3>{query||status!=='all'||category!=='all'?'Nenhuma obra encontrada':'Seu acervo começa aqui'}</h3><p>{query||status!=='all'||category!=='all'?'Tente mudar os filtros ou buscar por outro termo.':'Cadastre seu primeiro trabalho para começar a montar o portfólio.'}</p>{query||status!=='all'||category!=='all'?<button onClick={() => { setQuery(''); setStatus('all'); setCategory('all'); setOffset(0) }}>Limpar filtros</button>:overview?.permissions?.canCreateWork&&categoryOptions.length>0?<button type="button" onClick={startNewWork}>Adicionar primeira obra</button>:null}</div>}
               </>
               )}
             </>
