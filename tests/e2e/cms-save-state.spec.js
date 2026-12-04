@@ -928,3 +928,19 @@ test('biblioteca profissional filtra modelos e oferece seções sem substituir c
  await page.getByRole('button',{name:'Meu conteúdo',exact:true}).click()
  await expect(frame.locator('.composer-hero h1')).toHaveText('Meu negócio')
 })
+
+test('recursos futuros são demonstrativos e não disparam operações',async({page})=>{
+ await mockDashboard(page)
+ const mutations=[]
+ page.on('request',request=>{if(['POST','PUT','PATCH','DELETE'].includes(request.method()))mutations.push(request.url())})
+ await page.goto('/painel',{waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:'Recursos futuros'}).click()
+ await expect(page.locator('.cms-future-card')).toHaveCount(9)
+ await page.getByRole('button',{name:/Loja e pagamentos/}).click()
+ await expect(page.getByRole('heading',{name:'Mercado Pago'})).toBeVisible()
+ await expect(page.getByRole('heading',{name:'Entrega e frete'})).toBeVisible()
+ await expect(page.getByText('Disponível em uma etapa futura.')).toHaveCount(4)
+ await page.getByRole('button',{name:/Todos os recursos/}).click()
+ await expect(page.locator('.cms-future-card')).toHaveCount(9)
+ expect(mutations).toEqual([])
+})
