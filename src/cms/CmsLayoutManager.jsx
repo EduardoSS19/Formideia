@@ -168,6 +168,7 @@ function buildPresetSettings(base,preset){
     ...DEFAULTS,
     ...preset.settings,
     custom_sections:base.custom_sections||[],
+    ...(base.home_seo?{home_seo:base.home_seo}:{}),
     page_schema:mergeRecipe(base.page_schema,preset)??buildPresetPageSchema(preset),
     home_seo:base.home_seo||{},
     gallery_view_count:preset.settings.gallery_view_count==='2'?'2':'1',
