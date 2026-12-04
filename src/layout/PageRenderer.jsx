@@ -115,12 +115,12 @@ export function PageRenderer({ pages = [], data, preview = false, renderCustomSe
   const previewPageId=preview?params.get('layout_preview_page'):null
   const editablePreview=preview&&params.has('layout_preview_live')&&window.parent!==window
   const previewPage=(editablePreview?pages:publishedPages).find(page=>page.id===previewPageId)
-  const activePage = previewPage || publishedPages.find(page => page.slug === path) || (!path ? publishedPages.find(page => page.slug === 'inicio') || publishedPages[0] : null)
+  const activePage = previewPage || publishedPages.find(page => page.slug === path) || (!path || editablePreview ? (editablePreview?pages:publishedPages).find(page => page.slug === 'inicio') || (editablePreview?pages:publishedPages)[0] : null)
   if (!activePage) return <main className="composer-site composer-not-found"><h1>Esta página não existe.</h1><a href={preview?'/'+window.location.search:'/'}>Voltar ao início</a></main>
   const profile = data.sobre || {}
   const modular=data.layout?.page_schema?.engine==='modular'
   return <main data-navigation-system="v2" data-site-engine={modular?'modular':undefined} data-site-recipe={modular?data.layout.page_schema.recipe:undefined} className={(modular?'composer-site modular-site mode-':'composer-site mode-')+activeGalleryMode+" nav-"+navigationMode+" spacing-"+(data.layout?.section_spacing||"comfortable")+" width-"+(data.layout?.content_width||"standard")} data-gallery-mode={activeGalleryMode} style={{"--composer-gallery-columns":data.layout?.gallery_columns||"3"}} id="topo">
-    <SiteNavigation pages={publishedPages} activePage={activePage} profile={profile} mode={navigationMode} preview={preview} data={data}/>
+    <SiteNavigation pages={editablePreview?pages:publishedPages} activePage={activePage} profile={profile} mode={navigationMode} preview={preview} data={data}/>
     {(activePage.sections || []).map(section=><Section key={section.id} section={section} data={data} preview={preview} galleryMode={activeGalleryMode} onGalleryModeChange={setActiveGalleryMode} renderCustomSection={renderCustomSection}/>)}
     {activePage.slug==='inicio'&&renderCustomSection&&(data.layout?.custom_sections||[]).filter(item=>!pages.some(page=>page.sections.some(section=>section.settings?.custom_section_id===item.id))).map(item=>renderCustomSection(item,item.id))}
     {!(activePage.sections||[]).some(section=>section.type==='footer')&&(modular?<ModularFooter profile={profile} links={data.redes||[]}/>:<Footer nome={profile.nome} instagram={profile.instagram} email={profile.email} redes={data.redes || []}/>)}
