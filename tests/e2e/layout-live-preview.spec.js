@@ -736,6 +736,7 @@ test('todos os modelos compostos mantêm títulos e obras no canvas em desktop, 
   for(const [id,mode,nav] of models){
    await sendSettings(page,{page_schema:schema,presentation_mode:mode,navigation_mode:nav,content_width:'full',heading_scale:'large'},'page',mode,false,id)
    await expect(page.locator('.composer-site')).toHaveAttribute('data-gallery-mode',mode)
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
    const geometry=await page.evaluate(()=>{
     const title=document.querySelector('.composer-hero h1'),section=document.querySelector('.composer-gallery'),card=document.querySelector('.composer-gallery .obra'),image=card?.querySelector('.obra-galeria')
     const fits=element=>{if(!element)return false;const rect=element.getBoundingClientRect();return rect.left>=-2&&rect.right<=innerWidth+2&&rect.width>0}

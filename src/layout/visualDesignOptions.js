@@ -17,8 +17,9 @@ export const GALLERY_VIEW_OPTIONS = [
 ]
 // Only modes whose public renderer consumes gallery_columns expose this field.
 export const COLUMN_GALLERY_MODES=new Set(['grade','masonry','brutalist'])
+export const SIDE_CAPTION_MODES=new Set(['editorial','lista','stack','spotlight'])
 export const FIELDS = [
-  {"group":"composition","name":"content_position","title":"Posição do conteúdo na página","description":"Desloca a composição inteira, não apenas o texto.","options":[["center","Centralizado","Margens simétricas"],["left","Ancorado à esquerda","Espaço negativo à direita"],["right","Ancorado à direita","Espaço negativo à esquerda"]]},
+  {"group":"composition","name":"content_position","title":"Posição do conteúdo na página","description":"Desloca a composição inteira, não apenas o texto.","options":[["center","Centralizado","Margens simétricas"],["left","Margem direita livre","Espaço negativo à direita"],["right","Margem esquerda livre","Espaço negativo à esquerda"]]},
   {"group":"composition","name":"page_gutter","title":"Margens laterais","description":"Controle o respiro entre conteúdo e bordas.","options":[["tight","Mínimas","Aproveita mais a tela"],["normal","Equilibradas","Respiro confortável"],["generous","Generosas","Moldura editorial"]]},
   {"group":"composition","name":"heading_scale","title":"Escala dos títulos","description":"Altera os títulos sem cortar palavras ou esconder texto.","options":[["small","Discreta","Prioriza a obra"],["normal","Equilibrada","Escala da direção artística"],["large","Expressiva","Tipografia em destaque"]]},
   {"group":"composition","name":"body_scale","title":"Tamanho dos textos","description":"Ajusta descrições e biografia mantendo legibilidade.","options":[["small","Compacto","Textos de apoio"],["normal","Confortável","Leitura equilibrada"],["large","Ampliado","Mais presença para a narrativa"]]},

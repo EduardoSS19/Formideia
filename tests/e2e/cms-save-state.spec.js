@@ -201,7 +201,15 @@ test('prévia contextual usa Floating UI, respeita a largura reduzida e fecha ao
   // mantê-lo aberto indefinidamente. Ao sair da opção, ele fecha mesmo sobre o painel.
   await leftOption.hover()
   const frameBox = await temporaryFrame.boundingBox()
-  await page.mouse.move(frameBox.x + frameBox.width / 2, frameBox.y + frameBox.height / 2)
+  const outsideOption=await page.evaluate(box=>{
+    for(const fy of [.5,.25,.75,.1,.9])for(const fx of [.5,.25,.75,.1,.9]){
+      const x=box.x+box.width*fx,y=box.y+box.height*fy
+      if(!document.elementFromPoint(x,y)?.closest('.cms-layout-option,.cms-layout-palette,.cms-layout-color-field'))return {x,y}
+    }
+    return null
+  },frameBox)
+  expect(outsideOption,'A área da prévia não deve cobrir inteiramente os controles').not.toBeNull()
+  await page.mouse.move(outsideOption.x,outsideOption.y)
   await expect(hoverPreview).toBeHidden()
 
   await leftOption.hover()

@@ -467,3 +467,16 @@
  .composer-site:is(.mode-carousel,.mode-filmstrip,.mode-timeline,.mode-cinematic) .composer-gallery .obras-lista>.obra{flex-basis:90%;max-width:90%}
  .composer-site .composer-navigation.nav-style-index.is-open .composer-navigation-links{grid-template-columns:1fr}
 }
+
+.composer-site .composer-section[data-section-artwork-ratio="auto"] .obra-galeria{aspect-ratio:initial}
+.composer-site .composer-section .secao-cabecalho h2{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.composer-site .composer-section .obra-texto{overflow-wrap:anywhere}
+.composer-site .composer-section .obra-imagem{overflow:hidden}
+.composer-site .composer-section .obra-galeria{overflow:hidden}
+.composer-site .composer-gallery .obra-texto h3{white-space:normal}
+@container(max-width:780px){
+ .composer-site.mode-brutalist .composer-gallery .obras-lista,.composer-site.mode-grade .composer-gallery .obras-lista{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@container(max-width:480px){
+ .composer-site.mode-brutalist .composer-gallery .obras-lista,.composer-site.mode-grade .composer-gallery .obras-lista,.composer-site.mode-immersive .composer-gallery .obras-lista{grid-template-columns:minmax(0,1fr)!important}
+}
