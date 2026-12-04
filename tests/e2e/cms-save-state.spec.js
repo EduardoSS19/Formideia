@@ -1234,6 +1234,40 @@ test('CMS acessível: mobile prioriza prévia e abre ajustes por toque',async({p
  await expect(editor.getByRole('button',{name:'Salvar design'})).toBeVisible()
 })
 
+
+test('edição visual de botão contextual preserva navegação em modo visitante',async({page})=>{
+ let saved=null
+ const settings={page_schema:{version:1,engine:'modular',pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'chamada',type:'cta',settings:{title:'Vamos conversar',cta_label:'Fale conosco',cta_url:'#contato'}},{id:'contato',type:'contact',settings:{title:'Contato'}}]}]}}
+ await mockDashboard(page)
+ await page.route('**/api/cms/layout/',route=>{
+  if(route.request().method()==='PATCH')saved=route.request().postDataJSON()
+  return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:saved||settings,permissions:{canChange:true}})})
+ })
+ await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Pessoa'},layout:settings})}))
+ await page.goto('/painel',{waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+ const preview=page.locator('.cms-layout-inline-preview')
+ const frame=preview.frameLocator('iframe')
+ await frame.locator('#chamada').getByRole('link',{name:'Fale conosco'}).click()
+ const panel=frame.getByRole('complementary',{name:'Design da seção'})
+ await expect(panel.getByText('BOTÃO SELECIONADO')).toBeVisible()
+ const label=panel.getByLabel('Texto do botão',{exact:true})
+ await label.fill('Solicitar orçamento')
+ await label.press('Tab')
+ await expect(frame.locator('#chamada').getByRole('link',{name:'Solicitar orçamento'})).toBeVisible()
+ const destination=panel.getByLabel('Destino do botão',{exact:true})
+ await destination.fill('#chamada')
+ await destination.press('Tab')
+ await expect(frame.locator('#chamada a')).toHaveAttribute('href','#chamada')
+ expect(saved).toBeNull()
+ await preview.getByRole('button',{name:'Modo visitante'}).click()
+ await expect(frame.locator('.visual-editor-ui')).toHaveCount(0)
+ await expect(frame.locator('#chamada a')).toHaveAttribute('href','#chamada')
+ await page.getByRole('button',{name:'Salvar design',exact:true}).click()
+ await expect.poll(()=>saved?.page_schema?.pages[0]?.sections[0]?.settings?.cta_label).toBe('Solicitar orçamento')
+ expect(saved.page_schema.pages[0].sections[0].settings.cta_url).toBe('#chamada')
+})
+
 test('edição visual de imagem atualiza fonte, descrição e legenda no rascunho',async({page})=>{
  let saved=null
  const settings={page_schema:{version:1,engine:'modular',pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'foto',type:'image',settings:{image_url:'/static/old.jpg',alt:'Foto original',caption:'Legenda original'}}]}]}}
