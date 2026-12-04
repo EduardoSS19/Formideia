@@ -1013,3 +1013,46 @@
 }
 
 .cms-command-overlay{position:fixed;inset:0;background:#0009;z-index:1000;display:flex;align-items:flex-start;justify-content:center;padding:12vh 12px 12px}.cms-command-panel{width:min(520px,100%);max-height:70dvh;overflow:auto;background:var(--cms-panel,#20231d);border:1px solid var(--cms-line,#535d49);padding:12px;border-radius:10px;display:grid;gap:5px}.cms-command-panel header{display:flex;align-items:center;justify-content:space-between;padding:5px}.cms-command-panel input{padding:10px;color:inherit;background:transparent;border:1px solid var(--cms-line,#535d49);border-radius:5px}.cms-command-panel>button{display:grid;text-align:left;gap:3px;padding:8px;background:transparent;color:inherit;border:1px solid transparent;border-radius:5px;cursor:pointer}.cms-command-panel>button:hover{border-color:var(--cms-line,#535d49)}.cms-command-panel small{color:var(--cms-muted,#aaa99f)}
+
+
+/* Readable editor controls at narrow widths; do not clip real option copy. */
+.cms-layout-page :is(.cms-layout-preset-card,.cms-layout-preset-copy,.cms-layout-option-copy,.cms-layout-field,.cms-layout-preset-preview-actions,.cms-layout-preview-devices,.cms-layout-focus-actions,.cms-layout-focus-title){min-width:0}
+.cms-layout-page :is(.cms-layout-preset-copy,.cms-layout-option-copy,.cms-layout-help,.cms-layout-field-toggle,.cms-layout-preset-apply){overflow-wrap:anywhere}
+.cms-layout-page .cms-layout-preset-copy strong,.cms-layout-page .cms-layout-option-copy strong{font-size:14px;line-height:1.4}
+.cms-layout-page .cms-layout-preset-copy p,.cms-layout-page .cms-layout-option-copy small{font-size:13px;line-height:1.5}
+.cms-layout-focus-mode .cms-layout-preset-card .cms-layout-preset-copy p{display:block;max-height:none;overflow:visible;-webkit-line-clamp:unset}
+.cms-layout-focus-mode .cms-layout-option-copy small{display:block}
+.cms-layout-focus-mode .cms-layout-preset-tags{display:flex;flex-wrap:wrap}
+.cms-layout-page .cms-layout-preset-apply,.cms-layout-page .cms-layout-option{min-height:44px}
+.cms-layout-page .cms-layout-option:focus-within{outline:2px solid var(--cms-focus,#d5dfac);outline-offset:2px}
+.cms-layout-page .cms-layout-preview-devices{flex-wrap:wrap}
+.cms-layout-page .cms-layout-preview-devices button{white-space:normal;min-width:0}
+.cms-layout-page .cms-layout-focus-header button{white-space:normal}
+.cms-layout-focus-actions{flex-wrap:wrap;gap:6px}
+.cms-canvas-help{flex:1 0 100%;margin:0;font-size:12px;line-height:1.45;color:var(--cms-muted,#b0b3a6)}
+.cms-layout-page .cms-layout-preset-preview-actions{flex-wrap:wrap}
+.cms-layout-page .cms-layout-preset-preview-actions button{flex:1 1 115px;white-space:normal}
+.cms-layout-page .cms-layout-focus-title small{font-size:12px}
+.cms-layout-page .cms-layout-preset-mock-hero b{overflow-wrap:anywhere;line-height:1}
+.cms-layout-page .cms-layout-preset-mock-hero{min-width:0}
+@media(max-width:900px){
+ .cms-layout-focus-mode .cms-layout-canvas-toolbar{max-height:min(36dvh,210px);overflow-y:auto;overscroll-behavior:contain;padding:6px}
+ .cms-layout-focus-mode .cms-layout-focus-title>div{display:grid}
+ .cms-layout-focus-mode .cms-layout-focus-header{gap:5px;padding:6px 8px}
+ .cms-layout-focus-mode .cms-layout-focus-title{flex-wrap:wrap;gap:6px}
+ .cms-layout-focus-mode .cms-layout-focus-actions{width:100%}
+ .cms-layout-focus-mode .cms-layout-focus-actions button{flex:0 1 auto}
+ .cms-layout-focus-mode>.cms-layout-workspace{width:min(340px,92vw)}
+ .cms-layout-focus-mode>.cms-focus-rail button strong{font-size:11px;line-height:1.2}
+ .cms-layout-focus-mode .cms-layout-preview-devices button{min-height:44px;font-size:12px}
+ .cms-layout-page .cms-layout-preview-window-actions{flex-wrap:wrap}
+ .cms-layout-page .cms-layout-preview-panel.floating{max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px)}
+}
+@media(max-width:560px){
+ .cms-layout-page .cms-layout-workspace-nav:not(.cms-focus-rail),.cms-layout-page .cms-model-filters,.cms-layout-page .cms-layout-preset-grid{grid-template-columns:minmax(0,1fr)}
+ .cms-layout-focus-mode>.cms-focus-rail{justify-content:space-between}
+ .cms-layout-focus-mode>.cms-focus-rail button{min-height:48px}
+ .cms-layout-focus-mode .cms-layout-preset-preview-controls{flex-wrap:wrap}
+ .cms-layout-page .cms-layout-focus-title>div small{overflow-wrap:anywhere}
+}
+@media(max-height:500px) and (max-width:900px){.cms-layout-focus-mode .cms-layout-canvas-toolbar{max-height:26dvh}.cms-layout-focus-mode .cms-canvas-help{font-size:11px}}
