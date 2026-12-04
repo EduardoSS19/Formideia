@@ -460,11 +460,14 @@ export function CmsLayoutManager(){
     const payload=override||{settings,focus:previewFocus,previewMode,animatePreview:false}
     // Só a comparação explícita de um modelo pode ativar conteúdo demonstrativo.
     // Prévia normal e hover sempre preservam o conteúdo real do artista.
-    target?.postMessage({type:'cms-layout-preview:update',...payload,previewDemo:payload.previewDemo===true},window.location.origin)
+    target?.postMessage({type:'cms-layout-preview:update',...payload,revision:payload.revision??previewRevisionRef.current,previewDemo:payload.previewDemo===true},window.location.origin)
   }
   const previewingPreset=LAYOUT_PRESETS.find(preset=>preset.id===previewingPresetId)||null
   const previewingPresetSettings=previewingPreset?buildPresetSettings(settings,previewingPreset):settings
-  const inlinePreviewPayload=previewingPreset?{settings:previewingPresetSettings,focus:'page',previewMode:previewingPreset.settings.presentation_mode,previewPresetId:previewingPreset.id,previewDemo:true,animatePreview:true}:{settings,focus:previewFocus,previewMode,previewDemo:false,animatePreview:false}
+  const previewRevisionRef=useRef(0)
+  previewRevisionRef.current+=1
+  const previewRevision=previewRevisionRef.current
+  const inlinePreviewPayload=previewingPreset?{settings:previewingPresetSettings,focus:'page',previewMode:previewingPreset.settings.presentation_mode,previewPresetId:previewingPreset.id,previewDemo:true,animatePreview:true,revision:previewRevision}:{settings,focus:previewFocus,previewMode,previewDemo:false,animatePreview:false,revision:previewRevision}
   // O iframe inferior pode terminar de carregar depois das primeiras mensagens do CMS.
   // Mantemos o payload mais recente e o reenviamos diretamente no evento load.
   const inlinePreviewPayloadRef=useRef(inlinePreviewPayload)
