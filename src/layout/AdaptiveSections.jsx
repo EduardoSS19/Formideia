@@ -22,7 +22,7 @@ export function AdaptiveContact({section,settings,data,preview,attributes,style}
  const form=['stacked','split','quote'].includes(mode)||(mode==='booking'&&!info.booking&&(configured||info.demo))
  const showForm=form&&(configured||preview&&info.demo)
  const signature=data.layout?.page_schema?.recipe||''
- const styleGroup=({'atlas-explorer':'index','signal-console':'technical','blueprint-practice':'technical','paper-trail':'editorial','editorial-journal':'editorial','orbit-community':'round','market-window':'round','course-path':'round','campaign-stage':'poster','brutalist-type':'poster','cinema-archive':'editorial','motion-screen':'editorial','tattoo-flashbook':'editorial'})[signature]||'quiet'
+ const styleGroup=({atmosphere:'quiet',act:'poster',folio:'editorial',strata:'technical',fragments:'round',horizon:'index',perspective:'technical','atlas-explorer':'index','signal-console':'technical','blueprint-practice':'technical','paper-trail':'editorial','editorial-journal':'editorial','orbit-community':'round','market-window':'round','course-path':'round','campaign-stage':'poster','brutalist-type':'poster','cinema-archive':'editorial','motion-screen':'editorial','tattoo-flashbook':'editorial'})[signature]||'quiet'
  const hasDetails=Boolean(info.address||info.hours||info.map)
  return <section id={section.id} {...attributes} data-contact-variant={mode} data-contact-style={styleGroup} className={'composer-section composer-contact adaptive-section adaptive-contact contact-'+mode+(showForm?' has-contact-form':'')} style={style}>
  <div className="adaptive-contact-intro"><header><span className="modular-kicker">{settings.eyebrow||'CONTATO'}</span><h2>{settings.title||labels[mode]}</h2><p>{settings.body||descriptions[mode]}</p></header>
