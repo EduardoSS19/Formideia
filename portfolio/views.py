@@ -352,11 +352,12 @@ def frontend(request):
     slug = request.path.strip("/")
     page = next((item for index, item in enumerate(pages)
                  if item.get("published", True) and (item.get("slug") == slug or (not slug and index == 0))), None)
-    if page:
-        seo = page.get("seo") or {}
-        titulo = seo.get("title") or titulo
-        descricao = seo.get("description") or descricao
-        imagem = seo.get("image_url") or imagem
+    seo = (page.get("seo") or {}) if page else {}
+    if not slug and profile and isinstance(profile.layout_settings, dict):
+        seo = {**(profile.layout_settings.get("home_seo") or {}), **seo}
+    titulo = seo.get("title") or titulo
+    descricao = seo.get("description") or descricao
+    imagem = seo.get("image_url") or imagem
     if imagem:
         imagem = request.build_absolute_uri(imagem)
 
