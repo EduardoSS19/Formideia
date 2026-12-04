@@ -343,6 +343,18 @@ def frontend(request):
         imagem = _image_url(obra_destaque.image, obra_destaque.image_url, 1200)
     if not imagem and profile:
         imagem = _image_url(profile.photo, profile.photo_url, 1200)
+    # Only published pages may contribute social metadata. Leave the legacy
+    # homepage defaults unchanged until the owner explicitly edits them.
+    schema = profile.layout_settings.get("page_schema") if profile and isinstance(profile.layout_settings, dict) else None
+    pages = schema.get("pages", []) if isinstance(schema, dict) else []
+    slug = request.path.strip("/")
+    page = next((item for index, item in enumerate(pages)
+                 if item.get("published", True) and (item.get("slug") == slug or (not slug and index == 0))), None)
+    if page:
+        seo = page.get("seo") or {}
+        titulo = seo.get("title") or titulo
+        descricao = seo.get("description") or descricao
+        imagem = seo.get("image_url") or imagem
     if imagem:
         imagem = request.build_absolute_uri(imagem)
 
