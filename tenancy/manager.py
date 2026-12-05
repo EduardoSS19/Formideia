@@ -248,3 +248,21 @@ def platform_cloudinary_refresh(request):
     else:
         messages.success(request, "Inventário do Cloudinary atualizado. Nenhum arquivo foi alterado.")
     return redirect("/gestao/#cloudinary")
+
+
+@require_GET
+@never_cache
+@login_required(login_url="studio-login")
+def platform_site_analytics(request, site_id):
+    if not request.user.is_active or not request.user.is_superuser:
+        return HttpResponseForbidden("Acesso restrito à gestão da plataforma.")
+    from django.shortcuts import get_object_or_404
+    from .site_analytics import site_analytics_data
+    site = get_object_or_404(ArtistProfile, pk=site_id)
+    report = site_analytics_data(site)
+    cloud = get_snapshot()
+    measured = (cloud or {}).get("sites", {}).get(site.pk)
+    return render(request, "studio_auth/site_analytics.html", {
+        "site":site, "report":report, "cloud_usage":measured,
+        "cloud_at":(cloud or {}).get("at"),
+    })
