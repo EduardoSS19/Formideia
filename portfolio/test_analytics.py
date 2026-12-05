@@ -86,3 +86,28 @@ class GoogleAnalyticsDashboardTests(TestCase):
         self.assertEqual(result["historical"]["sources"], [{"name": "google / organic", "sessions": 11}])
         self.assertEqual(result["realtime"]["active_users"], 2)
 
+
+    def test_site_scope_filters_every_historical_report_and_never_uses_global_realtime(self):
+        from types import SimpleNamespace
+        from google.analytics.data_v1beta import BetaAnalyticsDataClient
+
+        client = MagicMock()
+        row = SimpleNamespace(metric_values=[SimpleNamespace(value=str(v)) for v in [10, 5, 20, 40, 100, 0.5, 600]])
+        client.run_report.side_effect = [SimpleNamespace(rows=[row])] + [SimpleNamespace(rows=[])] * 4
+        with (
+            patch.dict(os.environ, {"GOOGLE_SERVICE_ACCOUNT_JSON": json.dumps({"type": "service_account"}), "GA4_PROPERTY_ID": "123"}),
+            patch.object(BetaAnalyticsDataClient, "from_service_account_info", return_value=client),
+        ):
+            result = get_ga4_dashboard_data(hostnames=["www.lulibecker.com.br", "lulibecker.com.br"])
+        self.assertEqual(result["historical"]["metrics"]["average_engagement_seconds"], 30)
+        self.assertEqual(result["realtime"]["status"], "not_scoped")
+        self.assertIsNone(result["realtime"]["active_users"])
+        client.run_realtime_report.assert_not_called()
+        self.assertEqual(client.run_report.call_count, 5)
+        for call in client.run_report.call_args_list:
+            expression = str(call.args[0].dimension_filter)
+            self.assertIn("hostName", expression)
+            self.assertIn("www.lulibecker.com.br", expression)
+            self.assertIn("pagePath", expression)
+            self.assertIn("layout_preview", expression)
+        self.assertIn("view_artwork", str(client.run_report.call_args_list[-1].args[0].dimension_filter))
