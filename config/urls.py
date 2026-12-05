@@ -6,7 +6,8 @@ from django.contrib.auth.views import LoginView, LogoutView, PasswordResetDoneVi
 from django.urls import reverse_lazy
 from django.views.decorators.clickjacking import xframe_options_deny
 from tenancy.account import account, StudioPasswordResetView
-from tenancy.manager import platform_manager, platform_client_action
+from tenancy.manager import platform_manager, platform_client_action, platform_invitation_action
+from tenancy.invitations import invitation_token, invitation_accept
 from django.urls import include, path, re_path
 
 from portfolio.views import frontend, healthcheck
@@ -18,6 +19,9 @@ urlpatterns = [
     path("sair/", LogoutView.as_view(next_page="/studio/"), name="studio-logout"),
     path("gestao/", platform_manager, name="platform-manager"),
     path("gestao/clientes/acao/", platform_client_action, name="platform-client-action"),
+    path("gestao/convites/acao/", platform_invitation_action, name="platform-invitation-action"),
+    path("conta/convite/aceitar/", invitation_accept, name="studio-invite-accept"),
+    path("conta/convite/<str:token>/", invitation_token, name="studio-invite-token"),
     path("conta/", account, name="studio-account"),
     path("conta/recuperar/", xframe_options_deny(StudioPasswordResetView.as_view()), name="studio-reset"),
     path("conta/recuperar/enviado/", xframe_options_deny(PasswordResetDoneView.as_view(template_name="studio_auth/password.html", extra_context={"mode": "sent"})), name="studio-reset-done"),
