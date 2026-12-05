@@ -1,3 +1,4 @@
+import {useCmsSite} from './CmsSiteContext.js'
 import { useCmsDraftGuard } from './useCmsDraftGuard.js'
 import { useCallback, useEffect, useState } from 'react'
 import { useCmsConfirm } from './useCmsConfirm.jsx'
@@ -39,6 +40,7 @@ const emptyForm = type => type === 'social-links'
   : { title: '', period: '', position: 0, is_active: true, links: [] }
 
 export function CmsContentManager() {
+  const {site,endpoint}=useCmsSite()
   const { confirm, dialogNode } = useCmsConfirm()
   const [type, setType] = useState('social-links')
   const [items, setItems] = useState([])
@@ -61,7 +63,7 @@ export function CmsContentManager() {
     setLoading(true)
     setError('')
     try {
-      const result = await api('/api/cms/content/?type=' + kind)
+      const result = await api(endpoint('content/')+'?type=' + kind)
       setItems(result.results || [])
       setPermissions(result.permissions || {})
     } catch (err) { setError(err.message) }
@@ -99,7 +101,7 @@ export function CmsContentManager() {
     setSaving(true); setError(''); setNotice('')
     try {
       const payload = { ...form, type }
-      await api(editing ? '/api/cms/content/' + type + '/' + editing + '/' : '/api/cms/content/?type=' + type, {
+      await api(editing ? endpoint('content/') + type + '/' + editing + '/' : endpoint('content/')+'?type=' + type, {
         method: editing ? 'PATCH' : 'POST', body: JSON.stringify(payload),
       })
       reset(true)
@@ -116,7 +118,7 @@ export function CmsContentManager() {
     try {
       const body = new FormData()
       files.forEach(file => body.append('images', file))
-      await api('/api/cms/content/?type=backgrounds', { method: 'POST', body })
+      await api(endpoint('content/')+'?type=backgrounds', { method: 'POST', body })
       setFiles([])
       setNotice('Imagens adicionadas na ordem selecionada.')
       await load('backgrounds')
@@ -130,7 +132,7 @@ export function CmsContentManager() {
     try {
       const body = new FormData()
       body.append('image', file)
-      await api('/api/cms/content/backgrounds/' + item.id + '/', { method: 'POST', body })
+      await api(endpoint('content/backgrounds/') + item.id + '/', { method: 'POST', body })
       setImageErrors(current => ({ ...current, [item.id]: false }))
       setNotice('Imagem de fundo substituída. A posição e a publicação foram preservadas.')
       await load('backgrounds')
@@ -141,7 +143,7 @@ export function CmsContentManager() {
   const toggle = async item => {
     setSaving(true); setError(''); setNotice('')
     try {
-      await api('/api/cms/content/' + type + '/' + item.id + '/toggle/', { method: 'POST' })
+      await api(endpoint('content/') + type + '/' + item.id + '/toggle/', { method: 'POST' })
       await load(type)
       setNotice(item.active ? 'Item desativado sem apagar seus dados.' : 'Item ativado.')
     } catch (err) { setError(err.message) }
@@ -152,7 +154,7 @@ export function CmsContentManager() {
     if (!(await confirm({ title: 'Excluir item?', message: 'Este conteúdo será removido permanentemente do portfólio. Esta ação não pode ser desfeita.', target: item.title + ' · ' + current?.label, confirmLabel: 'Excluir item', variant: 'danger' }))) return
     setSaving(true); setError(''); setNotice('')
     try {
-      await api('/api/cms/content/' + type + '/' + item.id + '/', { method: 'DELETE' })
+      await api(endpoint('content/') + type + '/' + item.id + '/', { method: 'DELETE' })
       await load(type)
       if (editing === item.id) reset()
       setNotice('Item excluído.')
@@ -164,7 +166,7 @@ export function CmsContentManager() {
     if (!selectedIds.length) return
     setSaving(true); setError(''); setNotice('')
     try {
-      await api('/api/cms/content/', { method: 'PATCH', body: JSON.stringify({ type, ids: selectedIds, active }) })
+      await api(endpoint('content/'), { method: 'PATCH', body: JSON.stringify({ type, ids: selectedIds, active }) })
       setSelectedIds([])
       await load(type)
       setNotice(active ? 'Itens selecionados publicados.' : 'Itens selecionados ocultados sem apagar seus dados.')
@@ -180,7 +182,7 @@ export function CmsContentManager() {
     setItems(next)
     setSaving(true); setError(''); setNotice('')
     try {
-      await api('/api/cms/content/', { method: 'PATCH', body: JSON.stringify({ type, ids: next.map(item => item.id) }) })
+      await api(endpoint('content/'), { method: 'PATCH', body: JSON.stringify({ type, ids: next.map(item => item.id) }) })
       setNotice('Ordem atualizada no site.')
       await load(type)
     } catch (err) {
@@ -206,7 +208,7 @@ export function CmsContentManager() {
         <div><p className="cms-eyebrow">ELEMENTOS COMPLEMENTARES DO SITE</p><h1>Conteúdo complementar<span>.</span></h1><p>Esta área não cadastra obras: ela controla os links do rodapé, a seção Referências e as imagens de fundo do portfólio.</p></div>
       </header>
       <nav className="cms-content-tabs" aria-label="Tipos de conteúdo">
-        {TYPES.map(item => <button type="button" key={item.id} className={type === item.id ? 'active' : ''} aria-current={type===item.id?'page':undefined} onClick={async () => { if(item.id===type||saving)return; if((formHasChanges||files.length)&&!(await confirm({title:'Trocar tipo de conteúdo?',message:'As alterações ainda não salvas serão descartadas.',confirmLabel:'Trocar e descartar',variant:'danger'})))return; setItems([]); setType(item.id) }}>{item.label}</button>)}
+        {TYPES.filter(item=>!site||item.id!=='backgrounds').map(item => <button type="button" key={item.id} className={type === item.id ? 'active' : ''} aria-current={type===item.id?'page':undefined} onClick={async () => { if(item.id===type||saving)return; if((formHasChanges||files.length)&&!(await confirm({title:'Trocar tipo de conteúdo?',message:'As alterações ainda não salvas serão descartadas.',confirmLabel:'Trocar e descartar',variant:'danger'})))return; setItems([]); setType(item.id) }}>{item.label}</button>)}
       </nav>
       <div className="cms-content-intro"><div><h2>{current.title}</h2><p>{current.description}</p></div><span>{items.length} {items.length === 1 ? 'item' : 'itens'}</span></div>
       {permissions.canChange && <p className="cms-sortable-hint">⠿ Arraste os itens para alterar a ordem em que aparecem no site. As setas também continuam disponíveis.</p>}
