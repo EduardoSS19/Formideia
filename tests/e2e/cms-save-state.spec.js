@@ -1814,16 +1814,21 @@ test('biblioteca do site selecionado usa apenas os endpoints privados',async({pa
 test('editor do site seleciona e desvincula uma capa privada da biblioteca',async({page,isMobile})=>{
  const item={id:'a'.repeat(32),variants:[]}
  let cover=null
+ let finishSave
+ const pendingSave=new Promise(resolve=>{finishSave=resolve})
  await page.route('**/api/cms/sites/',route=>route.fulfill({json:{sites:[{id:21,name:'Site Alfa',account:'Conta A',role:'owner',domains:[]}]}}))
  await page.route('**/api/cms/sites/21/overview/',route=>route.fulfill({json:{works:{total:1},categoryOptions:[{id:31,key:'arte',title:'Arte'}],permissions:{canEditWork:true,mediaLibraryEnabled:true}}}))
  await page.route('**/api/cms/sites/21/works/?*',route=>route.fulfill({json:{results:[{id:41,title:'Obra Alfa',category:{title:'Arte'},published:false,media:{images:0,gallery:0,videos:0}}],pagination:{total:1}}}))
  await page.route('**/api/cms/sites/21/works/41/',route=>route.fulfill({json:{id:41,title:'Obra Alfa',category:31,published:false,position:0}}))
  await page.route('**/api/cms/sites/21/works/41/videos/',route=>route.fulfill({json:{results:[]}}))
  await page.route('**/api/cms/sites/21/media/library/',route=>route.fulfill({json:{results:[item],nextBefore:null}}))
- await page.route('**/api/cms/sites/21/works/41/cover/',route=>{
+ await page.route('**/api/cms/sites/21/works/41/cover/',async route=>{
   if(route.request().method()==='PATCH'){
    const {bundle}=route.request().postDataJSON()
-   if(bundle!==null)expect(bundle).toBe(item.id)
+   if(bundle!==null){
+    expect(bundle).toBe(item.id)
+    await pendingSave
+   }
    cover=bundle===null?null:item
   }
   return route.fulfill({json:{cover}})
@@ -1835,6 +1840,8 @@ test('editor do site seleciona e desvincula uma capa privada da biblioteca',asyn
  await activate(page.locator('summary').filter({hasText:'Capa privada'}))
  await activate(page.getByRole('button',{name:'Escolher na biblioteca'}))
  await activate(page.getByRole('button',{name:'Usar como capa'}))
+ await expect(page.getByRole('button',{name:/Voltar para a biblioteca/})).toBeDisabled()
+ finishSave()
  await expect(page.getByText('Capa privada salva.')).toBeVisible()
  await activate(page.getByRole('button',{name:'Desvincular capa privada'}))
  await expect(page.getByText('Capa privada desvinculada.')).toBeVisible()

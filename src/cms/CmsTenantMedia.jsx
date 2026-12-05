@@ -28,7 +28,7 @@ function Thumbnail({item,alt='Prévia privada da imagem'}){
  return <div className="cms-media-thumb">{fallback&&<picture>{modern&&<source srcSet={modern.url} type="image/webp"/>}<img src={fallback.url} alt={alt} loading="lazy" decoding="async"/></picture>}</div>
 }
 
-export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit}){
+export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSavingChange}){
  const [cover,setCover]=useState(null)
  const [library,setLibrary]=useState(null)
  const [busy,setBusy]=useState(false)
@@ -55,12 +55,13 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit}){
 
  async function save(bundle){
   setBusy(true);setError('');setMessage('')
+  onSavingChange(true)
   try{
    const data=await request(endpoint,{method:'PATCH',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify({bundle})})
    setCover(data.cover)
    setLibrary(null)
    setMessage(bundle?'Capa privada salva.':'Capa privada desvinculada.')
-  }catch(err){setError(err.message)}finally{setBusy(false)}
+  }catch(err){setError(err.message)}finally{setBusy(false);onSavingChange(false)}
  }
 
  return <details className="cms-editor-section cms-cover-section cms-editor-collapsible">

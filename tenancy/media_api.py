@@ -54,7 +54,7 @@ def work_cover(request, profile, can_change, work_id):
         return JsonResponse({"error": "invalid_cover"}, status=400)
 
     with transaction.atomic():
-        work = works.select_for_update().filter(pk=work_id).first()
+        work = works.select_for_update(of=("self",)).filter(pk=work_id).first()
         if work is None:
             return JsonResponse({"error": "not_found"}, status=404)
         if bundle is None:
