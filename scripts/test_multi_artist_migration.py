@@ -16,7 +16,7 @@ import django
 
 django.setup()
 
-from django.db import connection
+from django.db import connection, IntegrityError, transaction
 from django.db.migrations.executor import MigrationExecutor
 
 
@@ -25,7 +25,7 @@ MIGRATE_FROM = [
     ("tenancy", "0001_initial"),
 ]
 MIGRATE_TO = [
-    ("portfolio", "0021_multi_artist_account"),
+    ("portfolio", "0024_category_scoped_key"),
     ("tenancy", "0004_primary_domain_constraint"),
 ]
 
@@ -102,6 +102,16 @@ def main():
         bio="Perfil criado após a migração",
     )
     assert next_profile.pk > migrated_profile.pk
+    assert migrated_category.portfolio_id == migrated_profile.pk
+    other_category = CategoryAfter.objects.create(portfolio=next_profile, title="Pintura", key="pintura")
+    assert other_category.pk != migrated_category.pk
+    try:
+        with transaction.atomic():
+            CategoryAfter.objects.create(portfolio=next_profile, title="Duplicada", key="pintura")
+    except IntegrityError:
+        pass
+    else:
+        raise AssertionError("Duplicate category key accepted within one site")
 
     print(
         "Migração PostgreSQL aprovada: perfil, categoria, obra, relações e "

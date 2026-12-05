@@ -115,7 +115,7 @@ class Category(models.Model):
         ("nenhuma", "Sem animação"),
     )
     title = models.CharField("título", max_length=100)
-    key = models.SlugField("chave", max_length=50, unique=True)
+    key = models.SlugField("chave", max_length=50)
     animation = models.CharField("animação", max_length=20, choices=ANIMATION_CHOICES, default="obra")
     position = models.PositiveIntegerField("ordem", default=0)
     is_active = models.BooleanField("publicada", default=True)
@@ -124,6 +124,10 @@ class Category(models.Model):
         ordering = ("position", "id")
         verbose_name = "categoria"
         verbose_name_plural = "categorias"
+        constraints = [
+            models.UniqueConstraint(fields=("portfolio", "key"), name="unique_category_key_per_site"),
+            models.UniqueConstraint(fields=("key",), condition=models.Q(portfolio__isnull=True), name="unique_unassigned_category_key"),
+        ]
 
     def __str__(self):
         return self.title
