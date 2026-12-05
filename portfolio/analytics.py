@@ -2,6 +2,7 @@
 import json
 import logging
 import os
+from hashlib import sha256
 
 from django.core.cache import cache
 
@@ -21,7 +22,7 @@ def _report(client, property_id, dimensions, metrics, *, limit=10, dimension_fil
         limit=limit,
         dimension_filter=dimension_filter,
     )
-    return client.run_report(request)
+    return client.run_report(request, timeout=8, retry=None)
 
 
 def _rows(response, dimension_count, metric_count):
@@ -33,14 +34,19 @@ def _rows(response, dimension_count, metric_count):
     return results
 
 
-def get_ga4_dashboard_data():
+def get_ga4_dashboard_data(*, hostnames=None):
     """Retorna métricas históricas, origem, localização, obras abertas e usuários ao vivo."""
     property_id = os.environ.get("GA4_PROPERTY_ID", DEFAULT_PROPERTY_ID).strip()
     credentials_json = os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON", "").strip()
     if not credentials_json:
         return {"status": "not_configured", "historical": None, "realtime": None}
 
-    cache_key = f"ga4_dashboard_v3_{property_id}"
+    # Never share a cache entry between scoped and unscoped reports.
+    hosts = tuple(sorted(set(hostnames or ())))
+    if hostnames is not None and not hosts:
+        return {"status": "not_configured", "historical": None, "realtime": None}
+    scope = sha256(repr(hosts).encode()).hexdigest() if hosts else "global"
+    cache_key = f"ga4_dashboard_v4_{property_id}_{scope}"
     cached = cache.get(cache_key)
     if cached is not None:
         return cached
@@ -48,18 +54,37 @@ def get_ga4_dashboard_data():
     try:
         from google.analytics.data_v1beta import BetaAnalyticsDataClient
         from google.analytics.data_v1beta.types import (
-            Filter, FilterExpression, Metric, RunRealtimeReportRequest,
+            Filter, FilterExpression, FilterExpressionList, Metric, RunRealtimeReportRequest,
         )
         client = BetaAnalyticsDataClient.from_service_account_info(json.loads(credentials_json))
     except Exception:
         logger.exception("Não foi possível inicializar o cliente da Google Analytics Data API.")
         return {"status": "error", "historical": None, "realtime": None}
 
+    scope_filter = None
+    if hosts:
+        scope_filter = FilterExpression(and_group=FilterExpressionList(expressions=[
+            FilterExpression(filter=Filter(field_name="hostName", in_list_filter=Filter.InListFilter(values=list(hosts), case_sensitive=False))),
+            FilterExpression(not_expression=FilterExpression(filter=Filter(field_name="pagePath",
+                string_filter=Filter.StringFilter(match_type=Filter.StringFilter.MatchType.FULL_REGEXP,
+                    value=r"^/(?:painel|admin|gestao|studio|conta|entrar|sair)(?:/.*)?$")))),
+            FilterExpression(not_expression=FilterExpression(filter=Filter(field_name="pageLocation",
+                string_filter=Filter.StringFilter(match_type=Filter.StringFilter.MatchType.PARTIAL_REGEXP,
+                    value=r"[?&](?:layout_preview|tenant_preview|studio_demo|layout_preview_compact)=")))),
+        ]))
+
+    def report(dimensions, metrics, *, limit=10, dimension_filter=None):
+        effective = dimension_filter
+        if scope_filter is not None:
+            effective = scope_filter if dimension_filter is None else FilterExpression(
+                and_group=FilterExpressionList(expressions=[scope_filter, dimension_filter]))
+        return _report(client, property_id, dimensions, metrics, limit=limit, dimension_filter=effective)
+
     historical = {"status": "error", "metrics": None}
     try:
-        response = _report(
-            client, property_id, [],
-            ["activeUsers", "newUsers", "sessions", "screenPageViews", "eventCount", "engagementRate"],
+        response = report(
+            [],
+            ["activeUsers", "newUsers", "sessions", "screenPageViews", "eventCount", "engagementRate"] + (["userEngagementDuration"] if hosts else []),
             limit=1,
         )
         if response.rows:
@@ -74,6 +99,7 @@ def get_ga4_dashboard_data():
                     "page_views": int(values[3]),
                     "events": int(values[4]),
                     "engagement_rate": round(values[5] * 100, 1),
+                    **({"average_engagement_seconds": round(values[6] / values[2]) if len(values)>6 and values[2]>0 else None} if hosts else {}),
                 },
             }
         else:
@@ -83,7 +109,7 @@ def get_ga4_dashboard_data():
 
     countries, sources, top_artworks = [], [], []
     try:
-        response = _report(client, property_id, ["city", "country"], ["activeUsers", "sessions"])
+        response = report(["city", "country"], ["activeUsers", "sessions"])
         countries = [
             {"name": ", ".join(part for part in dims if part and part != "(not set)"), "users": int(metrics[0]), "sessions": int(metrics[1])}
             for dims, metrics in _rows(response, 2, 2) if any(part and part != "(not set)" for part in dims)
@@ -92,7 +118,7 @@ def get_ga4_dashboard_data():
         logger.exception("Não foi possível consultar a localização dos acessos no GA4.")
 
     try:
-        response = _report(client, property_id, ["sessionSourceMedium"], ["sessions"])
+        response = report(["sessionSourceMedium"], ["sessions"])
         sources = [
             {"name": dims[0], "sessions": int(metrics[0])}
             for dims, metrics in _rows(response, 1, 1) if dims[0] not in ("", "(not set)")
@@ -112,8 +138,8 @@ def get_ga4_dashboard_data():
         )
     )
     try:
-        clicks_response = _report(
-            client, property_id, [], ["eventCount"],
+        clicks_response = report(
+            [], ["eventCount"],
             limit=1, dimension_filter=event_filter,
         )
         artwork_clicks = int(clicks_response.rows[0].metric_values[0].value) if clicks_response.rows else 0
@@ -121,8 +147,8 @@ def get_ga4_dashboard_data():
         logger.exception("Não foi possível consultar os cliques em obras no GA4.")
 
     try:
-        response = _report(
-            client, property_id, ["customEvent:artwork_name"], ["eventCount"],
+        response = report(
+            ["customEvent:artwork_name"], ["eventCount"],
             limit=10, dimension_filter=event_filter,
         )
         top_artworks = [
@@ -143,13 +169,19 @@ def get_ga4_dashboard_data():
     historical["top_artworks"] = top_artworks
     historical["artwork_dimension_status"] = artwork_dimension_status
 
+    # GA4 realtime has no hostName filter. Never substitute global users for a site.
+    if hosts:
+        result = {"status": "ok", "historical": historical, "realtime": {"status":"not_scoped", "active_users":None}, "scope":{"hostnames":list(hosts), "period_days":28}}
+        cache.set(cache_key, result, REPORT_CACHE_SECONDS)
+        return result
+
     realtime = {"status": "error", "active_users": None}
     try:
         response = client.run_realtime_report(
             RunRealtimeReportRequest(
                 property=f"properties/{property_id}",
                 metrics=[Metric(name="activeUsers")],
-            )
+            ), timeout=8, retry=None
         )
         active_users = int(response.rows[0].metric_values[0].value) if response.rows else 0
         realtime = {"status": "ok", "active_users": active_users}
