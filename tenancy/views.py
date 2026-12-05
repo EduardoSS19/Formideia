@@ -27,6 +27,7 @@ def site_registry(request):
         for portfolio in membership.account.portfolios.all():
             domains = list(portfolio.domains.all())
             public_url = "/" if legacy_host and legacy and portfolio.pk == legacy.pk else ""
+            public_hostname = host if public_url and host in settings.LEGACY_SITE_HOSTS else ""
             if not public_url and settings.TENANT_PUBLIC_ROUTING:
                 for domain in domains:
                     hostname = domain.hostname
@@ -34,6 +35,7 @@ def site_registry(request):
                         resolved = resolve_public_domain(hostname)
                         if resolved and resolved.portfolio_id == portfolio.pk:
                             public_url = "https://" + hostname + "/"
+                            public_hostname = hostname
                             break
             sites.append({
                 "id": portfolio.pk,
@@ -41,6 +43,7 @@ def site_registry(request):
                 "account": membership.account.name,
                 "role": membership.role,
                 "publicUrl": public_url,
+                "publicHostname": public_hostname,
                 "domains": [
                     {"hostname": domain.hostname, "status": domain.status}
                     for domain in domains
