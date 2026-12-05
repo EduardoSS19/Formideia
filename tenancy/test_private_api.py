@@ -168,3 +168,37 @@ class PrivateTenantApiTests(TestCase):
         self.assertEqual(self.patch("categories", {"ids": [own_ids[0], b.json()["id"]]}).status_code, 400)
         self.assertEqual(self.patch("categories", {"ids": own_ids[::-1]}).status_code, 200)
         self.assertEqual(list(self.site_a.categories.order_by("position").values_list("pk", flat=True)), own_ids[::-1])
+
+
+    def test_private_preview_and_image_reuse_are_scoped(self):
+        for endpoint in ("preview", "reusable-images"):
+            self.assertEqual(self.client.get(self.url(endpoint)).status_code, 401)
+        self.client.force_login(self.outsider)
+        for endpoint in ("preview", "reusable-images"):
+            self.assertEqual(self.client.get(self.url(endpoint)).status_code, 404)
+        self.client.force_login(self.owner)
+        work = Work.objects.get(title="A public")
+        work.image_url = "https://example.test/own.jpg"
+        work.save(update_fields=["image_url"])
+        draft = Work.objects.get(title="A draft")
+        draft.image_url = "https://example.test/draft.jpg"
+        draft.save(update_fields=["image_url"])
+        response = self.client.get(self.url("preview") + "?site_id=" + str(self.site_b.pk))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("no-store", response["Cache-Control"])
+        data = response.json()
+        self.assertEqual(data["sobre"]["nome"], "Site A")
+        self.assertEqual([category["titulo"] for category in data["categorias"]], ["A"])
+        self.assertEqual([work["titulo"] for work in data["categorias"][0]["obras"]], ["A public"])
+        self.assertEqual(self.client.get(self.url("reusable-images")).json()["results"], [{"title": "A public", "url": "https://example.test/own.jpg"}])
+        self.assertEqual(self.client.get(self.url("preview") + "?preview_token=invalid").status_code, 403)
+        ArtistMembership.objects.filter(account=self.a, user=self.owner).update(is_active=False)
+        self.assertEqual(self.client.get(self.url("preview")).status_code, 404)
+
+    def test_private_preview_html_denies_unrelated_users(self):
+        url = "/?layout_preview=1&tenant_preview=" + str(self.site_a.pk)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.client.force_login(self.outsider)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get("/?tenant_preview=" + str(self.site_a.pk)).status_code, 404)
