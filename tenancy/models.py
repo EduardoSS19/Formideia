@@ -12,6 +12,7 @@ class ArtistAccount(models.Model):
     name = models.CharField("nome da conta", max_length=160)
     slug = models.SlugField("identificador", max_length=80, unique=True)
     is_active = models.BooleanField("ativa", default=True)
+    storage_limit_bytes = models.PositiveBigIntegerField(null=True, blank=True, help_text="Limite de armazenamento privado da conta em bytes; vazio significa sem limite configurado.")
     created_at = models.DateTimeField("criada em", auto_now_add=True)
     updated_at = models.DateTimeField("atualizada em", auto_now=True)
 
@@ -175,3 +176,23 @@ class ArtistInvitation(models.Model):
 
     def __str__(self):
         return f"{self.email} — {self.account}"
+
+
+class TenantAsset(models.Model):
+    """Inventory of objects written through the private tenant storage boundary."""
+
+    class State(models.TextChoices):
+        PENDING = "pending", "Reservado"
+        STORED = "stored", "Armazenado"
+        FAILED = "failed", "Requer conciliação"
+
+    portfolio = models.ForeignKey("portfolio.ArtistProfile", on_delete=models.PROTECT, related_name="tenant_assets")
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="tenant_uploads")
+    storage_key = models.CharField(max_length=200, unique=True)
+    size_bytes = models.PositiveBigIntegerField()
+    state = models.CharField(max_length=10, choices=State.choices, default=State.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [models.Index(fields=("portfolio", "state"), name="tenant_asset_site_state_idx")]
