@@ -1,0 +1,154 @@
+"""Deterministic rendition generation; no storage writes or public URLs.
+
+Original bytes are returned untouched. Public renditions strip identifying metadata
+and are generated once from the decoded source, never from another rendition.
+This is not wired to live uploads yet; quota accounting must reserve the entire
+bundle before writing it to R2.
+"""
+from dataclasses import dataclass
+from hashlib import sha256
+from io import BytesIO
+
+from django.core.exceptions import ValidationError
+from PIL import Image, ImageCms, ImageOps, UnidentifiedImageError
+
+MAX_SOURCE_BYTES = 10 * 1024 * 1024
+MAX_SOURCE_PIXELS = 20_000_000
+MAX_RENDITION_BYTES = 15 * 1024 * 1024
+MAX_BUNDLE_BYTES = 64 * 1024 * 1024
+WIDTHS = (320, 640, 1280, 1920, 2560)
+SOURCE_FORMATS = {"JPEG", "PNG", "WEBP"}
+PIPELINE_VERSION = "v1"
+SRGB_PROFILE = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
+SRGB_BYTES = SRGB_PROFILE.tobytes()
+
+
+@dataclass(frozen=True)
+class Rendition:
+    width: int
+    height: int
+    extension: str
+    content: bytes
+
+    @property
+    def size_bytes(self):
+        return len(self.content)
+
+    @property
+    def sha256(self):
+        return sha256(self.content).hexdigest()
+
+
+@dataclass(frozen=True)
+class ImageBundle:
+    original: bytes
+    source_format: str
+    width: int
+    height: int
+    renditions: tuple[Rendition, ...]
+
+    @property
+    def original_sha256(self):
+        return sha256(self.original).hexdigest()
+
+    @property
+    def total_bytes(self):
+        return len(self.original) + sum(item.size_bytes for item in self.renditions)
+
+
+def _display_pixels(source):
+    """Honor EXIF orientation, transform tagged colors to sRGB, retain alpha."""
+    oriented = ImageOps.exif_transpose(source)
+    if oriented.mode not in {"1", "L", "LA", "P", "RGB", "RGBA", "CMYK"}:
+        raise ValidationError("Modo de cor ainda não suportado para publicação.")
+    alpha = None
+    if "A" in oriented.getbands() or "transparency" in oriented.info:
+        alpha = oriented.convert("RGBA").getchannel("A")
+    icc = oriented.info.get("icc_profile")
+    if icc:
+        # Keep the original color space as input when the source is CMYK or gray.
+        if oriented.mode == "CMYK":
+            colors = oriented
+        elif oriented.mode in {"L", "LA", "1"}:
+            colors = oriented.convert("L")
+        else:
+            colors = oriented.convert("RGB")
+        try:
+            profile = ImageCms.ImageCmsProfile(BytesIO(icc))
+            pixels = ImageCms.profileToProfile(
+                colors, profile, SRGB_PROFILE, outputMode="RGB"
+            )
+        except (ImageCms.PyCMSError, OSError, ValueError, TypeError) as exc:
+            raise ValidationError("Perfil de cor inválido ou incompatível.") from exc
+    else:
+        if oriented.mode == "CMYK":
+            raise ValidationError("Imagens CMYK precisam de um perfil ICC.")
+        pixels = oriented.convert("RGB")
+    if alpha is not None:
+        pixels.putalpha(alpha)
+    # Do not carry GPS, camera identifiers, comments or source metadata into
+    # publicly delivered images. Include only the generated sRGB profile.
+    pixels.info.clear()
+    return pixels
+
+
+def _encode(pixels, extension, **options):
+    output = BytesIO()
+    pixels.save(output, format={"webp": "WEBP", "jpg": "JPEG", "png": "PNG"}[extension],
+                icc_profile=SRGB_BYTES, **options)
+    if output.tell() > MAX_RENDITION_BYTES:
+        raise ValidationError("Uma versão processada excede o limite de tamanho.")
+    return Rendition(pixels.width, pixels.height, extension, output.getvalue())
+
+
+def prepare_image(upload):
+    """Accept bounded still images, preserve original bytes and generate variants.
+
+    PNG/transparent images use lossless codecs to protect illustration edges.
+    Photographic JPEG/WebP input uses high-quality WebP and a JPEG fallback
+    without chroma subsampling. All widths are bounded by the source width.
+    """
+    original = upload.read(MAX_SOURCE_BYTES + 1)
+    if not original or len(original) > MAX_SOURCE_BYTES:
+        raise ValidationError("Imagem vazia ou muito grande.")
+    try:
+        with Image.open(BytesIO(original)) as source:
+            fmt = source.format
+            if (fmt not in SOURCE_FORMATS or source.width * source.height > MAX_SOURCE_PIXELS
+                    or getattr(source, "n_frames", 1) != 1):
+                raise ValidationError("Formato, dimensões ou animação não permitidos.")
+            source.load()
+            pixels = _display_pixels(source)
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
+        raise ValidationError("Arquivo de imagem inválido.") from exc
+
+    lossless = fmt == "PNG" or pixels.mode == "RGBA"
+    renditions = []
+    total = len(original)
+    # Bound both dimensions (portrait photographs also need a max edge).
+    max_edge = max(pixels.size)
+    edges = sorted({min(edge, max_edge) for edge in WIDTHS})
+    try:
+        for edge in edges:
+            scale = edge / max_edge
+            size = (max(1, round(pixels.width * scale)), max(1, round(pixels.height * scale)))
+            resized = pixels if size == pixels.size else pixels.resize(size, Image.Resampling.LANCZOS)
+            if lossless:
+                outputs = (
+                    _encode(resized, "webp", lossless=True, method=4),
+                    _encode(resized, "png", compress_level=6),
+                )
+            else:
+                quality = 92 if edge >= 1920 or edge == max_edge else 88
+                outputs = (
+                    _encode(resized, "webp", quality=quality, method=4),
+                    _encode(resized, "jpg", quality=quality, subsampling=0, optimize=True),
+                )
+            for item in outputs:
+                total += item.size_bytes
+                if total > MAX_BUNDLE_BYTES:
+                    raise ValidationError("O conjunto de versões excede o limite de tamanho.")
+                renditions.append(item)
+    except (OSError, ValueError) as exc:
+        raise ValidationError("Não foi possível gerar as versões da imagem.") from exc
+    return ImageBundle(original, fmt, pixels.width, pixels.height, tuple(renditions))
