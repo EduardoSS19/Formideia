@@ -1810,3 +1810,39 @@ test('biblioteca do site selecionado usa apenas os endpoints privados',async({pa
  await expect(page.locator('input[type=file]')).toHaveCount(0)
  expect(requests.every(path=>path.startsWith('/api/cms/sites/'))).toBeTruthy()
 })
+
+
+test('novo workspace permite buscar e trocar sites sem misturar o conteúdo, também no celular',async({page})=>{
+ await page.setViewportSize({width:390,height:844})
+ const seen=[]
+ page.on('request',request=>{const url=new URL(request.url());if(url.pathname.startsWith('/api/'))seen.push(url.pathname)})
+ await page.route('**/api/cms/sites/',route=>route.fulfill({json:{canUseLegacy:false,sites:[
+   {id:21,name:'Site Alfa',account:'Conta A',role:'owner',domains:[]},
+   {id:22,name:'Site Beta',account:'Conta B',role:'viewer',domains:[{hostname:'beta.example.test',status:'pending'}]}
+ ]}}))
+ await page.route('**/api/cms/sites/21/overview/',route=>route.fulfill({json:{works:{total:7,published:4,drafts:3},categories:2,permissions:{canEditLayout:true}}}))
+ await page.route('**/api/cms/sites/22/overview/',route=>route.fulfill({json:{works:{total:1,published:1,drafts:0},categories:1,permissions:{canEditLayout:false}}}))
+ await page.goto('/painel/?workspace=sites')
+ await page.getByRole('textbox',{name:'Buscar sites'}).fill('beta.example')
+ await expect(page.getByRole('link',{name:/Site Beta/})).toBeVisible()
+ await expect(page.getByRole('link',{name:/Site Alfa/})).toHaveCount(0)
+ await page.getByRole('textbox',{name:'Buscar sites'}).clear()
+ await page.getByRole('link',{name:/Site Alfa/}).click()
+ await expect(page.getByRole('heading',{name:'Site Alfa.'})).toBeVisible()
+ await expect(page.getByRole('link',{name:'Editar design'})).toBeVisible()
+ await page.getByRole('button',{name:'Menu do espaço'}).click()
+ const nav=page.getByRole('navigation',{name:'Ferramentas do site'})
+ await expect(nav.getByRole('link',{name:'Páginas e seções',exact:true})).toBeVisible()
+ await nav.getByRole('button',{name:'Acervo e conteúdo'}).click()
+ await expect(nav.getByRole('link',{name:'Biblioteca',exact:true})).toHaveCount(0)
+ await page.locator('.cms-site-switcher summary').click()
+ await page.locator('.cms-site-switcher-popover').getByRole('link',{name:/Site Beta/}).click()
+ await expect(page.getByRole('heading',{name:'Site Beta.'})).toBeVisible()
+ await expect(page.getByRole('link',{name:'Consultar design'})).toBeVisible()
+ await expect(page.getByRole('link',{name:'Painel legado'})).toHaveCount(0)
+ await expect(page.getByRole('link',{name:'Ver site',exact:true})).toHaveCount(0)
+ expect(seen).toContain('/api/cms/sites/21/overview/')
+ expect(seen).toContain('/api/cms/sites/22/overview/')
+ expect(seen.every(path=>path.startsWith('/api/cms/sites/'))).toBeTruthy()
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(2)
+})
