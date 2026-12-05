@@ -32,6 +32,7 @@ jobs:
       navigation: ${{ steps.filter.outputs.navigation }}
       gallery: ${{ steps.filter.outputs.gallery }}
       workflow: ${{ steps.filter.outputs.workflow }}
+      media_edge: ${{ steps.filter.outputs.media_edge }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -96,6 +97,8 @@ jobs:
               - 'src/styles/typography.css'
               - 'src/styles/visual-system.css'
               - 'tests/e2e/gallery-*.spec.js'
+            media_edge:
+              - 'infra/media-edge/**'
             workflow:
               - '.github/workflows/**'
 
@@ -110,6 +113,19 @@ jobs:
 
       - name: Lint workflows
         uses: rhysd/actionlint@v1.7.7
+
+  media-edge:
+    name: Media edge delivery tests
+    needs: changes
+    if: needs.changes.outputs.media_edge == 'true' || needs.changes.outputs.workflow == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test infra/media-edge/worker.test.mjs
 
   backend:
     name: Django checks and tests
