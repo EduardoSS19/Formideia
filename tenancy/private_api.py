@@ -8,16 +8,21 @@ import json
 from functools import wraps
 
 from django.core.exceptions import RequestDataTooBig
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.db.models import Count, Max
+from django.utils.text import slugify
 from django.forms.models import model_to_dict
 from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_http_methods
 
-from portfolio.cms_api import CmsArtistProfileForm, _cms_image_url, works_for_site
+from portfolio.cms_api import (
+    CmsArtistProfileForm, _cms_image_url, works_for_site, work_detail_for_site,
+    work_create_for_site, work_publish_for_site, work_bulk_publish_for_site,
+)
 from portfolio.cms_layout_api import layout_for_site, layout_history_for_site
-from portfolio.models import ArtistProfile, Work, WorkImage, WorkVideo
+from portfolio.models import ArtistProfile, Category, Work, WorkImage, WorkVideo
 from portfolio.tenant_content import PortfolioContent, READ_ROLES, WRITE_ROLES
 from .models import ArtistMembership
 
@@ -63,11 +68,11 @@ def site_overview(request, profile, can_change):
         "categoryOptions": list(content.categories().order_by("position", "pk").values("id", "key", "title")),
         "references": content.references().count(),
         "videos": content.work_videos().count(),
-        # Work/category mutation routes are not enabled yet.
+        # File deletion and uploads remain disabled until storage is scoped.
         "permissions": {
             "canEditProfile": can_change, "canEditLayout": can_change,
-            "canCreateWork": False, "canEditWork": False, "canDeleteWork": False,
-            "canCreateCategory": False, "canEditCategory": False, "canDeleteCategory": False,
+            "canCreateWork": can_change, "canEditWork": can_change, "canDeleteWork": False,
+            "canCreateCategory": can_change, "canEditCategory": can_change, "canDeleteCategory": False,
         },
     })
 
@@ -147,3 +152,161 @@ def site_layout(request, profile, can_change):
 @member_site
 def site_layout_history(request, profile, can_change):
     return layout_history_for_site(request, profile)
+
+
+def work_scope(profile):
+    content = PortfolioContent(profile.pk)
+    accessors = {Category: content.categories, Work: content.works, WorkImage: content.work_images, WorkVideo: content.work_videos}
+    return lambda model: accessors[model]()
+
+
+@require_http_methods(["GET", "PATCH"])
+@ensure_csrf_cookie
+@csrf_protect
+@member_site
+def site_work_detail(request, profile, can_change, work_id):
+    try:
+        return work_detail_for_site(request, work_id, work_scope(profile), can_change=can_change)
+    except RequestDataTooBig:
+        return JsonResponse({"error": "payload_too_large"}, status=413)
+
+
+@require_http_methods(["POST"])
+@csrf_protect
+@member_site
+def site_work_create(request, profile, can_change):
+    try:
+        return work_create_for_site(request, work_scope(profile))
+    except RequestDataTooBig:
+        return JsonResponse({"error": "payload_too_large"}, status=413)
+
+
+@require_http_methods(["POST"])
+@csrf_protect
+@member_site
+def site_work_publish(request, profile, can_change, work_id):
+    try:
+        return work_publish_for_site(request, work_id, work_scope(profile))
+    except RequestDataTooBig:
+        return JsonResponse({"error": "payload_too_large"}, status=413)
+
+
+@require_http_methods(["POST"])
+@csrf_protect
+@member_site
+def site_work_bulk_publish(request, profile, can_change):
+    try:
+        return work_bulk_publish_for_site(request, work_scope(profile))
+    except RequestDataTooBig:
+        return JsonResponse({"error": "payload_too_large"}, status=413)
+
+
+def category_payload(item):
+    return {"id": item.pk, "title": item.title, "key": item.key, "animation": item.animation,
+            "position": item.position, "active": item.is_active, "workCount": item.works.count()}
+
+
+def category_list(content):
+    return JsonResponse({"results": [category_payload(item) for item in content.categories().order_by("position", "pk")]})
+
+
+def category_data(request):
+    if request.content_type != "application/json" or len(request.body) > 8192:
+        raise ValueError
+    data = json.loads(request.body.decode("utf-8"))
+    if not isinstance(data, dict) or not data:
+        raise ValueError
+    return data
+
+
+def apply_category_data(item, data):
+    if set(data) - {"title", "key", "animation", "active", "position"}:
+        raise ValueError
+    if "title" in data:
+        value = data["title"]
+        if not isinstance(value, str) or not value.strip() or len(value.strip()) > 100:
+            raise ValueError
+        item.title = value.strip()
+    if "key" in data:
+        value = data["key"]
+        if not isinstance(value, str) or len(value) > 100 or not slugify(value):
+            raise ValueError
+        item.key = slugify(value)[:50]
+    if "animation" in data:
+        value = data["animation"]
+        if not isinstance(value, str) or value not in dict(Category.ANIMATION_CHOICES):
+            raise ValueError
+        item.animation = value
+    if "active" in data:
+        if type(data["active"]) is not bool:
+            raise ValueError
+        item.is_active = data["active"]
+    if "position" in data:
+        if type(data["position"]) is not int or not 0 <= data["position"] <= 2147483647:
+            raise ValueError
+        item.position = data["position"]
+
+
+@require_http_methods(["GET", "POST", "PATCH"])
+@ensure_csrf_cookie
+@csrf_protect
+@member_site
+def site_categories(request, profile, can_change):
+    content = PortfolioContent(profile.pk)
+    if request.method == "GET":
+        return category_list(content)
+    try:
+        data = category_data(request)
+        with transaction.atomic():
+            # Serialize category mutations within one site only.
+            ArtistProfile.objects.select_for_update().get(pk=profile.pk)
+            if request.method == "PATCH":
+                ids = data.get("ids")
+                if set(data) != {"ids"} or not isinstance(ids, list) or any(type(i) is not int for i in ids):
+                    raise ValueError
+                current = list(content.categories().values_list("pk", flat=True))
+                if len(ids) != len(current) or set(ids) != set(current):
+                    return JsonResponse({"error": "category_order_mismatch"}, status=400)
+                for position, pk in enumerate(ids):
+                    content.categories().filter(pk=pk).update(position=position)
+                return category_list(content)
+            if "title" not in data or set(data) - {"title", "key", "animation"}:
+                raise ValueError
+            data["key"] = data.get("key") or data["title"]
+            position = content.categories().aggregate(last=Max("position"))["last"]
+            item = Category(portfolio=profile, position=0 if position is None else position+1)
+            apply_category_data(item, data)
+            if content.categories().filter(key=item.key).exists():
+                return JsonResponse({"error": "category_key_conflict"}, status=409)
+            item.save()
+            return JsonResponse(category_payload(item), status=201)
+    except (ValueError, UnicodeDecodeError, RequestDataTooBig):
+        return JsonResponse({"error": "invalid_category_payload"}, status=400)
+    except IntegrityError:
+        return JsonResponse({"error": "category_key_conflict"}, status=409)
+
+
+@require_http_methods(["GET", "POST", "PATCH"])
+@ensure_csrf_cookie
+@csrf_protect
+@member_site
+def site_category_detail(request, profile, can_change, category_id):
+    content = PortfolioContent(profile.pk)
+    try:
+        with transaction.atomic():
+            ArtistProfile.objects.select_for_update().get(pk=profile.pk)
+            item = content.categories().filter(pk=category_id).first()
+            if item is None:
+                return JsonResponse({"error": "category_not_found"}, status=404)
+            if request.method == "GET":
+                return JsonResponse(category_payload(item))
+            data = category_data(request)
+            apply_category_data(item, data)
+            if content.categories().filter(key=item.key).exclude(pk=item.pk).exists():
+                return JsonResponse({"error": "category_key_conflict"}, status=409)
+            item.save(update_fields=["title", "key", "animation", "position", "is_active"])
+            return JsonResponse(category_payload(item))
+    except (ValueError, UnicodeDecodeError, RequestDataTooBig):
+        return JsonResponse({"error": "invalid_category_payload"}, status=400)
+    except IntegrityError:
+        return JsonResponse({"error": "category_key_conflict"}, status=409)
