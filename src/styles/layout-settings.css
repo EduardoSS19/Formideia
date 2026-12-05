@@ -395,6 +395,7 @@
 [data-section-artwork-fit="auto"]{--portfolio-artwork-fit:initial}
 .site-shell:not(.composer-shell)[data-layout-width="full"] :is(.hero,.secao,.galeria-grade-global){width:calc(100% - 2 * var(--portfolio-gutter));max-width:none;padding-inline:0}
 .site-shell:not(.composer-shell)[data-layout-width="edge"] :is(.hero,.secao,.galeria-grade-global){width:100%;max-width:none;padding-inline:0}
+.site-shell:not(.composer-shell)[data-layout-content-position="center"] .hero{margin-inline:auto}
 .site-shell:not(.composer-shell)[data-layout-content-position="left"] :is(.hero,.secao,.galeria-grade-global){margin-inline:var(--portfolio-gutter) auto}
 .site-shell:not(.composer-shell)[data-layout-content-position="right"] :is(.hero,.secao,.galeria-grade-global){margin-inline:auto var(--portfolio-gutter)}
 .site-shell:not(.composer-shell)[data-layout-width="edge"] :is(.hero,.secao,.galeria-grade-global){margin-inline:0}
