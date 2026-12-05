@@ -633,9 +633,11 @@ test('iframe completo mantém o menu limitado ao viewport do dispositivo', async
   await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
   const inlineFrame = page.locator('.cms-layout-inline-preview iframe')
   await page.getByRole('group', { name: 'Dispositivo da prévia completa' }).getByRole('button', { name: 'Celular' }).click()
-  await inlineFrame.scrollIntoViewIfNeeded()
   await expect.poll(() => inlineFrame.evaluate(frame => Boolean(frame.contentDocument?.querySelector('.site-shell')))).toBe(true)
   await expect.poll(() => inlineFrame.evaluate(frame => frame.contentWindow.innerWidth)).toBe(390)
+  // A fixed menu is at the top of the simulated screen, not the center of its 844px frame.
+  await inlineFrame.evaluate(frame=>{frame.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});frame.contentWindow.scrollTo(0,0)})
+  await expect.poll(()=>inlineFrame.evaluate(frame=>{const r=frame.getBoundingClientRect(),button=frame.contentDocument.querySelector('.editorial-menu-trigger')?.getBoundingClientRect();if(!button)return false;const s=r.width/frame.contentWindow.innerWidth;return r.top+button.top*s>=0&&r.top+button.bottom*s<=innerHeight&&r.left+button.left*s>=0&&r.left+button.right*s<=innerWidth})).toBe(true)
   const portfolio = page.frameLocator('.cms-layout-inline-preview iframe')
   await portfolio.locator('.editorial-menu-trigger').click({timeout:10000})
   await expect(portfolio.locator('.editorial-menu-backdrop')).toHaveAttribute('aria-hidden', 'false')
