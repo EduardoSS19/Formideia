@@ -1,49 +1,36 @@
 from datetime import datetime, timedelta, timezone
+import os
+import re
 
 from django.core.management.base import BaseCommand, CommandError
-from django.db.models import ImageField
+from portfolio.media_references import is_referenced, reference_inventory
 
-from portfolio.models import ArtistProfile, BackgroundFrame, Work, WorkImage
-
-PASTAS = ("obras/", "fundos/", "sobre/")
+# Only known application upload namespaces. Unclassified assets are retained.
+MANAGED = re.compile(r"^(?:media/)?(?:obras|fundos|sobre|identidade)/")
 
 
 class Command(BaseCommand):
-    help = (
-        "Lista (e, com --apagar, exclui) as imagens do Cloudinary que nenhum registro do "
-        "banco usa mais. Por padrão só MOSTRA o que seria apagado."
-    )
+    help = "Inventaria imagens do Cloudinary e identifica órfãs. Por padrão não apaga nada."
 
     def add_arguments(self, parser):
-        parser.add_argument("--apagar", action="store_true", help="Apaga de verdade.")
-        parser.add_argument(
-            "--idade-minima-horas",
-            type=int,
-            default=24,
-            help="Ignora imagens enviadas há menos que isso (padrão: 24h).",
-        )
+        parser.add_argument("--apagar", action="store_true", help="Exclui órfãs elegíveis.")
+        parser.add_argument("--idade-minima-horas", type=int, default=24)
 
     def handle(self, *args, **options):
+        if options["idade_minima_horas"] < 24:
+            raise CommandError("A idade mínima de segurança é 24 horas.")
+        environment = os.environ.get("RAILWAY_ENVIRONMENT_NAME", "")
+        if options["apagar"] and environment and environment.lower() != "production":
+            raise CommandError("Exclusão bloqueada fora do ambiente de produção.")
         try:
-            import cloudinary
             import cloudinary.api
-            import cloudinary_storage.storage  # noqa: F401  (configura as credenciais)
+            import cloudinary_storage.storage  # noqa: F401
         except ImportError as error:
             raise CommandError("Cloudinary não está instalado.") from error
 
-        usados = set()
-        textos = []
-        for model in (ArtistProfile, BackgroundFrame, Work, WorkImage):
-            for campo in model._meta.get_fields():
-                if isinstance(campo, ImageField):
-                    for nome in model.objects.exclude(**{campo.name: ""}).values_list(campo.name, flat=True):
-                        if nome:
-                            usados.add(nome.rsplit(".", 1)[0])
-        textos.extend(Work.objects.exclude(image_url="").values_list("image_url", flat=True))
-        textos.extend(ArtistProfile.objects.exclude(photo_url="").values_list("photo_url", flat=True))
-
+        refs = reference_inventory()
         limite = datetime.now(timezone.utc) - timedelta(hours=options["idade_minima_horas"])
-        orfas, mantidas, ignoradas = [], 0, 0
+        orfas, mantidas, recentes, desconhecidas = {}, 0, 0, 0
         cursor = None
         while True:
             resposta = cloudinary.api.resources(
@@ -51,33 +38,50 @@ class Command(BaseCommand):
             )
             for recurso in resposta.get("resources", []):
                 public_id = recurso["public_id"]
-                if not any(pasta in public_id for pasta in PASTAS):
-                    continue  # nunca mexe no que não foi enviado pelo painel
-                if any(public_id == u or public_id.endswith("/" + u) or u.endswith(public_id) for u in usados):
-                    mantidas += 1
+                if not MANAGED.match(public_id):
+                    desconhecidas += 1
                     continue
-                if any(public_id in texto for texto in textos):
+                if is_referenced(public_id, refs):
                     mantidas += 1
                     continue
                 criado = datetime.fromisoformat(recurso["created_at"].replace("Z", "+00:00"))
                 if criado > limite:
-                    ignoradas += 1
+                    recentes += 1
                     continue
-                orfas.append(public_id)
+                orfas[public_id] = recurso.get("bytes") or 0
             cursor = resposta.get("next_cursor")
             if not cursor:
                 break
 
-        self.stdout.write(f"Em uso: {mantidas} | Recentes (ignoradas): {ignoradas} | Órfãs: {len(orfas)}")
-        for public_id in orfas:
-            self.stdout.write(f"  órfã: {public_id}")
+        self.stdout.write(
+            f"Referenciadas: {mantidas} | Recentes: {recentes} | "
+            f"Fora das pastas gerenciadas: {desconhecidas} | Órfãs candidatas: {len(orfas)}"
+        )
+        self.stdout.write(f"Bytes originais candidatos à liberação: {sum(orfas.values())}")
+        for public_id, size in sorted(orfas.items()):
+            self.stdout.write(f"  candidata: {public_id} ({size} bytes)")
 
-        if not orfas:
-            return
-        if not options["apagar"]:
-            self.stdout.write(self.style.WARNING("Nada foi apagado. Rode com --apagar para excluir."))
+        if not options["apagar"] or not orfas:
+            self.stdout.write("Nada foi apagado.")
             return
 
-        for i in range(0, len(orfas), 100):
-            cloudinary.api.delete_resources(orfas[i : i + 100], resource_type="image", type="upload")
-        self.stdout.write(self.style.SUCCESS(f"{len(orfas)} imagem(ns) apagada(s)."))
+        # Re-read the database immediately before each batch, including any
+        # new draft or historical layout created during the inventory.
+        apagadas, protegidas, falhas = 0, 0, []
+        ids = list(orfas)
+        for i in range(0, len(ids), 100):
+            refs = reference_inventory()
+            batch = [key for key in ids[i:i+100] if not is_referenced(key, refs)]
+            protegidas += len(ids[i:i+100]) - len(batch)
+            if not batch:
+                continue
+            result = cloudinary.api.delete_resources(batch, resource_type="image", type="upload", invalidate=True)
+            deleted = result.get("deleted", {})
+            for key in batch:
+                if deleted.get(key) == "deleted":
+                    apagadas += 1
+                elif deleted.get(key) != "not_found":
+                    falhas.append(key)
+        self.stdout.write(f"Exclusões confirmadas: {apagadas} | Referências novas protegidas: {protegidas} | Falhas: {len(falhas)}")
+        if falhas:
+            raise CommandError("Cloudinary não confirmou todas as exclusões: " + ", ".join(falhas))
