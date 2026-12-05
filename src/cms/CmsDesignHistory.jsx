@@ -1,7 +1,7 @@
+import {useCmsSite} from './CmsSiteContext.js'
 import { useEffect, useState } from 'react'
 import { LAYOUT_PRESETS } from '../layout/layoutPresets.js'
 
-const endpoint='/api/cms/layout/history/'
 async function requestRevision(url,signal){
  const response=await fetch(url,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'},signal})
  if(!response.ok)throw new Error('Não foi possível carregar o histórico. Tente novamente.')
@@ -9,6 +9,7 @@ async function requestRevision(url,signal){
 }
 
 export function CmsDesignHistory({ onPreview, disabled, versionKey }){
+ const endpoint=useCmsSite().endpoint('layout/history/')
  const [open,setOpen]=useState(false)
  const [results,setResults]=useState([])
  const [loading,setLoading]=useState(false)
