@@ -6,7 +6,7 @@ from django.contrib.auth.views import LoginView, LogoutView, PasswordResetDoneVi
 from django.urls import reverse_lazy
 from django.views.decorators.clickjacking import xframe_options_deny
 from tenancy.account import account, StudioPasswordResetView
-from tenancy.manager import platform_manager
+from tenancy.manager import platform_manager, platform_client_action
 from django.urls import include, path, re_path
 
 from portfolio.views import frontend, healthcheck
@@ -17,6 +17,7 @@ urlpatterns = [
     path("entrar/", LoginView.as_view(template_name="studio_auth/login.html", next_page="/painel/"), name="studio-login"),
     path("sair/", LogoutView.as_view(next_page="/studio/"), name="studio-logout"),
     path("gestao/", platform_manager, name="platform-manager"),
+    path("gestao/clientes/acao/", platform_client_action, name="platform-client-action"),
     path("conta/", account, name="studio-account"),
     path("conta/recuperar/", xframe_options_deny(StudioPasswordResetView.as_view()), name="studio-reset"),
     path("conta/recuperar/enviado/", xframe_options_deny(PasswordResetDoneView.as_view(template_name="studio_auth/password.html", extra_context={"mode": "sent"})), name="studio-reset-done"),
@@ -32,7 +33,7 @@ urlpatterns = [
     path("", frontend, name="frontend"),
     # The React portfolio renderer owns artist-created pages such as /sobre and /projetos.
     # Keep API, admin, CMS, and static/media namespaces out of this catch-all.
-    re_path(r"^(?!api/|admin/|entrar/?$|sair/?$|gestao/?$|conta(?:/|$)|painel/?$|static/|media/|assets/|favicon\.ico$|robots\.txt$|sitemap\.xml$).+$", frontend, name="portfolio-page"),
+    re_path(r"^(?!api/|admin/|entrar/?$|sair/?$|gestao(?:/|$)|conta(?:/|$)|painel/?$|static/|media/|assets/|favicon\.ico$|robots\.txt$|sitemap\.xml$).+$", frontend, name="portfolio-page"),
 ]
 
 if settings.DEBUG:
