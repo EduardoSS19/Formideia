@@ -6,6 +6,8 @@ O [PR #192](https://github.com/EduardoSS19/Portfolio_luli/pull/192) entrou no
 `master` em `59cc2ab`, após o CI #1396. O
 [PR #193](https://github.com/EduardoSS19/Portfolio_luli/pull/193) entrou em
 `ae293b9`, após o CI #1398, com o comando de inventário offline em dry-run.
+O [PR #194](https://github.com/EduardoSS19/Portfolio_luli/pull/194) entrou em
+`1471961`, após o CI #1403, com o vínculo privado de capas no CMS.
 
 A revisão encontrou entrega prematura em falha parcial, revogação que
 dependia da expiração do cache, validação de cota fora do bloqueio de conta e
@@ -21,7 +23,8 @@ cota também passou a ocorrer sob bloqueio, e a consulta pede JSON explicitament
   restritas, limites de ingresso e verificação de cache, concorrência e custos.
 - Ligar galerias, identidade, fundos, perfis e seções à biblioteca.
   A primeira integração associa uma capa privada à obra pelo editor do CMS.
-  A resolução pública da capa ainda depende da integração com a publicação.
+  A resolução pública da capa usa a variante publicada quando o hostname
+  do Worker está configurado. Validar essa integração em staging.
   Preservar o fallback Cloudinary e impedir saída de URLs privadas em layouts públicos.
   Contabilizar referências atuais e históricas antes de despublicar ou excluir.
 - Automatizar conciliação de reservas, uploads incompletos, integridade e

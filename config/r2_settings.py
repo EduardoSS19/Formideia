@@ -4,6 +4,17 @@ import re
 from django.core.exceptions import ImproperlyConfigured
 
 
+def public_media_host(environ):
+    """A blank host keeps public portfolio responses on the legacy path."""
+    host = environ.get("TENANT_PUBLIC_MEDIA_HOST", "").strip().lower()
+    if not host:
+        return ""
+    label = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+    if len(host) > 253 or not re.fullmatch(rf"(?:{label}\.)+{label}", host) or not host.rsplit(".", 1)[1][0].isalpha():
+        raise ImproperlyConfigured("TENANT_PUBLIC_MEDIA_HOST must be a DNS hostname.")
+    return host
+
+
 def tenant_r2_storage(environ):
     flag = environ.get("TENANT_R2_ENABLED", "false").strip().lower()
     if flag not in {"true", "false"}:
