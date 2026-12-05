@@ -26,7 +26,7 @@ MIGRATE_FROM = [
 ]
 MIGRATE_TO = [
     ("portfolio", "0024_category_scoped_key"),
-    ("tenancy", "0005_tenant_asset_inventory"),
+    ("tenancy", "0006_tenant_delivery_day"),
 ]
 
 
@@ -89,6 +89,7 @@ def main():
     assert account.slug == "luli-becker"
     assert account.storage_limit_bytes is None
     assert not AssetAfter.objects.exists()
+    assert not new_apps.get_model("tenancy", "TenantDeliveryDay").objects.exists()
 
     assert migrated_category.title == "Pintura"
     assert migrated_category.key == "pintura"
