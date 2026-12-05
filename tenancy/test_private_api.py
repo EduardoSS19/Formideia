@@ -254,3 +254,20 @@ class PrivateTenantApiTests(TestCase):
         self.assertEqual(self.client.post(order,json.dumps({"workIds":[own.pk,draft.pk]}),content_type="application/json").status_code,403)
         self.assertEqual(self.client.post(own_videos+str(response.json()["id"])+"/delete/").status_code,403)
         self.assertTrue(WorkVideo.objects.filter(pk=v.pk).exists())
+
+
+    def test_scoped_analytics_denies_unrelated_members_and_unconfigured_sites(self):
+        from django.test import override_settings
+        from unittest.mock import patch
+        with override_settings(LEGACY_PORTFOLIO_ID=self.site_a.pk), patch(
+            "tenancy.site_analytics.get_ga4_dashboard_data",
+            return_value={"status": "ok", "historical": None, "realtime": None},
+        ) as provider:
+            self.client.force_login(self.outsider)
+            self.assertEqual(self.client.get(self.url("analytics")).status_code, 404)
+            self.assertEqual(self.client.get(self.url("analytics", self.site_b)).json()["status"], "not_configured")
+            provider.assert_not_called()
+            self.client.force_login(self.owner)
+            self.assertEqual(self.client.get(self.url("analytics")).json()["status"], "ok")
+            provider.assert_called_once_with(hostnames=("lulibecker.com.br", "www.lulibecker.com.br"))
+            self.assertEqual(self.client.get(reverse("platform-site-analytics", kwargs={"site_id": self.site_a.pk})).status_code, 403)

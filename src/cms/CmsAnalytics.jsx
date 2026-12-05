@@ -38,12 +38,14 @@ export function CmsAnalytics({ data, compact = false, onRetry }) {
       ) : (
         <>
           <div className="cms-analytics-grid">
-            <Metric label="Pessoas agora" value={data.realtime?.status === 'ok' ? data.realtime.active_users : null} detail="Ativas nos últimos 30 minutos" />
+            {data.realtime?.status!=='not_scoped'&&<Metric label="Pessoas agora" value={data.realtime?.status === 'ok' ? data.realtime.active_users : null} detail="Ativas nos últimos 30 minutos" />}
             <Metric label="Público" value={data.historical?.metrics?.active_users} detail="Usuários · últimos 28 dias" />
             <Metric label="Visitas" value={data.historical?.metrics?.sessions} detail="Sessões · últimos 28 dias" />
             <Metric label="Visualizações" value={data.historical?.metrics?.page_views} detail="Páginas · últimos 28 dias" />
             <Metric label="Obras abertas" value={data.historical?.metrics?.artwork_clicks} detail="Cliques em obras · últimos 28 dias" />
+            {data.scope&&<><Metric label="Engajamento médio" value={historical?.metrics?.average_engagement_seconds} detail="Segundos em primeiro plano por sessão"/><Metric label="Taxa de engajamento" value={historical?.metrics?.engagement_rate} detail="% de sessões engajadas"/></> }
           </div>
+          {data.scope&&<p className="cms-analytics-footnote">Domínios medidos: {data.scope.hostnames.join(", ")}. Usuários ao vivo indisponíveis sem identificação exclusiva do fluxo.</p>}
           {data.historical?.status === 'ok' && (
             <p className="cms-analytics-footnote">O site registrou {formatNumber(data.historical.metrics.events)} eventos no período. Os relatórios são atualizados automaticamente.</p>
           )}
