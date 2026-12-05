@@ -2,7 +2,7 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-    dependencies = [("portfolio", "0023_content_portfolio_ownership")]
+    dependencies = [("portfolio", "0025_image_alt_text")]
 
     operations = [
         migrations.AlterField(
