@@ -1,13 +1,15 @@
+import json
 from io import BytesIO
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.storage import InMemoryStorage
-from django.test import TestCase, override_settings
+from django.test import RequestFactory, TestCase, override_settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from PIL import Image
 from portfolio.models import ArtistProfile, Category, Work
+from portfolio.views import portfolio_data
 from tenancy.image_bundles import TenantImageBundles
 from tenancy.models import ArtistAccount, ArtistMembership, TenantAsset, TenantWorkCover
 from tenancy.publication import PublicationService
@@ -51,6 +53,39 @@ class MediaIntegrationTests(TestCase):
 
     def bundle(self,backend):
         return TenantImageBundles(self.owner,self.site.pk,storage=backend).save_bundle(BytesIO(self.image()))
+
+    @override_settings(TENANT_PUBLIC_MEDIA_HOST="media.example.test")
+    def test_public_work_cover_uses_only_published_fallback_formats(self):
+        category = Category.objects.create(portfolio=self.site, title="Obras", key="obras")
+        legacy = "https://example.test/legacy.jpg"
+        work = Work.objects.create(category=category, title="Obra", image_url=legacy, is_active=True)
+        private, public = InMemoryStorage(), FakePublished()
+        bundle = self.bundle(private)
+        original = TenantAsset.objects.get(storage_key=bundle["original_key"])
+        other = ArtistProfile.objects.create(account=self.account, name="Outro site")
+        other_category = Category.objects.create(portfolio=other, title="Obras", key="obras")
+        other_work = Work.objects.create(category=other_category, title="Outra", image_url=legacy, is_active=True)
+        TenantWorkCover.objects.create(work=work, original=original)
+        TenantWorkCover.objects.create(work=other_work, original=original)
+
+        def first_work(site):
+            request = RequestFactory().get("/api/portfolio/")
+            request.tenant_portfolio = site
+            return json.loads(portfolio_data(request).content)["categorias"][0]["obras"][0]
+
+        self.assertEqual(first_work(self.site)["imagem"], legacy)
+        service = PublicationService(self.admin,self.site.pk,private=private,public=public)
+        keys = service.publish(bundle["id"])
+        cover = "https://media.example.test/media/v1/" + next(key for key in keys if key.endswith(".png"))
+        result = first_work(self.site)
+        self.assertEqual(result["imagem"], cover)
+        self.assertEqual(result["imagens"], [cover])
+        self.assertEqual(result["midias"][0]["src"], cover)
+        self.assertEqual(first_work(other)["imagem"], legacy)
+        with override_settings(TENANT_PUBLIC_MEDIA_HOST=""):
+            self.assertEqual(first_work(self.site)["imagem"], legacy)
+        service.revoke(bundle["id"])
+        self.assertEqual(first_work(self.site)["imagem"], legacy)
 
     @override_settings(TENANT_MEDIA_UPLOADS_ENABLED=True, STORAGES={
         "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},

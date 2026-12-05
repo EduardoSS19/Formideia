@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 
 import dj_database_url
-from config.r2_settings import tenant_r2_storage, published_r2_config
+from config.r2_settings import tenant_r2_storage, published_r2_config, public_media_host
 from django.core.exceptions import ImproperlyConfigured
 
 
@@ -154,6 +154,7 @@ _private_r2 = tenant_r2_storage(os.environ)
 if _private_r2 is not None:
     STORAGES["tenant_private"] = _private_r2
 TENANT_PUBLIC_R2 = published_r2_config(os.environ)
+TENANT_PUBLIC_MEDIA_HOST = public_media_host(os.environ)
 TENANT_MEDIA_UPLOADS_ENABLED = os.environ.get("TENANT_MEDIA_UPLOADS_ENABLED","false").lower() == "true"
 if TENANT_MEDIA_UPLOADS_ENABLED and _private_r2 is None:
     raise ImproperlyConfigured("Private R2 is required for media uploads.")

@@ -2,11 +2,19 @@ from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django.core.files.storage.handler import StorageHandler
 from django.test import SimpleTestCase
 
-from config.r2_settings import tenant_r2_storage
+from config.r2_settings import public_media_host, tenant_r2_storage
 from tenancy.r2_storage import PrivateR2Storage
 
 
 class PrivateR2ConfigurationTests(SimpleTestCase):
+    def test_public_media_requires_a_hostname_without_url_components(self):
+        self.assertEqual(public_media_host({}), "")
+        self.assertEqual(public_media_host({"TENANT_PUBLIC_MEDIA_HOST": " Media.Example.Test "}), "media.example.test")
+        for host in ("https://media.example.test", "media.example.test:443", "user@media.example.test",
+                     "media.example.test/path", "media.example-", "127.0.0.1"):
+            with self.subTest(host=host), self.assertRaises(ImproperlyConfigured):
+                public_media_host({"TENANT_PUBLIC_MEDIA_HOST": host})
+
     def environment(self):
         return {
             "TENANT_R2_ENABLED": "true",

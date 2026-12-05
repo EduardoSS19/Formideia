@@ -21,6 +21,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .models import ArtistProfile, BackgroundFrame, Category, Reference, SocialLink, Work
 from .tenant_content import legacy_cms_allowed, public_profile, public_queryset
+from tenancy.public_media import work_cover_urls
 
 
 from .layout_settings import normalize_layout_settings
@@ -52,19 +53,16 @@ def _image_url(uploaded_image, fallback, largura=1400):
     return image_url
 
 
-def _work_data(work):
-    images = (
-        [_image_url(work.image, work.image_url)]
-        if work.image or work.image_url
-        else []
-    )
+def _work_data(work, public_cover=""):
+    cover = public_cover or (_image_url(work.image, work.image_url) if work.image or work.image_url else "")
+    images = [cover] if cover else []
     images.extend(_otimizada(image.image.url, 1400) for image in work.gallery_images.all())
 
     media = []
-    if work.image or work.image_url:
+    if cover:
         media.append((-1, 0, {
             "tipo": "imagem",
-            "src": _image_url(work.image, work.image_url),
+            "src": cover,
             "alt": work.image_alt,
         }))
 
@@ -185,6 +183,11 @@ def portfolio_data(request):
     )
     references = public_queryset(request, Reference).filter(is_active=True).prefetch_related("links")
     profile = public_profile(request)
+    covers = (
+        work_cover_urls(profile, (work for category in categories for work in category.works.all()))
+        if settings.TENANT_PUBLIC_MEDIA_HOST and not (preview_token or category_preview_token)
+        else {}
+    )
     frames = public_queryset(request, BackgroundFrame).filter(is_active=True)
     social_links = public_queryset(request, SocialLink).filter(is_active=True)
 
@@ -217,7 +220,7 @@ def portfolio_data(request):
                     "chave": category.key,
                     "animacao": category.animation,
                     "obras": [
-                        _work_data(work) for work in (
+                        _work_data(work, covers.get(work.pk, "")) for work in (
                             sorted(category.works.all(), key=lambda work: category_preview["work_ids"].index(work.pk))
                             if category_preview and category.pk == category_preview["category"]
                             else category.works.all()
