@@ -15,7 +15,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
 from django.core.mail import send_mail
 from django.core.management.base import CommandError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -120,6 +120,12 @@ def invitation_accept(request):
         if request.method == "POST" and not context["wrong_account"]:
             try:
                 with transaction.atomic():
+                    # Serialize concurrent signup attempts for the same email across accounts.
+                    # PostgreSQL is the production database; SQLite serializes writes.
+                    if connection.vendor == 'postgresql':
+                        email_lock = int.from_bytes(sha256(invitation.email.lower().encode()).digest()[:8], 'big', signed=True)
+                        with connection.cursor() as cursor:
+                            cursor.execute('SELECT pg_advisory_xact_lock(%s)', [email_lock])
                     # Lock account before invitation, matching the issuer's lock order.
                     account = ArtistAccount.objects.select_for_update().get(pk=invitation.account_id, is_active=True)
                     current = ArtistInvitation.objects.select_for_update().filter(pk=invitation.pk,
