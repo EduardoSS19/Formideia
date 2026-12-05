@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 
 import dj_database_url
+from config.r2_settings import tenant_r2_storage
 from django.core.exceptions import ImproperlyConfigured
 
 
@@ -147,6 +148,11 @@ STORAGES = {
         ),
     },
 }
+
+# Opt-in private media storage; legacy Cloudinary remains unchanged.
+_private_r2 = tenant_r2_storage(os.environ)
+if _private_r2 is not None:
+    STORAGES["tenant_private"] = _private_r2
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
