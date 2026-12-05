@@ -98,3 +98,7 @@
  .visual-editor-ui .visual-editor-panel:hover,.visual-editor-ui .visual-editor-panel:has(:focus-visible,input:focus,textarea:focus,select:focus,[contenteditable=true]:focus){opacity:1;transition:opacity 80ms ease;}
 }
 @media(prefers-reduced-motion:reduce){.visual-editor-ui .visual-editor-panel{transition:none!important}}
+
+/* Leave space for canvas controls at the bottom of the embedded editor. */
+.visual-editor-ui .visual-editor-panel,.visual-editor-focused-canvas .visual-editor-panel{max-height:calc(100dvh - 132px)}
+@media(max-width:760px){.visual-editor-ui .visual-editor-panel,.visual-editor-focused-canvas .visual-editor-panel{bottom:76px;top:auto;max-height:min(55dvh,calc(100dvh - 144px))}}
