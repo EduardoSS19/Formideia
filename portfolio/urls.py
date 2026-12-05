@@ -5,7 +5,7 @@ from functools import wraps
 from .tenant_content import legacy_cms_allowed
 from tenancy.views import site_registry
 from tenancy.private_api import (
-    site_overview, site_profile, site_layout, site_layout_history, site_works,
+    site_overview, site_profile, site_layout, site_layout_history, site_works, site_analytics,
     site_work_detail, site_work_create, site_work_publish, site_work_bulk_publish,
     site_work_videos, site_work_video_update, site_work_video_delete, site_category_work_order,
     site_categories, site_category_detail, site_preview, site_reusable_images,
@@ -27,6 +27,7 @@ urlpatterns = [
     path("contact/", contact, name="contact"),
     path("cms/sites/", site_registry, name="cms-sites"),
     path("cms/sites/<int:site_id>/overview/", site_overview, name="tenant-overview"),
+    path("cms/sites/<int:site_id>/analytics/", site_analytics, name="tenant-analytics"),
     path("cms/sites/<int:site_id>/content/", site_content, name="tenant-content"),
     path("cms/sites/<int:site_id>/content/<str:content_type>/<int:item_id>/", site_content_detail, name="tenant-content-detail"),
     path("cms/sites/<int:site_id>/content/<str:content_type>/<int:item_id>/toggle/", site_content_toggle, name="tenant-content-toggle"),
