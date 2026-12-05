@@ -8,6 +8,7 @@ from tenancy.private_api import (
     site_overview, site_profile, site_layout, site_layout_history, site_works,
     site_work_detail, site_work_create, site_work_publish, site_work_bulk_publish,
     site_categories, site_category_detail, site_preview, site_reusable_images,
+    site_content, site_content_detail, site_content_toggle,
 )
 
 from .cms_analytics import cms_analytics
@@ -25,6 +26,9 @@ urlpatterns = [
     path("contact/", contact, name="contact"),
     path("cms/sites/", site_registry, name="cms-sites"),
     path("cms/sites/<int:site_id>/overview/", site_overview, name="tenant-overview"),
+    path("cms/sites/<int:site_id>/content/", site_content, name="tenant-content"),
+    path("cms/sites/<int:site_id>/content/<str:content_type>/<int:item_id>/", site_content_detail, name="tenant-content-detail"),
+    path("cms/sites/<int:site_id>/content/<str:content_type>/<int:item_id>/toggle/", site_content_toggle, name="tenant-content-toggle"),
     path("cms/sites/<int:site_id>/preview/", site_preview, name="tenant-preview"),
     path("cms/sites/<int:site_id>/media/reusable/", site_reusable_images, name="tenant-reusable-images"),
     path("cms/sites/<int:site_id>/profile/", site_profile, name="tenant-profile"),
