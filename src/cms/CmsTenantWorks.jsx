@@ -1,5 +1,6 @@
 import {useCallback,useEffect,useState} from 'react'
 import {CmsWorkEditor} from './CmsWorkEditor.jsx'
+import {CmsTenantWorkCover} from './CmsTenantMedia.jsx'
 import {useCmsSite} from './CmsSiteContext.js'
 
 const PAGE_SIZE=24
@@ -20,6 +21,7 @@ export function CmsTenantWorks({overview,onChanged,categoriesHref}){
  const [results,setResults]=useState([]),[pagination,setPagination]=useState({total:0,hasMore:false}),[loading,setLoading]=useState(true),[error,setError]=useState(''),[version,setVersion]=useState(0)
  const [selected,setSelected]=useState(null),[creating,setCreating]=useState(false),[opening,setOpening]=useState(false)
  const [checked,setChecked]=useState([]),[bulkBusy,setBulkBusy]=useState(false)
+ const [coverSaving,setCoverSaving]=useState(false)
  const refresh=()=>{setVersion(v=>v+1);onChanged?.()}
  useEffect(()=>{const controller=new AbortController();setLoading(true);setError('');setChecked([])
   const timer=setTimeout(()=>api(base+'?'+new URLSearchParams({q:query,category,status,limit:PAGE_SIZE,offset}),'GET',undefined,controller.signal).then(data=>{if(!controller.signal.aborted){setResults(data.results||[]);setPagination(data.pagination||{})}}).catch(err=>{if(!controller.signal.aborted)setError(err.message)}).finally(()=>{if(!controller.signal.aborted)setLoading(false)}),150)
@@ -38,7 +40,12 @@ export function CmsTenantWorks({overview,onChanged,categoriesHref}){
  const deleteVideo=useCallback((id,videoId)=>api(base+id+'/videos/'+videoId+'/delete/','POST'),[base])
  const reorderVideos=useCallback(async(id,videoIds)=>(await api(base+id+'/videos/','PATCH',{videoIds})).results||[],[base])
  const bulk=async published=>{if(!canEdit||!checked.length)return;setBulkBusy(true);setError('');try{await api(base+'bulk-publish/','POST',{ids:checked,published});refresh()}catch(err){setError(err.message)}finally{setBulkBusy(false)}}
- if(selected)return <CmsWorkEditor key={selected.id??'new'} work={selected} categories={categories} isNew={creating} readOnly={!canEdit} mediaEnabled={false} onCancel={()=>{setSelected(null);setCreating(false);refresh()}} onSave={save} onPublish={publish} onLoadVideos={loadVideos} onAddVideo={addVideo} onUpdateVideo={updateVideo} onDeleteVideo={deleteVideo} onReorderVideos={reorderVideos}/>
+ if(selected){
+  const coverEditor=selected.id&&overview.permissions?.mediaLibraryEnabled
+   ? <CmsTenantWorkCover endpoint={base+selected.id+'/cover/'} libraryEndpoint={endpoint('media/library/')} canEdit={canEdit} onSavingChange={setCoverSaving}/>
+   : null
+  return <CmsWorkEditor key={selected.id??'new'} work={selected} categories={categories} isNew={creating} readOnly={!canEdit} mediaEnabled={false} coverEditor={coverEditor} coverSaving={coverSaving} onCancel={()=>{setSelected(null);setCreating(false);refresh()}} onSave={save} onPublish={publish} onLoadVideos={loadVideos} onAddVideo={addVideo} onUpdateVideo={updateVideo} onDeleteVideo={deleteVideo} onReorderVideos={reorderVideos}/>
+ }
  return <><section className="cms-library-heading"><div><p className="cms-eyebrow">ACERVO DO SITE</p><h1>Biblioteca<span>.</span></h1><p>Organize as obras deste site, independentemente dos demais.</p></div><div className="cms-library-heading-actions"><span className="cms-total-pill">{pagination.total||0} obras</span>{canCreate&&<button className="cms-primary-button" disabled={!categories.length||opening} onClick={()=>{setCreating(true);setSelected(blank(categories[0]))}}>+ Nova obra</button>}</div></section>
  {canCreate&&!categories.length&&<div className="cms-library-prerequisite"><p>Crie uma categoria para começar.</p><a className="cms-primary-button" href={categoriesHref}>Criar categoria</a></div>}
  <section className="cms-library-tools" aria-label="Filtros da biblioteca"><label className="cms-search"><input aria-label="Buscar obras" placeholder="Buscar por nome, descrição…" value={query} onChange={e=>{setQuery(e.target.value);setOffset(0)}}/></label><select aria-label="Filtrar por publicação" value={status} onChange={e=>{setStatus(e.target.value);setOffset(0)}}><option value="all">Todas as obras</option><option value="published">Publicadas</option><option value="draft">Rascunhos</option></select><select aria-label="Filtrar por categoria" value={category} onChange={e=>{setCategory(e.target.value);setOffset(0)}}><option value="">Todas as categorias</option>{categories.map(c=><option key={c.id} value={c.key}>{c.title}</option>)}</select></section>

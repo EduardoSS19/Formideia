@@ -199,6 +199,13 @@ class TenantAsset(models.Model):
 
 
 
+class TenantWorkCover(models.Model):
+    """Private editorial selection. Public delivery requires a separate publication."""
+
+    work = models.OneToOneField("portfolio.Work", on_delete=models.CASCADE, related_name="tenant_cover")
+    original = models.ForeignKey(TenantAsset, on_delete=models.PROTECT, related_name="work_covers")
+
+
 class TenantDeliveryDay(models.Model):
     """Finalized UTC day from a trusted collector; never inferred from GA4."""
     class Channel(models.TextChoices):

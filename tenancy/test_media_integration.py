@@ -7,9 +7,9 @@ from django.test import TestCase, override_settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from PIL import Image
-from portfolio.models import ArtistProfile
+from portfolio.models import ArtistProfile, Category, Work
 from tenancy.image_bundles import TenantImageBundles
-from tenancy.models import ArtistAccount, ArtistMembership, TenantAsset
+from tenancy.models import ArtistAccount, ArtistMembership, TenantAsset, TenantWorkCover
 from tenancy.publication import PublicationService
 from tenancy.usage import usage_inventory
 
@@ -51,6 +51,48 @@ class MediaIntegrationTests(TestCase):
 
     def bundle(self,backend):
         return TenantImageBundles(self.owner,self.site.pk,storage=backend).save_bundle(BytesIO(self.image()))
+
+    @override_settings(TENANT_MEDIA_UPLOADS_ENABLED=True, STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+        "tenant_private": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+    })
+    def test_private_work_cover_selection_replacement_and_unlink(self):
+        category = Category.objects.create(portfolio=self.site, title="Obras", key="obras")
+        legacy_url = "https://example.test/capa.jpg"
+        work = Work.objects.create(category=category, title="Obra", image_url=legacy_url)
+        other = ArtistProfile.objects.create(account=self.account, name="Outro site")
+        other_category = Category.objects.create(portfolio=other, title="Obras", key="obras")
+        other_work = Work.objects.create(category=other_category, title="Outra obra")
+        storage = InMemoryStorage()
+        a, b = self.bundle(storage), self.bundle(storage)
+        foreign = TenantImageBundles(self.owner, other.pk, storage=storage).save_bundle(BytesIO(self.image()))
+        url = reverse("tenant-work-cover", kwargs={"site_id": self.site.pk, "work_id": work.pk})
+        other_url = reverse("tenant-work-cover", kwargs={"site_id": self.site.pk, "work_id": other_work.pk})
+
+        def select(bundle, endpoint=url):
+            return self.client.patch(endpoint, {"bundle": bundle}, content_type="application/json")
+
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(url).json(), {"cover": None})
+        self.assertEqual(select(foreign["id"]).status_code, 404)
+        self.assertEqual(select(a["id"], other_url).status_code, 404)
+        self.assertEqual(select("https://example.test").status_code, 400)
+        self.assertEqual(select(a["id"]).json()["cover"]["id"], a["id"])
+        self.assertEqual(select(b["id"]).json()["cover"]["id"], b["id"])
+        self.assertEqual(TenantWorkCover.objects.get(work=work).original.storage_key, b["original_key"])
+        self.client.force_login(self.viewer)
+        self.assertEqual(self.client.get(url).json()["cover"]["id"], b["id"])
+        self.assertEqual(select(None).status_code, 403)
+        self.client.force_login(self.outsider)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.client.force_login(self.owner)
+        self.assertEqual(select(None).json(), {"cover": None})
+        self.assertEqual(select(None).status_code, 200)
+        work.refresh_from_db()
+        self.assertEqual(work.image_url, legacy_url)
+        self.assertTrue(storage.exists(a["original_key"]))
+        self.assertTrue(storage.exists(b["original_key"]))
 
     def test_publication_only_variants_and_quota_and_revocation(self):
         private=InMemoryStorage()
