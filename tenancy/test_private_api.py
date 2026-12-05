@@ -225,3 +225,32 @@ class PrivateTenantApiTests(TestCase):
         self.assertEqual(self.client.get(url+"?type=references").status_code, 200)
         self.assertEqual(self.client.delete(url+"social-links/"+str(own.pk)+"/").status_code, 403)
         self.assertTrue(SocialLink.objects.filter(pk=foreign.pk, is_active=True).exists())
+
+
+    def test_video_and_work_order_reject_other_site_ids(self):
+        from portfolio.models import WorkVideo
+        from unittest.mock import patch
+        own = Work.objects.get(title="A public")
+        draft = Work.objects.get(title="A draft")
+        foreign = Work.objects.get(title="B secret")
+        v = WorkVideo.objects.create(work=foreign, youtube_url="https://www.youtube.com/watch?v=abcdefghijk", video_id="abcdefghijk", video_title="Foreign", position=0)
+        self.client.force_login(self.owner)
+        base = self.url("works")
+        self.assertEqual(self.client.get(base+str(foreign.pk)+"/videos/").status_code, 404)
+        own_videos = base+str(own.pk)+"/videos/"
+        self.assertEqual(self.client.post(own_videos+str(v.pk)+"/delete/").status_code, 404)
+        self.assertEqual(self.client.patch(own_videos,json.dumps({"videoIds":[v.pk]}),content_type="application/json").status_code, 400)
+        with patch("portfolio.cms_api.fetch_youtube_video_metadata", return_value={"video_id":"ABCDEFGHIJK","title":"Own video","thumbnail_url":"https://example.test/thumb.jpg"}):
+            response=self.client.post(own_videos,json.dumps({"youtubeUrl":"https://www.youtube.com/watch?v=ABCDEFGHIJK"}),content_type="application/json")
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(WorkVideo.objects.get(pk=response.json()["id"]).work_id, own.pk)
+        order = self.url("categories")+str(own.category_id)+"/works/order/"
+        self.assertEqual(self.client.post(order,json.dumps({"workIds":[own.pk,foreign.pk]}),content_type="application/json").status_code, 400)
+        self.assertEqual(self.client.post(order,json.dumps({"workIds":[draft.pk,own.pk]}),content_type="application/json").status_code, 200)
+        own.refresh_from_db()
+        self.assertEqual(own.position,1)
+        self.client.force_login(self.viewer)
+        self.assertEqual(self.client.get(own_videos).status_code,200)
+        self.assertEqual(self.client.post(order,json.dumps({"workIds":[own.pk,draft.pk]}),content_type="application/json").status_code,403)
+        self.assertEqual(self.client.post(own_videos+str(response.json()["id"])+"/delete/").status_code,403)
+        self.assertTrue(WorkVideo.objects.filter(pk=v.pk).exists())
