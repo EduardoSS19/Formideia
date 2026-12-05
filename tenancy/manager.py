@@ -17,6 +17,7 @@ from django.db.models import Count
 from django.core.paginator import Paginator
 from django.utils import timezone
 from .usage import usage_inventory
+from .delivery_metering import delivery_summary
 from .cloudinary_usage import get_snapshot, refresh_snapshot, snapshot_key
 from django.core.cache import cache
 
@@ -40,10 +41,12 @@ def platform_manager(request):
     ).order_by("name", "pk")
     domains = ArtistDomain.objects.select_related("portfolio").order_by("portfolio__name", "pk")
     site_rows, account_usage, totals = usage_inventory()
+    delivery_sites, delivery_accounts = delivery_summary()
     cloud = get_snapshot()
     for row in site_rows:
         measured = (cloud or {}).get('sites', {}).get(row['site'].pk)
         row['cloud_usage'] = measured
+        row['delivery'] = delivery_sites.get(row['site'].pk, {})
         row['measured_storage_bytes'] = row['storage_bytes'] + (measured['bytes'] if measured else 0)
     # Counts are live database inventory, never estimates from the provider bill.
     query = request.GET.get("q", "").strip()[:120]
@@ -63,6 +66,7 @@ def platform_manager(request):
     for account in account_rows:
         usage = account_usage.get(account.pk, {})
         account.usage = usage
+        account.delivery = delivery_accounts.get(account.pk, {})
         account.cloud_usage = (cloud or {}).get('accounts', {}).get(account.pk)
         account.used_bytes = usage.get("stored_bytes", 0) + usage.get("reserved_bytes", 0)
         account.quota_percent = (round(account.used_bytes * 100 / account.storage_limit_bytes)

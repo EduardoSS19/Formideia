@@ -196,3 +196,33 @@ class TenantAsset(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=("portfolio", "state"), name="tenant_asset_site_state_idx")]
+
+
+
+class TenantDeliveryDay(models.Model):
+    """Finalized UTC day from a trusted collector; never inferred from GA4."""
+    class Channel(models.TextChoices):
+        PUBLIC = "public", "Público"
+        CMS = "cms", "CMS"
+        PREVIEW = "preview", "Prévia"
+
+    class Quality(models.TextChoices):
+        MEASURED = "measured", "Medido"
+        ESTIMATED = "estimated", "Estimado"
+
+    portfolio = models.ForeignKey("portfolio.ArtistProfile", on_delete=models.PROTECT)
+    account = models.ForeignKey(ArtistAccount, on_delete=models.PROTECT)
+    day = models.DateField()
+    channel = models.CharField(max_length=10, choices=Channel.choices)
+    quality = models.CharField(max_length=10, choices=Quality.choices)
+    bytes_delivered = models.PositiveBigIntegerField()
+    requests = models.PositiveBigIntegerField()
+    cache_hits = models.PositiveBigIntegerField(null=True, blank=True)
+    imported_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("portfolio", "day", "channel"), name="uniq_tenant_delivery_day"),
+            models.CheckConstraint(condition=models.Q(cache_hits__isnull=True) | models.Q(cache_hits__lte=models.F("requests")), name="tenant_hits_lte_requests"),
+        ]
+        indexes = [models.Index(fields=("day", "account"), name="tenant_delivery_day_acct_idx")]
