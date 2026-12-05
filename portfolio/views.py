@@ -389,6 +389,8 @@ def healthcheck(request):
 def frontend(request):
     # Never use legacy HTML metadata for a private preview, even on the
     # legacy host. The API independently checks membership on every request.
+    if request.path.rstrip('/') == '/painel' and request.user.is_authenticated and not legacy_cms_allowed(request.user) and request.GET.get('workspace') != 'sites':
+        return redirect('/painel/?workspace=sites')
     preview_site = request.GET.get("tenant_preview")
     if preview_site is not None:
         from .tenant_content import PortfolioContent
