@@ -44,3 +44,24 @@ def tenant_r2_storage(environ):
             "object_parameters": {"CacheControl": "private, no-store"},
         },
     }
+
+
+
+def published_r2_config(environ):
+    flag = environ.get("TENANT_PUBLIC_R2_ENABLED", "false").strip().lower()
+    if flag not in {"true","false"}:
+        raise ImproperlyConfigured("Invalid TENANT_PUBLIC_R2_ENABLED.")
+    if flag == "false":
+        return None
+    private = tenant_r2_storage(environ)
+    if private is None:
+        raise ImproperlyConfigured("Private R2 must be configured first.")
+    opts = private["OPTIONS"]
+    bucket = environ.get("TENANT_PUBLIC_R2_BUCKET","").strip()
+    key = environ.get("TENANT_PUBLIC_R2_ACCESS_KEY_ID","").strip()
+    secret = environ.get("TENANT_PUBLIC_R2_SECRET_ACCESS_KEY","").strip()
+    if (not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,61}[a-z0-9]",bucket)
+            or bucket == opts["bucket_name"] or not key or not secret
+            or key == opts["access_key"] or secret == opts["secret_key"]):
+        raise ImproperlyConfigured("Use distinct published bucket and scoped credentials.")
+    return {"bucket":bucket,"key":key,"secret":secret,"endpoint":opts["endpoint_url"]}
