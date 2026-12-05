@@ -472,6 +472,7 @@ test('prévia fixa reduz a largura do viewport lógico e mantém rolagem vertica
   await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
   const preview = page.locator('.cms-layout-inline-preview')
   await expect(preview).toBeVisible()
+  await preview.getByRole('button',{name:'Opções da prévia ···'}).click()
   await preview.getByRole('button',{name:'Completar com exemplos'}).click()
   // Mantém a área de teste dentro do viewport de cada projeto (desktop e iPhone),
   // mas limita a largura para exercitar a redução do viewport lógico nos dois.
@@ -563,7 +564,7 @@ test('Design do site não contém cadastro de conteúdo ou sessões de exemplo',
   await expect(page.locator('.cms-layout-presets')).toBeVisible()
   await expect(page.locator('.cms-layout-section-library')).toHaveCount(0)
   await expect(page.locator('.cms-layout-custom-section')).toHaveCount(0)
-  await expect(page.locator('.cms-nav').getByRole('button', { name: /Páginas/ })).toBeVisible()
+  await expect(workspaces.getByRole('button', { name: /Páginas e seções/ })).toBeVisible()
 })
 
 test('modal de hover representa o viewport desktop sem capturar interação', async ({ page }) => {
@@ -586,6 +587,7 @@ test('modal de hover representa o viewport desktop sem capturar interação', as
   await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
   await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Composição/ }).click()
   const composition = page.locator('.cms-layout-field-group').first()
+  await composition.locator('.cms-layout-field-toggle').first().click()
   await composition.locator('.cms-layout-option').first().hover()
   const modal = page.locator('.cms-layout-hover-preview-floating')
   await expect(modal).toBeVisible()
@@ -617,25 +619,27 @@ test('iframe completo mantém o menu limitado ao viewport do dispositivo', async
     const url = new URL(route.request().url())
     if (url.pathname.endsWith('/api/cms/layout/')) {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-        settings: {}, permissions: { canView: true, canChange: true },
+        settings: {navigation_mode:'curtain'}, permissions: { canView: true, canChange: true },
       }) })
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results: [] }) })
   })
   await page.route('**/api/portfolio/**', route => route.fulfill({
     status: 200, contentType: 'application/json',
-    body: JSON.stringify({ categorias: [], referencias: [], frames: [], redes: [], sobre: { nome: 'Luli' }, layout: {} }),
+    body: JSON.stringify({ categorias: [], referencias: [], frames: [], redes: [], sobre: { nome: 'Luli',bio:'Artista visual' }, layout: {navigation_mode:'curtain'} }),
   }))
   await page.goto('/painel', { waitUntil: 'domcontentloaded' })
   await page.locator('.cms-nav').getByRole('button', { name: /Design do site/ }).click()
   await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
   const inlineFrame = page.locator('.cms-layout-inline-preview iframe')
   await page.getByRole('group', { name: 'Dispositivo da prévia completa' }).getByRole('button', { name: 'Celular' }).click()
-  await inlineFrame.scrollIntoViewIfNeeded()
   await expect.poll(() => inlineFrame.evaluate(frame => Boolean(frame.contentDocument?.querySelector('.site-shell')))).toBe(true)
   await expect.poll(() => inlineFrame.evaluate(frame => frame.contentWindow.innerWidth)).toBe(390)
+  // A fixed menu is at the top of the simulated screen, not the center of its 844px frame.
+  await inlineFrame.evaluate(frame=>{frame.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});frame.contentWindow.scrollTo(0,0)})
+  await expect.poll(()=>inlineFrame.evaluate(frame=>{const r=frame.getBoundingClientRect(),button=frame.contentDocument.querySelector('.editorial-menu-trigger')?.getBoundingClientRect();if(!button)return false;const s=r.width/frame.contentWindow.innerWidth;return r.top+button.top*s>=0&&r.top+button.bottom*s<=innerHeight&&r.left+button.left*s>=0&&r.left+button.right*s<=innerWidth})).toBe(true)
   const portfolio = page.frameLocator('.cms-layout-inline-preview iframe')
-  await portfolio.locator('.editorial-menu-trigger').click()
+  await portfolio.locator('.editorial-menu-trigger').click({timeout:10000})
   await expect(portfolio.locator('.editorial-menu-backdrop')).toHaveAttribute('aria-hidden', 'false')
   const bounds = await inlineFrame.evaluate(frame => {
     const view = frame.contentWindow
@@ -656,7 +660,7 @@ test('iframe completo mantém o menu limitado ao viewport do dispositivo', async
   expect(bounds.panelHeight).toBeLessThanOrEqual(bounds.height + 1)
 })
 
-test('o editor de conteúdo fica na área Páginas, separado do Layout', async ({ page }) => {
+test('o editor de conteúdo fica na área Páginas e seções integrada ao Layout', async ({ page }) => {
   await page.route('**/api/cms/**', async route => {
     const url = new URL(route.request().url())
     if (url.pathname.endsWith('/api/cms/layout/')) {
@@ -675,9 +679,11 @@ test('o editor de conteúdo fica na área Páginas, separado do Layout', async (
   await page.locator('.cms-nav').getByRole('button', { name: /Design do site/ }).click()
   await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
   await expect(page.locator('.cms-layout-section-library')).toHaveCount(0)
-  await page.locator('.cms-nav').getByRole('button', { name: /Páginas/ }).click()
+  await page.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:/Páginas e seções/}).click()
   await expect(page.locator('.cms-pages-workspace')).toBeVisible()
-  await expect(page.locator('.cms-pages-tree-sections')).toContainText('Abertura')
+  await expect(page.locator('.cms-pages-tree-sections')).toContainText('Meu portfólio')
+  await page.locator('.cms-pages-tree-section').first().getByRole('button').first().click()
+  await page.getByText('Editar conteúdo da seção',{exact:true}).click()
   await expect(page.locator('.cms-pages-editor-fields')).toBeVisible()
 })
 
@@ -710,7 +716,7 @@ test('prévia de hover foca a seção alterada sem capturar interação', async 
   await page.goto('/painel', { waitUntil: 'domcontentloaded' })
   await page.locator('.cms-nav').getByRole('button', { name: /Design do site/ }).click()
   await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
-  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /^Conteúdo/ }).click()
+  await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Páginas e seções/ }).click()
   const contentGroup = page.locator('.cms-layout-field-group').first()
   const contactField = contentGroup.locator('fieldset').filter({ hasText: 'Seção de contato' })
   // Aguarda o sinal de prontidão da própria aplicação. O readyState "complete"
@@ -723,6 +729,7 @@ test('prévia de hover foca a seção alterada sem capturar interação', async 
       }
     })
   })
+  await contactField.locator('.cms-layout-field-toggle').click()
   await contactField.locator('.cms-layout-option').first().hover()
   const modal = page.locator('.cms-layout-hover-preview-floating')
   await expect(modal).toBeVisible()
@@ -791,8 +798,8 @@ test('explorações renderizam os blocos reais de todos os modelos com coleção
     const gallery=page.locator('#'+section.id)
     await expect(gallery).toHaveAttribute('data-gallery-experience',mode)
     const works=gallery.locator('.modular-works').first()
-    await expect(works).toBeVisible()
-    await expect(works).toHaveCSS('display',horizontal.has(mode)?'flex':'grid')
+    const specialized=['contact-sheet','accordion-gallery','diptych','curtain-reveal','page-turn','scroll-layers','polaroid','coverflow','reel','shelf'].includes(mode)
+    if(specialized){await expect(gallery.locator('.modular-collection,.immersive-sequence,.carousel-experience').first()).toBeVisible()}else{await expect(works).toBeVisible();await expect(works).toHaveCSS('display',horizontal.has(mode)?'flex':'grid')}
     if(mode==='spotlight')await expect(gallery.locator('.modular-spotlight-index button').first()).toBeVisible()
     if(horizontal.has(mode))await expect(gallery.getByRole('button',{name:'Próximos itens'}).first()).toBeVisible()
     expect(await gallery.locator('.modular-work').count(),preset.id+' '+mode).toBeGreaterThan(0)
@@ -847,9 +854,9 @@ test('novas explorações preservam o conteúdo, permitem selecionar e cabem em 
  }
 })
 
-test('os 30 modelos respeitam a largura real das seções e dos títulos em três resoluções',async({page})=>{
+test('todos os modelos respeitam a largura real das seções e dos títulos em três resoluções',async({page})=>{
  test.setTimeout(180000)
- expect(LAYOUT_PRESETS).toHaveLength(30)
+ expect(LAYOUT_PRESETS.length).toBeGreaterThanOrEqual(30)
  for(const preset of LAYOUT_PRESETS){
   await page.goto('/?layout_preview=1&studio_demo='+preset.id,{waitUntil:'domcontentloaded'})
   await expect(page.locator('.composer-site')).toBeVisible()
@@ -906,4 +913,37 @@ test('modelos fotográficos usam fundos reais com possibilidade de desativar',as
  await expect.poll(()=>hero.evaluate(node=>node.scrollWidth<=node.clientWidth+2)).toBe(true)
  await page.goto('/?layout_preview=1&studio_demo=signal-console',{waitUntil:'domcontentloaded'})
  await expect(page.locator('.modular-hero')).toHaveAttribute('data-hero-backdrop','none')
+})
+
+
+test('Fólio mantém a página dentro da galeria durante a virada nos dois sentidos',async({page})=>{
+ await page.setViewportSize({width:1440,height:900})
+ await page.emulateMedia({reducedMotion:'no-preference'})
+ await page.goto('/?layout_preview=1&studio_demo=folio',{waitUntil:'domcontentloaded'})
+ const book=page.locator('.experience-book').first()
+ await expect(book).toBeVisible()
+ const verifyTurn=async()=>{
+  const article=book.locator('.experience-scene > .modular-work')
+  await expect(article).toBeVisible()
+  const violations=await article.evaluate(el=>{
+   const animation=el.getAnimations().find(item=>item.animationName?.startsWith('experience-page-'))
+   if(!animation)return ['page-turn animation missing']
+   animation.pause()
+   const duration=Number(animation.effect.getTiming().duration)
+   const errors=[]
+   for(const fraction of [0,.1,.25,.5,.75,.9,1]){
+    animation.currentTime=duration*fraction
+    const r=el.getBoundingClientRect(),stage=el.parentElement.getBoundingClientRect()
+    if(r.left<stage.left-2||r.right>stage.right+2)errors.push({fraction,left:r.left,right:r.right,stageLeft:stage.left,stageRight:stage.right})
+   }
+   animation.finish()
+   return errors
+  })
+  expect(violations).toEqual([])
+ }
+ await verifyTurn()
+ await book.getByRole('button',{name:/Próxima página/}).click()
+ await verifyTurn()
+ await book.getByRole('button',{name:/Página anterior/}).click()
+ await verifyTurn()
 })

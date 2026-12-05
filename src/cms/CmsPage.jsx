@@ -11,7 +11,6 @@ import { CmsProfileManager } from './CmsProfileManager.jsx'
 import { CmsContentManager } from './CmsContentManager.jsx'
 import { CmsMediaManager } from './CmsMediaManager.jsx'
 import { CmsLayoutManager } from './CmsLayoutManager.jsx'
-import { CmsPagesManager } from './CmsPagesManager.jsx'
 import { useCmsConfirm } from './useCmsConfirm.jsx'
 
 const PAGE_SIZE = 24
@@ -551,13 +550,12 @@ export function CmsPage() {
             <span className="cms-nav-group-label">CONTEÚDO</span>
             <button type="button" aria-current={isLibrary ? 'page' : undefined} className={isLibrary ? 'active' : ''} onClick={() => navigateSection('library', true)}><span aria-hidden="true">▦</span> Obras <span className="cms-nav-count">{formatNumber(overview?.works?.total)}</span></button>
             <button type="button" aria-current={isCategories ? 'page' : undefined} className={isCategories ? 'active' : ''} onClick={() => navigateSection('categories')}><span aria-hidden="true">▤</span> Categorias</button>
-            <button type="button" aria-current={isPages ? 'page' : undefined} className={isPages ? 'active' : ''} onClick={() => navigateSection('pages')}><span aria-hidden="true">☷</span> Páginas</button>
             <button type="button" aria-current={isContent ? 'page' : undefined} className={isContent ? 'active' : ''} onClick={() => navigateSection('content')}><span aria-hidden="true">↗</span> Sessões e conteúdo</button>
             <button type="button" aria-current={isMedia ? 'page' : undefined} className={isMedia ? 'active' : ''} onClick={() => navigateSection('media')}><span aria-hidden="true">▧</span> Mídias</button>
           </div>
           <div className="cms-nav-group">
             <span className="cms-nav-group-label">APARÊNCIA</span>
-            <button type="button" aria-current={isLayout ? 'page' : undefined} className={isLayout ? 'active' : ''} onClick={() => navigateSection('layout')}><span aria-hidden="true">▧</span> Design do site</button>
+            <button type="button" aria-current={isLayout||isPages ? 'page' : undefined} className={isLayout||isPages ? 'active' : ''} onClick={() => navigateSection('layout')}><span aria-hidden="true">▧</span> Design do site</button>
           </div>
           <div className="cms-nav-group">
             <span className="cms-nav-group-label">IDENTIDADE</span>
@@ -593,10 +591,8 @@ export function CmsPage() {
             <><section className="cms-library-heading"><div><p className="cms-eyebrow">DESEMPENHO DO PORTFÓLIO</p><h1>Estatísticas<span>.</span></h1><p>Acompanhe como as pessoas encontram e navegam pelo site.</p></div></section><CmsAnalytics data={analytics} onRetry={()=>setAnalyticsRetry(value=>value+1)} /></>
           ) : isProfile ? (
             <CmsProfileManager />
-          ) : isLayout ? (
-            <CmsLayoutManager onOpenPages={()=>navigateSection('pages')} />
-          ) : isPages ? (
-            <CmsPagesManager />
+          ) : isLayout || isPages ? (
+            <CmsLayoutManager initialWorkspace={isPages?'content':'models'} />
           ) : isCategories ? (
             <CmsCategoryManager
               canEditWorks={overview?.permissions?.canEditWork}

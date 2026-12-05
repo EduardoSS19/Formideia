@@ -73,9 +73,9 @@ const LAYOUT_PREVIEW_CHOICES = {
   section_spacing: ['compact', 'comfortable', 'spacious'],
   gallery_columns: ['2', '3', '4'],
   default_gallery_view: ['lista', 'grade'],
-  presentation_mode: ['editorial', 'lista', 'grade', 'carousel', 'immersive', 'masonry', 'filmstrip', 'timeline', 'stack', 'spotlight', 'brutalist', 'museum', 'cinematic', 'swiss', 'tattoo-book', 'contact-sheet', 'accordion-gallery', 'diptych'],
+  presentation_mode: ['editorial', 'lista', 'grade', 'carousel', 'immersive', 'masonry', 'filmstrip', 'timeline', 'stack', 'spotlight', 'brutalist', 'museum', 'cinematic', 'swiss', 'tattoo-book', 'contact-sheet', 'accordion-gallery', 'diptych','curtain-reveal','page-turn','scroll-layers','polaroid','coverflow','reel','shelf'],
   gallery_view_count: ['1', '2'],
-  gallery_secondary_mode: ['editorial', 'lista', 'grade', 'carousel', 'immersive', 'masonry', 'filmstrip', 'timeline', 'stack', 'spotlight', 'brutalist', 'museum', 'cinematic', 'swiss', 'tattoo-book', 'contact-sheet', 'accordion-gallery', 'diptych'],
+  gallery_secondary_mode: ['editorial', 'lista', 'grade', 'carousel', 'immersive', 'masonry', 'filmstrip', 'timeline', 'stack', 'spotlight', 'brutalist', 'museum', 'cinematic', 'swiss', 'tattoo-book', 'contact-sheet', 'accordion-gallery', 'diptych','curtain-reveal','page-turn','scroll-layers','polaroid','coverflow','reel','shelf'],
   navigation_mode: ['curtain', 'dropdown', 'sidebar', 'rail', 'dock', 'index', 'topbar'],
   heading_font: ['fraunces', 'playfair', 'space-grotesk', 'cormorant', 'archivo-black'],
   body_font: ['dm-sans', 'manrope', 'ibm-plex', 'lora', 'source-sans'],
@@ -196,9 +196,9 @@ function getLayoutPreviewDemo(layout = {}, previewPresetId = null) {
     .find(id => sections.some(section => String(section.id).includes('preset-' + id + '-')))
   const isTattoo = ['tattoo-artist','tattoo-flashbook','tattoo-studio'].includes(preset) || sectionTypes.includes('tattoo-flash') || sectionTypes.includes('tattoo-booking') || sectionTypes.includes('healed-work')
   const isStudio = preset === 'tattoo-studio' || sectionTypes.includes('studio-team')
-  const isPhoto = ['photographer','photo-filmstrip','architecture-journal'].includes(preset) || (!preset && ['immersive','filmstrip'].includes(layout.presentation_mode))
-  const isDesign = ['designer','brutalist-type','motion-screen'].includes(preset) || (!preset && ['carousel','swiss','brutalist'].includes(layout.presentation_mode) && layout.default_theme === 'claro')
-  const isIllustration = preset === 'illustrator' || (!preset && layout.presentation_mode === 'masonry' && layout.default_theme === 'claro')
+  const isPhoto = ['photographer','photo-filmstrip','architecture-journal','atmosphere','horizon','perspective'].includes(preset) || (!preset && ['immersive','filmstrip'].includes(layout.presentation_mode))
+  const isDesign = ['designer','brutalist-type','motion-screen','strata','act'].includes(preset) || (!preset && ['carousel','swiss','brutalist'].includes(layout.presentation_mode) && layout.default_theme === 'claro')
+  const isIllustration = ['illustrator','folio','fragments'].includes(preset) || (!preset && layout.presentation_mode === 'masonry' && layout.default_theme === 'claro')
 
   const profiles = {
     editorial: {
@@ -1108,6 +1108,7 @@ export default function App() {
       <div className="site-shell composer-shell" {...layoutAttributes}>
         {isLayoutPreview && !isCompactLayoutPreview && <div className="layout-preview-banner" role="status">PRÉVIA DE COMPOSIÇÃO · {conteudo.previewContentMode==='fill'?'conteúdo real + exemplos':conteudo.previewContentMode==='example'?'conteúdo fictício':'meu conteúdo'} · não publicado</div>}
         {layout.page_schema.engine!=='modular'&&<FundoFantasma frames={conteudo.frames} />}
+        {layout.page_schema.engine==='modular'&&['atmosphere','horizon'].includes(layout.page_schema.recipe)&&<FundoFantasma frames={conteudo.frames.length?conteudo.frames:(isLayoutPreview?(conteudo.categorias||[]).flatMap(c=>c.obras||[]).map(w=>w.imagem).filter(v=>typeof v==='string'&&v):[])}/>}
         <PageRenderer pages={layout.page_schema.pages} data={{...conteudo, sobre, layout}} preview={isLayoutPreview} renderCustomSection={(section,id)=><PortfolioCustomSections key={id} sections={[{...section,id}]} preview={isLayoutPreview} examples={conteudo.previewSectionExamples} contentMode={conteudo.previewContentMode}/>}/>
         {visualEditing&&isLayoutPreview&&<VisualEditor layout={layout} focusedCanvas={visualFocus} contentMode={conteudo.previewContentMode}/>}
       </div>

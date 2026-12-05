@@ -1,4 +1,4 @@
-export const MODULAR_ONLY_GALLERY_MODES=new Set(["contact-sheet","accordion-gallery","diptych"])
+export const MODULAR_ONLY_GALLERY_MODES=new Set(["contact-sheet","accordion-gallery","diptych","curtain-reveal","page-turn","scroll-layers","polaroid","coverflow","reel","shelf"])
 export const supportsGalleryMode=(mode,schema)=>!MODULAR_ONLY_GALLERY_MODES.has(mode)||schema?.engine==='modular'
 export const GALLERY_VIEW_OPTIONS = [
   ['editorial','Editorial','Leitura vertical tradicional'],
@@ -15,6 +15,13 @@ export const GALLERY_VIEW_OPTIONS = [
   ['museum','Museu contemporâneo','Obras curatoriais em escala monumental e ritmo de catálogo'],
   ['cinematic','Cinematográfico','Abertura em tela cheia e sequência visual panorâmica'],
   ['swiss','Grid suíço','Sistema tipográfico modular e composição rigorosa'],
+  ["curtain-reveal","Cortinas","Revelação de imagens conforme a rolagem"],
+  ["page-turn","Livro interativo","Páginas navegáveis com virada tridimensional"],
+  ["scroll-layers","Camadas","Trabalhos que se sobrepõem na rolagem"],
+  ["polaroid","Polaroides","Composição fotográfica de cartões inclinados"],
+  ["coverflow","Carrossel de capas","Capas em perspectiva com foco central e seleção lateral"],
+  ["reel","Carrossel de projeção","Uma obra em tela ampla, com capítulos e régua de miniaturas"],
+  ["shelf","Carrossel de vitrine","Coleção lateral com cartões de tamanhos alternados e navegação por arraste"],
   ['tattoo-book','Flashbook','Catálogo de flashes com linguagem de estúdio e disponibilidade'],
   ["contact-sheet","Mesa de seleção","Miniaturas navegáveis e uma obra ativa em tamanho amplo."],
   ["accordion-gallery","Arquivo expansível","Abra fichas de projetos individualmente para explorar detalhes."],

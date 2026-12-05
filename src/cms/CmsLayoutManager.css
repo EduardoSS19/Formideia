@@ -1374,3 +1374,96 @@
 .cms-model-capture-thumbs button:is(:hover,:focus-visible,[aria-pressed=true]){opacity:1;border-color:var(--cms-focus,#b6c58d)}
 .cms-model-capture-thumbs img{display:block;aspect-ratio:16/10;width:100%;object-fit:cover;border-radius:4px;background:var(--cms-panel-2,#262a24)}
 .cms-model-capture-thumbs span{display:block;max-width:100%;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+
+/* Final control layer: intrinsic button widths, icon-only compact tools, no iframe reflow. */
+.cms-layout-page button:not(.cms-layout-option):not(.cms-layout-preset-card){overflow-wrap:normal;word-break:normal;hyphens:none}
+.cms-layout-page :is(.cms-layout-field-toggle,.cms-layout-preset-apply,.cms-layout-option-copy){overflow-wrap:normal;word-break:normal;hyphens:none}
+.cms-layout-page :is(.cms-layout-heading-actions,.cms-layout-focus-actions,.cms-layout-preset-preview-actions,.cms-layout-preview-devices){flex-wrap:wrap;gap:6px}
+.cms-layout-page :is(.cms-layout-heading-actions,.cms-layout-focus-actions,.cms-layout-preset-preview-actions,.cms-layout-preview-devices)>button{flex:0 0 auto;white-space:nowrap;min-width:max-content}
+.cms-layout-page .cms-layout-workspace-nav button{overflow-wrap:normal;word-break:normal;min-width:0}
+.cms-layout-page .cms-layout-workspace-nav .cms-focus-rail-symbol{display:inline-flex;flex:none;align-items:center;justify-content:center}
+.cms-layout-page .cms-layout-workspace-nav .cms-workspace-nav-copy strong{white-space:normal;overflow-wrap:normal;word-break:normal}
+.cms-layout-page .cms-layout-inline-preview{position:relative}
+.cms-layout-page .cms-layout-canvas-toolbar,.cms-layout-page.cms-layout-focus-mode .cms-layout-canvas-toolbar{position:absolute!important;z-index:25;bottom:12px;right:12px;left:auto;top:auto;order:initial;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px;max-width:calc(100% - 24px);width:max-content;max-height:none!important;overflow:visible!important;padding:5px!important;margin:0!important;border:1px solid var(--cms-line,#444a40);border-radius:12px;background:var(--cms-panel,#191a17);box-shadow:0 6px 24px #0005}
+.cms-layout-page .cms-layout-canvas-toolbar.canvas-controls-minimized>:not(.cms-canvas-tools-toggle){display:none!important}
+.cms-layout-page .cms-layout-canvas-toolbar.canvas-controls-open>.cms-layout-preview-devices{display:flex!important;flex-wrap:nowrap;gap:2px;margin:0}
+.cms-layout-page .cms-layout-canvas-toolbar.canvas-controls-open>:is(.cms-preview-options-toggle,.cms-editor-hint-toggle,.cms-canvas-tools-toggle){display:inline-flex!important}
+.cms-layout-page .cms-layout-canvas-toolbar .cms-preview-options{display:none!important}
+.cms-layout-page .cms-layout-canvas-toolbar.canvas-controls-open .cms-preview-options.is-open{display:flex!important;flex-direction:column;position:absolute;bottom:calc(100% + 8px);top:auto;right:0;left:auto;width:min(330px,calc(100vw - 36px));max-height:65dvh;overflow:auto;box-sizing:border-box;background:var(--cms-panel,#191a17)}
+.cms-layout-page .cms-layout-canvas-toolbar .cms-preview-options .cms-layout-preview-devices{flex-wrap:wrap!important}
+.cms-layout-page .cms-layout-canvas-toolbar .cms-preview-options .cms-layout-preview-devices button{white-space:normal;min-width:0;overflow-wrap:normal}
+.cms-layout-page .cms-layout-canvas-toolbar.canvas-controls-open .cms-editor-hint{position:absolute;bottom:calc(100% + 8px);top:auto;right:0;left:auto;max-width:calc(100vw - 36px)}
+.cms-layout-page :is(.cms-canvas-tools-toggle,.cms-layout-canvas-toolbar>.cms-layout-preview-devices>button,.cms-layout-canvas-toolbar>.cms-preview-options-toggle,.cms-layout-focus-title>button,.cms-layout-focus-actions>button:not(.cms-primary-button),.cms-mobile-editor-tools>button){display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:42px;min-width:42px;height:42px;min-height:42px;padding:0!important;white-space:nowrap;border-radius:8px}
+.cms-layout-page .cms-layout-preview-devices>button svg,.cms-layout-page .cms-layout-focus-actions button svg{flex:none}
+.cms-layout-page .cms-layout-focus-actions .cms-primary-button{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;min-height:42px}
+.cms-layout-page:not(.cms-layout-focus-mode) .cms-layout-workspace-nav{scroll-margin-top:140px}
+.cms-layout-page:not(.cms-layout-focus-mode) .cms-layout-workspace-nav button{scroll-margin-top:140px}
+@media(max-width:760px){.cms-layout-page .cms-layout-canvas-toolbar,.cms-layout-page.cms-layout-focus-mode .cms-layout-canvas-toolbar{right:6px;bottom:6px;max-width:calc(100% - 12px)}.cms-layout-page .cms-layout-canvas-toolbar.canvas-controls-open{max-width:min(290px,calc(100% - 12px))}.cms-layout-page .cms-layout-focus-actions .cms-primary-button .cms-save-label{display:none}.cms-layout-page .cms-layout-focus-actions .cms-primary-button{min-width:44px;width:44px;padding:0;justify-content:center}.cms-layout-page .cms-layout-workspace-nav:not(.cms-focus-rail){display:flex;overflow-x:auto;gap:4px}.cms-layout-page .cms-layout-workspace-nav:not(.cms-focus-rail)>button{flex:0 0 44px;width:44px;height:44px;padding:0;justify-content:center}.cms-layout-page .cms-layout-workspace-nav:not(.cms-focus-rail) .cms-workspace-nav-copy{display:none}}
+
+/* Keep the active control unmistakable without changing its footprint. */
+.cms-layout-page :is(.cms-layout-canvas-toolbar,.cms-layout-preview-devices,.cms-layout-workspace-nav,.cms-model-demo-controls) button:is([aria-pressed="true"],[aria-current="page"],.active){outline:2px solid #b5d897;outline-offset:-3px;box-shadow:inset 0 0 0 1px #20251f;background-color:#394a32;color:#f3f8ec}
+.cms-layout-page :is(.cms-layout-canvas-toolbar,.cms-layout-preview-devices,.cms-layout-workspace-nav,.cms-model-demo-controls) button:focus-visible{outline:2px dashed #e7f1dc;outline-offset:2px}
+.cms-layout-page .cms-layout-canvas-toolbar .cms-canvas-tools-toggle{order:100}
+
+/* Progressive disclosure: one task at a time, generous panel spacing. */
+.cms-layout-page .cms-layout-form [hidden]{display:none!important}
+.cms-layout-page .cms-panel-tabs{display:flex;gap:5px;padding:4px;border:1px solid var(--cms-line,#444a40);border-radius:10px;margin:10px 0 18px}
+.cms-layout-page .cms-panel-tabs button{flex:1 1 0;min-width:0;border:0;background:transparent;color:inherit;padding:10px 6px;border-radius:7px;cursor:pointer;font:inherit;white-space:nowrap}
+.cms-layout-page .cms-panel-tabs button[aria-pressed=true]{background:#394a32;outline:1px solid #b5d897;color:#f3f8ec}
+.cms-layout-page .cms-panel-secondary{margin:8px 0;padding:10px 0;border-bottom:1px solid var(--cms-line)}
+.cms-panel-secondary summary{cursor:pointer;font-size:13px;color:var(--cms-muted);padding:4px 0}
+.cms-panel-secondary[open] button{margin-top:8px}
+.cms-layout-page .cms-model-filter-bar{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin:14px 0}
+.cms-model-filter-bar label{flex:1 1 210px;display:grid;gap:6px;font-size:12px;color:var(--cms-muted)}
+.cms-model-filter-bar input{min-width:0;width:100%;box-sizing:border-box;border:1px solid var(--cms-line);border-radius:8px;padding:12px;background:var(--cms-panel);color:var(--cms-text)}
+.cms-model-filter-bar button{display:inline-flex;align-items:center;gap:5px;min-height:42px}
+.cms-layout-page .cms-model-filter-bar button[aria-pressed=true]{outline:2px solid #b5d897;outline-offset:-2px}
+.cms-layout-page .cms-layout-field-group{padding:0;border:0;background:transparent}
+.cms-layout-page .cms-layout-group-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+.cms-layout-page .cms-layout-field{padding:12px 0;border:0;border-bottom:1px solid var(--cms-line,#444a40);min-width:0}
+.cms-layout-page .cms-layout-field legend{width:100%;padding:0}
+.cms-layout-page .cms-layout-field-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;padding:10px 0;background:transparent;border:0;color:var(--cms-text);text-align:left;cursor:pointer;font:inherit;font-weight:600}
+.cms-layout-page .cms-layout-field-toggle>span:first-child{display:grid;gap:4px;min-width:0}
+.cms-layout-page .cms-layout-field-toggle small{font-weight:400;font-size:12px;color:var(--cms-muted);line-height:1.5}
+.cms-layout-page .cms-layout-field-toggle[aria-expanded=true]{color:#b5d897}
+.cms-layout-page .cms-layout-field-toggle>span:last-child{flex:none;font-size:18px}
+.cms-layout-page .cms-layout-field>div>p{font-size:12px;line-height:1.6;margin:4px 0 14px}
+.cms-layout-page .cms-layout-option-copy small{line-height:1.5}
+.cms-layout-page .cms-layout-field .cms-layout-options{gap:8px}
+.cms-layout-page .cms-layout-color-panel{padding:0;border:0;background:transparent;gap:14px}
+.cms-layout-page .cms-layout-color-panel .cms-layout-help{line-height:1.6}
+.cms-layout-focus-mode:not(.cms-model-gallery-open)>.cms-layout-workspace{width:min(420px,calc(100vw - 206px));padding:20px!important;max-height:calc(100% - 88px)}
+.cms-layout-focus-mode .cms-focus-panel-heading{position:sticky;top:-20px;z-index:4;padding:14px 0!important;margin-bottom:10px;background:var(--cms-panel,#191a17);border-bottom:1px solid var(--cms-line)}
+.cms-focus-panel-heading>div{display:grid;gap:4px}
+.cms-focus-panel-heading>div strong{font-size:18px}.cms-focus-panel-heading>div small{font-size:12px;font-weight:400;color:var(--cms-muted)}
+.cms-layout-focus-mode .cms-layout-form{gap:16px}
+.cms-layout-focus-mode .cms-layout-form>.cms-save-state{display:none}
+.cms-layout-focus-mode .cms-layout-form .cms-layout-section-heading .cms-eyebrow,.cms-layout-focus-mode .cms-layout-form .cms-layout-group-heading .cms-eyebrow{display:none}
+.cms-layout-focus-mode .cms-layout-form .cms-layout-section-heading h2,.cms-layout-focus-mode .cms-layout-form .cms-layout-group-heading h2{font-size:17px;line-height:1.4}
+.cms-layout-focus-mode .cms-layout-form .cms-layout-group-heading p{font-size:12px;line-height:1.5}
+@media(max-width:900px){.cms-layout-focus-mode:not(.cms-model-gallery-open)>.cms-layout-workspace{width:min(400px,calc(100vw - 80px));padding:16px!important}.cms-layout-focus-mode .cms-focus-panel-heading{top:-16px}}
+
+/* Auto-hide keeps the active tool and the scroll position intact. Mouse only. */
+@media (hover:hover) and (pointer:fine){
+ .cms-layout-focus-mode:not(.cms-model-gallery-open)>.cms-layout-workspace{opacity:1;visibility:visible;transition:opacity 100ms ease,visibility 0s}
+ .cms-layout-focus-mode:not(.cms-model-gallery-open)>.cms-layout-workspace[data-auto-hidden=true]{opacity:0;visibility:hidden;pointer-events:none;transition:opacity 130ms ease,visibility 0s 130ms}
+}
+@media(prefers-reduced-motion:reduce){.cms-layout-focus-mode>.cms-layout-workspace{transition:none!important}}
+.cms-workspace-hint{display:grid;gap:6px;padding:10px 12px;border-left:2px solid var(--cms-focus,#b6c58d);background:var(--cms-panel-2,#252b21);border-radius:6px;color:var(--cms-text);min-width:0}
+.cms-workspace-hint header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cms-workspace-hint header small{font-size:10px;letter-spacing:.08em;color:var(--cms-muted)}
+.cms-workspace-hint strong{font-size:13px;line-height:1.4}
+.cms-workspace-hint p{font-size:12px;line-height:1.5;color:var(--cms-muted);margin:0}
+.cms-workspace-hint button{justify-self:start}
+.cms-workspace-hint header button,.cms-focus-panel-heading .cms-workspace-help-toggle{display:grid;place-items:center;width:32px;min-width:32px;min-height:32px;border:1px solid var(--cms-line,#444a40);border-radius:8px;background:transparent;color:inherit;cursor:pointer}
+.cms-focus-panel-heading .cms-workspace-help-toggle{margin-left:auto}
+@media(pointer:coarse){.cms-workspace-hint header button,.cms-focus-panel-heading .cms-workspace-help-toggle{min-width:44px;min-height:44px}}
+/* Non-focus layout uses the same controls as focus mode; older mobile rules must not hide the toggle. */
+.cms-layout-page .cms-layout-canvas-toolbar.canvas-controls-open>.cms-preview-options-toggle{display:inline-flex!important;visibility:visible}
+.cms-layout-page:not(.cms-layout-focus-mode) .cms-layout-workspace-nav{position:relative;top:auto;z-index:1;scroll-margin-block:18px}
+.cms-layout-page:not(.cms-layout-focus-mode) :is(.cms-layout-field,.cms-layout-field-toggle,.cms-layout-option,.cms-layout-palette,.cms-layout-color-field,.cms-layout-preset-card){scroll-margin-block:24px}
+.cms-layout-page .cms-layout-canvas-toolbar .cms-preview-options button{white-space:normal;overflow-wrap:normal}
+
+/* Anchor scaled device frames to their stage, not the unscaled flex box. */
+.cms-layout-inline-preview .cms-layout-preview-stage-inline{position:relative;display:block;overflow:hidden!important;min-height:0!important}
+.cms-layout-inline-preview .cms-layout-preview-stage-inline>iframe{position:absolute!important;inset:0 auto auto 0!important;margin:0!important;max-width:none!important;max-height:none!important;transform-origin:top left!important}
