@@ -947,3 +947,15 @@ test('Fólio mantém a página dentro da galeria durante a virada nos dois senti
  await book.getByRole('button',{name:/Página anterior/}).click()
  await verifyTurn()
 })
+
+test('título legado centralizado respeita a largura e a posição escolhidas',async({page})=>{
+ await page.route('**/api/portfolio/**',route=>route.fulfill({json:{categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Luli Becker',frase:'Arte e pesquisa',bio:'Artista visual'},layout:{content_width:'standard',content_position:'center',hero_alignment:'center'}}}))
+ await page.goto('/',{waitUntil:'domcontentloaded'})
+ const hero=page.locator('.site-shell:not(.composer-shell) .hero')
+ await expect(hero.locator('h1')).toHaveText('Luli Becker')
+ for(const width of [1440,1024,390]){
+  await page.setViewportSize({width,height:900})
+  await expect.poll(()=>hero.evaluate(el=>{const a=el.getBoundingClientRect(),b=el.closest('.site-shell').getBoundingClientRect();return Math.abs((a.left+a.right-b.left-b.right)/2)})).toBeLessThanOrEqual(1)
+  await expect(hero.locator('h1')).toHaveCSS('text-align','center')
+ }
+})
