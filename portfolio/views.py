@@ -387,6 +387,33 @@ def healthcheck(request):
 
 @require_GET
 def frontend(request):
+    # Never use legacy HTML metadata for a private preview, even on the
+    # legacy host. The API independently checks membership on every request.
+    preview_site = request.GET.get("tenant_preview")
+    if preview_site is not None:
+        from .tenant_content import PortfolioContent
+        from django.core.exceptions import PermissionDenied
+        from django.views.decorators.cache import add_never_cache_headers
+        if getattr(request, "tenant_portfolio", None) is not None or not request.GET.get("layout_preview"):
+            raise Http404("Prévia indisponível.")
+        try:
+            if not preview_site.isascii() or not preview_site.isdecimal() or len(preview_site) > 18:
+                raise ValueError
+            PortfolioContent.for_member(request.user, int(preview_site))
+        except (ValueError, PermissionDenied):
+            raise Http404("Prévia indisponível.")
+        if settings.DEBUG:
+            response = redirect(f"http://127.0.0.1:5173{request.path}?{request.META.get('QUERY_STRING', '')}")
+        else:
+            index_file = settings.FRONTEND_DIST / "index.html"
+            if not index_file.is_file():
+                raise Http404("Frontend ainda não compilado.")
+            html = index_file.read_text(encoding="utf-8").replace("</head>", '<meta name="robots" content="noindex,nofollow" /></head>', 1)
+            response = HttpResponse(html, content_type="text/html; charset=utf-8")
+        add_never_cache_headers(response)
+        response["X-Robots-Tag"] = "noindex, nofollow"
+        response["Referrer-Policy"] = "no-referrer"
+        return response
     if settings.DEBUG:
         return redirect(f"http://127.0.0.1:5173{request.path}{request.META.get('QUERY_STRING') and '?' + request.META['QUERY_STRING'] or ''}")
 
