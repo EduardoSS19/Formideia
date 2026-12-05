@@ -34,7 +34,10 @@ def _paths(value, cloud_name):
         if not candidates and not value.startswith(("http:", "https:")):
             candidates = [value]
         for candidate in candidates:
-            parsed = urlsplit(candidate)
+            try:
+                parsed = urlsplit(candidate)
+            except ValueError:
+                continue
             if parsed.netloc:
                 if parsed.hostname != "res.cloudinary.com":
                     continue
@@ -112,6 +115,8 @@ def refresh_snapshot():
     cloud=credentials["CLOUD_NAME"]
     refs,catalog=_references(cloud)
     by_site={site:{"bytes":0,"count":0,"shared_bytes":0} for site in refs if site is not None}
+    site_accounts=dict(ArtistProfile.objects.values_list('pk','account_id'))
+    by_account={account:{'bytes':0,'count':0} for account in site_accounts.values() if account is not None}
     owners=defaultdict(set)
     for site,paths in refs.items():
         for path in paths:
@@ -155,6 +160,10 @@ def refresh_snapshot():
                 totals["unassigned_bytes"]+=size
             elif len(sites)>1 or in_catalog:
                 totals["shared_bytes"]+=size
+            accounts={site_accounts.get(site) for site in sites}-{None}
+            for account in accounts:
+                by_account[account]['bytes']+=size
+                by_account[account]['count']+=1
             for site in sites-{None}:
                 row=by_site[site]
                 row["bytes"]+=size
@@ -166,6 +175,6 @@ def refresh_snapshot():
             break
     else:
         raise ValueError("Inventário incompleto; limite de páginas atingido.")
-    snapshot={"at":timezone.now(),"provider":provider,"sites":by_site,**totals}
+    snapshot={"at":timezone.now(),"provider":provider,"sites":by_site,"accounts":by_account,**totals}
     cache.set(snapshot_key(),snapshot,SNAPSHOT_TTL)
     return snapshot
