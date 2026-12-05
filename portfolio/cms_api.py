@@ -963,8 +963,12 @@ def cms_work_videos(request, work_id):
     if request.method != "GET" and not request.user.has_perm("portfolio.change_work"):
         return JsonResponse({"error": "work_edit_permission_required"}, status=403)
 
+    return work_videos_for_site(request, work_id, legacy_queryset)
+
+
+def work_videos_for_site(request, work_id, queryset_for):
     try:
-        work = legacy_queryset(Work).get(pk=work_id)
+        work = queryset_for(Work).get(pk=work_id)
     except Work.DoesNotExist:
         return JsonResponse({"error": "work_not_found"}, status=404)
 
@@ -992,11 +996,11 @@ def cms_work_videos(request, work_id):
             return JsonResponse({"error": "youtube_metadata_error", "message": str(error)}, status=400)
 
         with transaction.atomic():
-            locked_work = legacy_queryset(Work).select_for_update().get(pk=work_id)
-            if legacy_queryset(WorkVideo).filter(work=locked_work, video_id=metadata["video_id"]).exists():
+            locked_work = queryset_for(Work).select_for_update().get(pk=work_id)
+            if queryset_for(WorkVideo).filter(work=locked_work, video_id=metadata["video_id"]).exists():
                 return JsonResponse({"error": "video_already_attached"}, status=409)
             last_position = locked_work.youtube_videos.aggregate(value=Max("position"))["value"]
-            video = legacy_queryset(WorkVideo).create(
+            video = queryset_for(WorkVideo).create(
                 work=locked_work,
                 youtube_url=youtube_url.strip(),
                 video_id=metadata["video_id"],
@@ -1021,12 +1025,12 @@ def cms_work_videos(request, work_id):
         return JsonResponse({"error": "duplicate_video_ids"}, status=400)
 
     with transaction.atomic():
-        locked_work = legacy_queryset(Work).select_for_update().get(pk=work_id)
-        existing_ids = list(legacy_queryset(WorkVideo).filter(work=locked_work).values_list("pk", flat=True))
+        locked_work = queryset_for(Work).select_for_update().get(pk=work_id)
+        existing_ids = list(queryset_for(WorkVideo).filter(work=locked_work).values_list("pk", flat=True))
         if set(video_ids) != set(existing_ids) or len(video_ids) != len(existing_ids):
             return JsonResponse({"error": "video_order_mismatch"}, status=400)
         for position, video_id in enumerate(video_ids):
-            legacy_queryset(WorkVideo).filter(pk=video_id, work=locked_work).update(position=position)
+            queryset_for(WorkVideo).filter(pk=video_id, work=locked_work).update(position=position)
 
     videos = work.youtube_videos.all().order_by("position", "pk")
     return JsonResponse({"results": [_cms_video_payload(item) for item in videos], "total": videos.count()})
@@ -1043,8 +1047,12 @@ def cms_work_video_update(request, work_id, video_id):
         return JsonResponse({"error": "staff_required"}, status=403)
     if not request.user.has_perm("portfolio.change_work"):
         return JsonResponse({"error": "work_edit_permission_required"}, status=403)
+    return work_video_update_for_site(request, work_id, video_id, legacy_queryset)
+
+
+def work_video_update_for_site(request, work_id, video_id, queryset_for):
     try:
-        video = legacy_queryset(WorkVideo).get(pk=video_id, work_id=work_id)
+        video = queryset_for(WorkVideo).get(pk=video_id, work_id=work_id)
     except WorkVideo.DoesNotExist:
         return JsonResponse({"error": "video_not_found"}, status=404)
     if request.content_type != "application/json" or len(request.body) > 8192:
@@ -1060,7 +1068,7 @@ def cms_work_video_update(request, work_id, video_id):
         metadata = fetch_youtube_video_metadata(youtube_url.strip())
     except YouTubeMetadataError as error:
         return JsonResponse({"error": "youtube_metadata_error", "message": str(error)}, status=400)
-    if legacy_queryset(WorkVideo).filter(work_id=work_id, video_id=metadata["video_id"]).exclude(pk=video.pk).exists():
+    if queryset_for(WorkVideo).filter(work_id=work_id, video_id=metadata["video_id"]).exclude(pk=video.pk).exists():
         return JsonResponse({"error": "video_already_attached"}, status=409)
     video.youtube_url = youtube_url.strip()
     video.video_id = metadata["video_id"]
@@ -1081,8 +1089,12 @@ def cms_work_video_delete(request, work_id, video_id):
         return JsonResponse({"error": "staff_required"}, status=403)
     if not request.user.has_perm("portfolio.change_work"):
         return JsonResponse({"error": "work_edit_permission_required"}, status=403)
+    return work_video_delete_for_site(request, work_id, video_id, legacy_queryset)
+
+
+def work_video_delete_for_site(request, work_id, video_id, queryset_for):
     try:
-        video = legacy_queryset(WorkVideo).get(pk=video_id, work_id=work_id)
+        video = queryset_for(WorkVideo).get(pk=video_id, work_id=work_id)
     except WorkVideo.DoesNotExist:
         return JsonResponse({"error": "video_not_found"}, status=404)
     video.delete()
@@ -1284,6 +1296,10 @@ def cms_category_work_order(request, category_id):
         return JsonResponse({"error": "staff_required"}, status=403)
     if not request.user.has_perm("portfolio.change_work"):
         return JsonResponse({"error": "work_edit_permission_required"}, status=403)
+    return category_work_order_for_site(request, category_id, legacy_queryset)
+
+
+def category_work_order_for_site(request, category_id, queryset_for):
     if request.content_type != "application/json" or len(request.body) > 32768:
         return JsonResponse({"error": "invalid_request"}, status=400)
     try:
@@ -1295,17 +1311,17 @@ def cms_category_work_order(request, category_id):
         return JsonResponse({"error": "invalid_work_order"}, status=400)
     try:
         with transaction.atomic():
-            category = legacy_queryset(Category).select_for_update().get(pk=category_id)
-            current = list(legacy_queryset(Work).select_for_update().filter(category=category).order_by("position", "pk").values_list("pk", flat=True))
+            category = queryset_for(Category).select_for_update().get(pk=category_id)
+            current = list(queryset_for(Work).select_for_update().filter(category=category).order_by("position", "pk").values_list("pk", flat=True))
             if len(work_ids) != len(current) or set(work_ids) != set(current):
                 return JsonResponse({"error": "work_order_mismatch"}, status=400)
             for position, work_id in enumerate(work_ids):
-                legacy_queryset(Work).filter(pk=work_id, category=category).update(position=position)
+                queryset_for(Work).filter(pk=work_id, category=category).update(position=position)
     except Category.DoesNotExist:
         return JsonResponse({"error": "category_not_found"}, status=404)
-    works = legacy_queryset(Work).filter(category_id=category_id).select_related("category").prefetch_related(
-        Prefetch("gallery_images", queryset=legacy_queryset(WorkImage).only("id", "work_id", "image", "position").order_by("position", "pk"), to_attr="cms_gallery_images"),
-        Prefetch("youtube_videos", queryset=legacy_queryset(WorkVideo).only("id", "work_id", "thumbnail_url", "position").order_by("position", "pk"), to_attr="cms_videos"),
+    works = queryset_for(Work).filter(category_id=category_id).select_related("category").prefetch_related(
+        Prefetch("gallery_images", queryset=queryset_for(WorkImage).only("id", "work_id", "image", "position").order_by("position", "pk"), to_attr="cms_gallery_images"),
+        Prefetch("youtube_videos", queryset=queryset_for(WorkVideo).only("id", "work_id", "thumbnail_url", "position").order_by("position", "pk"), to_attr="cms_videos"),
     ).order_by("position", "pk")
     results = []
     for item in works:
