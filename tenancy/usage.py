@@ -13,7 +13,7 @@ def grouped_counts(model, site_field, **counts):
 def usage_inventory():
     sites = list(ArtistProfile.objects.select_related("account").order_by("name", "pk"))
     works = grouped_counts(Work, "category__portfolio_id",
-        works=Count("pk"), published=Count("pk", filter=Q(is_active=True, category__is_active=True)),
+        works=Count("pk"), published=Count("pk", filter=Q(is_active=True, category__is_active=True)), drafts=Count("pk", filter=Q(is_active=False)),
         covers=Count("pk", filter=~Q(image="")), external_covers=Count("pk", filter=Q(image="") & ~Q(image_url="")))
     images = grouped_counts(WorkImage, "work__category__portfolio_id", images=Count("pk"))
     videos = grouped_counts(WorkVideo, "work__category__portfolio_id", videos=Count("pk"))
@@ -38,7 +38,6 @@ def usage_inventory():
         work_counts = works.get(site.pk, {})
         # Works in an inactive category are not publicly visible.
         row["hidden"] = row["works"] - row["published"]
-        row["drafts"] = row["hidden"]
         row["legacy_refs"] = (work_counts.get("covers", 0) + row["images"] + row["backgrounds"]
                               + int(bool(site.photo)) + int(bool(site.brand_image)))
         schema = (site.layout_settings or {}).get("page_schema") if isinstance(site.layout_settings, dict) else None
