@@ -15,13 +15,13 @@ class Command(BaseCommand):
     @transaction.atomic
     def handle(self, *args, **options):
         try:
-            account = ArtistAccount.objects.get(slug=options["account_slug"], is_active=True)
+            account = ArtistAccount.objects.select_for_update().get(slug=options["account_slug"], is_active=True)
         except ArtistAccount.DoesNotExist as exc:
             raise CommandError("Conta ativa não encontrada.") from exc
 
         User = get_user_model()
         try:
-            user = User.objects.get(email__iexact=options["owner_email"].strip())
+            user = User.objects.select_for_update().get(email__iexact=options["owner_email"].strip(), is_active=True)
         except User.DoesNotExist as exc:
             raise CommandError("Não existe usuário com esse e-mail. Crie ou convide o usuário antes.") from exc
         except User.MultipleObjectsReturned as exc:
