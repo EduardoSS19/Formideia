@@ -17,6 +17,8 @@ from django.db.models import Count
 from django.core.paginator import Paginator
 from django.utils import timezone
 from .usage import usage_inventory
+from .cloudinary_usage import get_snapshot, refresh_snapshot, snapshot_key
+from django.core.cache import cache
 
 from portfolio.models import ArtistProfile
 from studio_catalog.models import StudioTemplate
@@ -38,6 +40,11 @@ def platform_manager(request):
     ).order_by("name", "pk")
     domains = ArtistDomain.objects.select_related("portfolio").order_by("portfolio__name", "pk")
     site_rows, account_usage, totals = usage_inventory()
+    cloud = get_snapshot()
+    for row in site_rows:
+        measured = (cloud or {}).get('sites', {}).get(row['site'].pk)
+        row['cloud_usage'] = measured
+        row['measured_storage_bytes'] = row['storage_bytes'] + (measured['bytes'] if measured else 0)
     # Counts are live database inventory, never estimates from the provider bill.
     query = request.GET.get("q", "").strip()[:120]
     order = request.GET.get("sort", "storage")
@@ -46,7 +53,7 @@ def platform_manager(request):
     rows = [row for row in site_rows if not query or query.casefold() in
             (row["site"].name + " " + (row["account"].name if row["account"] else "")).casefold()]
     if order == "storage":
-        rows.sort(key=lambda row: (-row["storage_bytes"], row["site"].name.casefold(), row["site"].pk))
+        rows.sort(key=lambda row: (-row["measured_storage_bytes"], row["site"].name.casefold(), row["site"].pk))
     elif order == "works":
         rows.sort(key=lambda row: (-row["works"], row["site"].name.casefold(), row["site"].pk))
     else:
@@ -56,6 +63,7 @@ def platform_manager(request):
     for account in account_rows:
         usage = account_usage.get(account.pk, {})
         account.usage = usage
+        account.cloud_usage = (cloud or {}).get('accounts', {}).get(account.pk)
         account.used_bytes = usage.get("stored_bytes", 0) + usage.get("reserved_bytes", 0)
         account.quota_percent = (round(account.used_bytes * 100 / account.storage_limit_bytes)
                                  if account.storage_limit_bytes else None)
@@ -73,6 +81,7 @@ def platform_manager(request):
         "usage_query": query,
         "usage_sort": order,
         "usage_at": timezone.now(),
+        "cloud": cloud,
         "domains": domains[:100],
         "invitations": ArtistInvitation.objects.select_related("account").order_by("-created_at")[:100],
     })
@@ -217,3 +226,25 @@ def platform_invitation_action(request):
     except ArtistAccount.DoesNotExist:
         messages.error(request, "Conta indisponível.")
     return redirect("/gestao/#convites")
+
+
+@require_POST
+@never_cache
+@csrf_protect
+@login_required(login_url="studio-login")
+def platform_cloudinary_refresh(request):
+    if not request.user.is_active or not request.user.is_superuser:
+        return HttpResponseForbidden("Acesso restrito à gestão da plataforma.")
+    lock = snapshot_key() + ":refresh"
+    # Keep an API cooldown even after failure; repeated clicks must not
+    # exhaust the provider's rate limits.
+    if not cache.add(lock, True, 60):
+        messages.warning(request, "Uma atualização recente está em andamento ou foi solicitada. Tente novamente em um minuto.")
+        return redirect("/gestao/#cloudinary")
+    try:
+        refresh_snapshot()
+    except Exception:
+        messages.error(request, "Não foi possível atualizar o Cloudinary. Confira as credenciais, limites e conectividade. O último inventário válido foi preservado.")
+    else:
+        messages.success(request, "Inventário do Cloudinary atualizado. Nenhum arquivo foi alterado.")
+    return redirect("/gestao/#cloudinary")
