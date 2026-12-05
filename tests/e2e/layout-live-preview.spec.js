@@ -637,7 +637,7 @@ test('iframe completo mantém o menu limitado ao viewport do dispositivo', async
   await expect.poll(() => inlineFrame.evaluate(frame => Boolean(frame.contentDocument?.querySelector('.site-shell')))).toBe(true)
   await expect.poll(() => inlineFrame.evaluate(frame => frame.contentWindow.innerWidth)).toBe(390)
   const portfolio = page.frameLocator('.cms-layout-inline-preview iframe')
-  await portfolio.locator('.editorial-menu-trigger').click()
+  await portfolio.locator('.editorial-menu-trigger').click({timeout:10000})
   await expect(portfolio.locator('.editorial-menu-backdrop')).toHaveAttribute('aria-hidden', 'false')
   const bounds = await inlineFrame.evaluate(frame => {
     const view = frame.contentWindow
