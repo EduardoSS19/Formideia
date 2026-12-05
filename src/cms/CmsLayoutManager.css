@@ -1463,3 +1463,7 @@
 .cms-layout-page:not(.cms-layout-focus-mode) .cms-layout-workspace-nav{position:relative;top:auto;z-index:1;scroll-margin-block:18px}
 .cms-layout-page:not(.cms-layout-focus-mode) :is(.cms-layout-field,.cms-layout-field-toggle,.cms-layout-option,.cms-layout-palette,.cms-layout-color-field,.cms-layout-preset-card){scroll-margin-block:24px}
 .cms-layout-page .cms-layout-canvas-toolbar .cms-preview-options button{white-space:normal;overflow-wrap:normal}
+
+/* Anchor scaled device frames to their stage, not the unscaled flex box. */
+.cms-layout-inline-preview .cms-layout-preview-stage-inline{position:relative;display:block;overflow:hidden!important;min-height:0!important}
+.cms-layout-inline-preview .cms-layout-preview-stage-inline>iframe{position:absolute!important;inset:0 auto auto 0!important;margin:0!important;max-width:none!important;max-height:none!important;transform-origin:top left!important}
