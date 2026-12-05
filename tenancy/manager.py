@@ -63,6 +63,7 @@ def platform_manager(request):
     for account in account_rows:
         usage = account_usage.get(account.pk, {})
         account.usage = usage
+        account.cloud_usage = (cloud or {}).get('accounts', {}).get(account.pk)
         account.used_bytes = usage.get("stored_bytes", 0) + usage.get("reserved_bytes", 0)
         account.quota_percent = (round(account.used_bytes * 100 / account.storage_limit_bytes)
                                  if account.storage_limit_bytes else None)
