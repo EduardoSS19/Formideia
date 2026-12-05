@@ -292,6 +292,11 @@ def cms_profile_brand_image_upload(request):
 @_staff_required
 def cms_works(request):
     """Paginated, searchable library data; no unpublished data reaches public APIs."""
+    return works_for_site(request, legacy_queryset)
+
+
+def works_for_site(request, queryset_for):
+    """Shared library serialization, using only the caller's explicit scope."""
     search = request.GET.get("q", "").strip()[:120]
     category_key = request.GET.get("category", "").strip()[:50]
     status = request.GET.get("status", "all").strip().lower()
@@ -309,18 +314,18 @@ def cms_works(request):
         return JsonResponse({"error": "invalid_pagination"}, status=400)
 
     limit = min(limit, 50)
-    queryset = legacy_queryset(Work).select_related("category").annotate(
+    queryset = queryset_for(Work).select_related("category").annotate(
         gallery_count=Count("gallery_images", distinct=True),
         video_count=Count("youtube_videos", distinct=True),
     ).prefetch_related(
         Prefetch(
             "gallery_images",
-            queryset=legacy_queryset(WorkImage).only("id", "work_id", "image", "position").order_by("position", "pk"),
+            queryset=queryset_for(WorkImage).only("id", "work_id", "image", "position").order_by("position", "pk"),
             to_attr="cms_gallery_images",
         ),
         Prefetch(
             "youtube_videos",
-            queryset=legacy_queryset(WorkVideo).only("id", "work_id", "thumbnail_url", "position").order_by("position", "pk"),
+            queryset=queryset_for(WorkVideo).only("id", "work_id", "thumbnail_url", "position").order_by("position", "pk"),
             to_attr="cms_videos",
         ),
     )
