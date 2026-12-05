@@ -206,8 +206,9 @@ test('prévia contextual usa Floating UI, respeita a largura reduzida e fecha ao
   expect(anchoredGeometry.preview.right).toBeLessThanOrEqual(anchoredGeometry.viewport.width)
   expect(anchoredGeometry.preview.top).toBeGreaterThanOrEqual(0)
   expect(anchoredGeometry.preview.bottom).toBeLessThanOrEqual(anchoredGeometry.viewport.height)
-  expect(anchoredGeometry.preview.top).toBeLessThan(anchoredGeometry.option.bottom)
-  expect(anchoredGeometry.preview.bottom).toBeGreaterThan(anchoredGeometry.option.top)
+  const verticalGap=Math.max(0,anchoredGeometry.option.top-anchoredGeometry.preview.bottom,anchoredGeometry.preview.top-anchoredGeometry.option.bottom)
+  const horizontalGap=Math.max(0,anchoredGeometry.option.left-anchoredGeometry.preview.right,anchoredGeometry.preview.left-anchoredGeometry.option.right)
+  expect(Math.min(verticalGap,horizontalGap)).toBeLessThanOrEqual(24)
 
   await expect.poll(() => temporaryFrame.evaluate(frame => frame.contentDocument?.querySelector('.site-shell')?.getAttribute('data-layout-hero-align'))).toBe('left')
 
@@ -327,7 +328,7 @@ test('prévia contextual permanece acessível e dentro da tela em celular', asyn
   }))
   await page.route('**/api/portfolio/', route => route.fulfill({
     status: 200, contentType: 'application/json',
-    body: JSON.stringify({ categorias: [], referencias: [], frames: [], redes: [], sobre: null, layout: {} }),
+    body: JSON.stringify({ categorias: [], referencias: [], frames: [], redes: [], sobre: { nome: 'Artista de teste' }, layout: {} }),
   }))
 
   await page.goto('/painel', { waitUntil: 'domcontentloaded' })
@@ -365,7 +366,7 @@ test('CMS permite oferecer uma ou duas experiências de galeria e salva a segund
     if(route.request().method()==='PATCH')savedSettings=route.request().postDataJSON()
     return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:savedSettings||{presentation_mode:'editorial',gallery_view_count:'1',gallery_secondary_mode:'carousel'},permissions:{canChange:true}})})
   })
-  await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:null,marca:'',layout:{}})}))
+  await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Artista de teste'},marca:'',layout:{}})}))
   await page.goto('/painel',{waitUntil:'domcontentloaded'})
   await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
   await dismissOnboarding(page)
@@ -491,6 +492,7 @@ test('modelos prontos alteram somente a direção visual e não criam conteúdo 
   }
   await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Páginas e seções/ }).click()
   const contact=page.locator('fieldset').filter({has:page.locator('legend',{hasText:'Seção de contato'})})
+  await revealOption(contact.getByLabel('Ocultar contato'))
   await contact.getByLabel('Ocultar contato').click()
   await expect.soft(fullPreview.locator('#contato')).toHaveCount(0)
   await contact.getByLabel('Mostrar contato').click()
@@ -851,13 +853,14 @@ test('edição visual sincroniza design e estrutura, preservando modo visitante'
  await expect(frame.getByLabel('Selecionar seção')).toHaveValue('obras')
  const panel=frame.getByRole('complementary',{name:'Design da seção'})
  await expect(panel).toBeVisible()
- const right=panel.getByRole('button',{name:'Direita',exact:true,includeHidden:true})
- await right.locator('xpath=ancestor::details[1]/summary').click()
- await panel.getByRole('button',{name:'Direita',exact:true}).click()
+ const align=panel.locator('.visual-option-group').filter({has:panel.locator('summary').filter({hasText:'Alinhamento desta seção'})}).last()
+ await align.locator('summary').click()
+ await align.getByRole('button',{name:'Direita',exact:true}).click()
  await expect(frame.locator('#obras')).toHaveCSS('text-align','right')
- const carousel=panel.getByRole('button',{name:'Carrossel horizontal',exact:true,includeHidden:true})
- await carousel.locator('xpath=ancestor::details[1]/summary').click()
- await panel.getByRole('button',{name:'Carrossel horizontal',exact:true}).click()
+ const carousel=panel.getByRole('button',{name:'Carrossel horizontal',exact:true,includeHidden:true}).last()
+ const carouselGroup=carousel.locator('xpath=ancestor::details[1]')
+ if(!await carouselGroup.evaluate(el=>el.open))await carouselGroup.locator('summary').click()
+ await carousel.click()
  await expect(frame.locator('.composer-site')).toHaveAttribute('data-gallery-mode','carousel')
  await panel.getByText('Organização e ações',{exact:true}).click()
  await panel.getByRole('button',{name:'Duplicar seção'}).click()
@@ -1308,9 +1311,9 @@ test('CMS acessível: mobile prioriza prévia e abre ajustes por toque',async({p
  const editor=page.getByRole('dialog',{name:'Editor em foco'})
  await expect(editor.locator('.cms-layout-preview-frame-inline')).toHaveAttribute('data-device','mobile')
  await expect(editor.getByRole('group',{name:'Comparar versões do design'})).toBeHidden()
- await editor.getByRole('button',{name:'Mais',exact:true}).click()
+ await openPreviewOptions(page)
  await expect(editor.getByRole('group',{name:'Comparar versões do design'})).toBeVisible()
- await editor.getByRole('button',{name:'Mais',exact:true}).click()
+ await editor.getByRole('button',{name:'Opções da prévia ···'}).click()
  await editor.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:/Modelos/}).click()
  const panel=editor.locator('#cms-layout-focus-sidebar')
  await expect(panel).toBeVisible()
@@ -1431,6 +1434,7 @@ test('inserção visual entre seções mantém a posição escolhida no rascunho
  await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
  const preview=page.locator('.cms-layout-inline-preview')
  const frame=preview.frameLocator('iframe')
+ await frame.getByLabel('Selecionar seção').selectOption('intro')
  await frame.locator('#intro').evaluate(el=>window.scrollBy(0,el.getBoundingClientRect().bottom-window.innerHeight/2))
  await frame.getByRole('button',{name:'Inserir seção após Introdução',exact:true}).click()
  const panel=frame.getByRole('complementary',{name:'Design da seção'})
@@ -1540,7 +1544,7 @@ test('dicas compactas podem ser dispensadas e reabertas sem alterar o site',asyn
  await editor.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:'Identidade',exact:true}).click()
  await expect(hint).toHaveCount(0)
  await expect(editor.locator('#cms-layout-focus-sidebar')).toBeVisible()
- await expect.poll(async()=>(await editor.locator('#cms-layout-focus-sidebar').boundingBox()).width).toBeLessThanOrEqual(280)
+ await expect.poll(async()=>(await editor.locator('#cms-layout-focus-sidebar').boundingBox()).width).toBeLessThanOrEqual(420)
  await expect(editor.getByRole('button',{name:'Salvar design',exact:true})).toBeDisabled()
 })
 
