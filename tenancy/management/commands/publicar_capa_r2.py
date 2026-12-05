@@ -16,6 +16,7 @@ class Command(BaseCommand):
         parser.add_argument("action", choices=["publish", "revoke"])
         parser.add_argument("site_id", type=int)
         parser.add_argument("work_id", type=int)
+        parser.add_argument("--bundle", help="ID do conjunto conferido pelo operador, obrigatório ao publicar.")
         parser.add_argument("--operator", required=True)
         parser.add_argument("--confirm", action="store_true")
 
@@ -45,6 +46,8 @@ class Command(BaseCommand):
         if selection is None or not work.is_active or not work.category.is_active:
             raise CommandError("Publique a obra e selecione uma capa privada do mesmo site.")
         bundle, _, path = selection.original.storage_key.removeprefix(prefix).partition("/")
+        if bundle != options["bundle"]:
+            raise CommandError("Informe em --bundle o ID conferido da seleção privada atual.")
         if not BUNDLE.fullmatch(bundle) or not path.startswith("original/") or not stored_cover_variants(site, {bundle}):
             raise CommandError("Publique as variantes deste conjunto antes de aplicar a capa.")
         TenantPublishedWorkCover.objects.update_or_create(work=work, defaults={"original": selection.original})

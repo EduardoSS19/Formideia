@@ -31,10 +31,13 @@ limites, permissões, armazenamento, revogação, entrega e qualidade no staging
 Vazio por padrão, mantém a resolução de capa legada. A seleção privada no
 CMS fica separada da capa em exibição. Após publicar as variantes do
 conjunto, aplique a capa com
-`python manage.py publicar_capa_r2 publish SITE OBRA --operator USER --confirm`.
+`python manage.py publicar_capa_r2 publish SITE OBRA --bundle CONJUNTO --operator USER --confirm`.
 Uma obra pública só usa a capa aplicada se o hostname estiver configurado e
 houver variante JPEG ou PNG publicada no mesmo site. A ação `revoke` de
-`publicar_capa_r2` restaura a capa legada da obra. Para
+`publicar_capa_r2` restaura a capa legada da obra e remove o vínculo público.
+A revogação das variantes pelo comando de mídia mantém esse vínculo. Se
+as variantes do mesmo conjunto forem republicadas, a capa poderá voltar.
+Para
 rollback global, esvazie `TENANT_PUBLIC_MEDIA_HOST` e redeploy.
 
 Em staging, use dois buckets sem domínio direto ou `r2.dev`, credenciais

@@ -75,15 +75,17 @@ class MediaIntegrationTests(TestCase):
             return json.loads(portfolio_data(request).content)["categorias"][0]["obras"][0]
 
         self.assertEqual(first_work(self.site)["imagem"], legacy)
-        def apply_cover(action):
+        def apply_cover(action, expected=bundle["id"]):
             call_command("publicar_capa_r2", action, self.site.pk, work.pk,
-                         operator=self.admin.username, confirm=True, stdout=StringIO())
+                         operator=self.admin.username, confirm=True, bundle=expected, stdout=StringIO())
 
         with self.assertRaises(CommandError):
             apply_cover("publish")
         service = PublicationService(self.admin,self.site.pk,private=private,public=public)
         keys = service.publish(bundle["id"])
         self.assertEqual(first_work(self.site)["imagem"], legacy)
+        with self.assertRaises(CommandError):
+            apply_cover("publish", "f" * 32)
         apply_cover("publish")
         cover = "https://media.example.test/media/v1/" + next(key for key in keys if key.endswith(".png"))
         result = first_work(self.site)
