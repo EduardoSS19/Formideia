@@ -20,7 +20,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
 from .models import ArtistProfile, BackgroundFrame, Category, Reference, SocialLink, Work
-from .tenant_content import legacy_cms_allowed, legacy_profile, legacy_queryset
+from .tenant_content import legacy_cms_allowed, public_profile, public_queryset
 
 
 from .layout_settings import normalize_layout_settings
@@ -126,6 +126,8 @@ def _work_data(work):
 @require_GET
 @ensure_csrf_cookie
 def portfolio_data(request):
+    if getattr(request, "tenant_portfolio", None) is not None and ("preview_token" in request.GET or "category_preview_token" in request.GET):
+        return JsonResponse({"erro": "Prévia privada indisponível neste domínio."}, status=403)
     preview_work = None
     category_preview = None
     preview_category = None
@@ -137,8 +139,8 @@ def portfolio_data(request):
                 salt="portfolio.category-order-preview",
                 max_age=600,
             )
-            preview_category = legacy_queryset(Category).get(pk=category_preview.get("category"), is_active=True)
-            current_ids = set(legacy_queryset(Work).filter(category=preview_category).values_list("pk", flat=True))
+            preview_category = public_queryset(request, Category).get(pk=category_preview.get("category"), is_active=True)
+            current_ids = set(public_queryset(request, Work).filter(category=preview_category).values_list("pk", flat=True))
             preview_ids = category_preview.get("work_ids")
             if not isinstance(preview_ids, list) or set(preview_ids) != current_ids or len(preview_ids) != len(current_ids):
                 raise ValueError("invalid category order")
@@ -159,21 +161,21 @@ def portfolio_data(request):
             return JsonResponse({"erro": "Este link de prévia expirou. Gere outro pelo painel."}, status=403)
         if preview_payload.get("user") != request.user.pk:
             return JsonResponse({"erro": "Este link de prévia pertence a outro usuário."}, status=403)
-        preview_work = legacy_queryset(Work).filter(pk=preview_payload.get("work")).first()
+        preview_work = public_queryset(request, Work).filter(pk=preview_payload.get("work")).first()
         if not preview_work:
             return JsonResponse({"erro": "A obra desta prévia não existe mais."}, status=404)
 
-    works_queryset = legacy_queryset(Work).filter(is_active=True)
-    categories_queryset = legacy_queryset(Category).filter(is_active=True, works__is_active=True).distinct()
+    works_queryset = public_queryset(request, Work).filter(is_active=True)
+    categories_queryset = public_queryset(request, Category).filter(is_active=True, works__is_active=True).distinct()
     if preview_work:
         # A prévia do CMS é uma página isolada: não mistura a obra selecionada
         # com outras obras da categoria nem com o restante do portfólio.
-        works_queryset = legacy_queryset(Work).filter(pk=preview_work.pk)
-        categories_queryset = legacy_queryset(Category).filter(pk=preview_work.category_id)
+        works_queryset = public_queryset(request, Work).filter(pk=preview_work.pk)
+        categories_queryset = public_queryset(request, Category).filter(pk=preview_work.category_id)
     elif preview_category:
         # A prévia de ordenação deve mostrar somente a categoria reorganizada,
         # e não a página inteira do portfólio.
-        categories_queryset = legacy_queryset(Category).filter(pk=preview_category.pk)
+        categories_queryset = public_queryset(request, Category).filter(pk=preview_category.pk)
 
     categories = categories_queryset.prefetch_related(
         Prefetch(
@@ -181,10 +183,10 @@ def portfolio_data(request):
             queryset=works_queryset.prefetch_related("gallery_images", "youtube_videos"),
         )
     )
-    references = legacy_queryset(Reference).filter(is_active=True).prefetch_related("links")
-    profile = legacy_profile()
-    frames = legacy_queryset(BackgroundFrame).filter(is_active=True)
-    social_links = legacy_queryset(SocialLink).filter(is_active=True)
+    references = public_queryset(request, Reference).filter(is_active=True).prefetch_related("links")
+    profile = public_profile(request)
+    frames = public_queryset(request, BackgroundFrame).filter(is_active=True)
+    social_links = public_queryset(request, SocialLink).filter(is_active=True)
 
     payload = {
             "sobre": (
@@ -204,7 +206,7 @@ def portfolio_data(request):
             ),
             "frames": [_otimizada(frame.image.url, 900, "e_saturation:-35") for frame in frames],
             "marca": _image_url(profile.brand_image, "", 300) if profile and profile.brand_image else "",
-            "layout": normalize_layout_settings(profile.layout_settings if profile else {}, legacy_profile=bool(profile)),
+            "layout": normalize_layout_settings(profile.layout_settings if profile else {}, legacy_profile=bool(profile) and getattr(request, "tenant_portfolio", None) is None),
             "redes": [
                 {"titulo": social.title, "url": social.url}
                 for social in social_links
@@ -240,7 +242,10 @@ def portfolio_data(request):
         payload["preview"] = {"id": preview_work.pk, "titulo": preview_work.title}
     elif category_preview:
         payload["preview"] = {"category": True, "titulo": f"Organização: {preview_category.title}"}
-    return JsonResponse(payload)
+    response = JsonResponse(payload)
+    if getattr(request, "tenant_portfolio", None) is not None or preview_work or preview_category:
+        response["Cache-Control"] = "private, no-store"
+    return response
 
 
 def _contact_quota(key, limit, seconds):
@@ -303,7 +308,7 @@ def contact(request):
     if not mensagem or len(mensagem) > 10000:
         return JsonResponse({"erro": "A mensagem deve ter entre 1 e 10.000 caracteres."}, status=400)
 
-    profile = legacy_profile()
+    profile = public_profile(request)
     if not profile or not profile.contact_email:
         logger.warning("Contato não enviado: e-mail de destino não configurado no perfil.")
         return JsonResponse({"erro": "O contato está temporariamente indisponível."}, status=503)
@@ -389,9 +394,9 @@ def frontend(request):
     if not index_file.is_file():
         raise Http404("Frontend ainda não compilado.")
     html = index_file.read_text(encoding="utf-8")
-    profile = legacy_profile()
+    profile = public_profile(request)
     obra_destaque = (
-        legacy_queryset(Work).filter(
+        public_queryset(request, Work).filter(
             is_share_image=True,
             is_active=True,
             category__is_active=True,
@@ -454,4 +459,7 @@ def frontend(request):
     html = html.replace("</head>", "\n    " + "\n    ".join(tags) + "\n  </head>", 1)
     if '<title>Portfólio</title>' in html:
         html = html.replace('<title>Portfólio</title>', f'<title>{escape(titulo)}</title>', 1)
-    return HttpResponse(html, content_type="text/html; charset=utf-8")
+    response = HttpResponse(html, content_type="text/html; charset=utf-8")
+    if getattr(request, "tenant_portfolio", None) is not None:
+        response["Cache-Control"] = "private, no-store"
+    return response

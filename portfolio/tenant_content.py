@@ -4,6 +4,7 @@ Never use the global model manager or fall back to the first profile in a
 tenant-facing request. A caller must resolve membership before reading or
 writing private content. This module does not enable tenant routing.
 """
+from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 
@@ -73,6 +74,8 @@ class PortfolioContent:
 
 def legacy_profile():
     """The single published site until verified host routing is implemented."""
+    if settings.TENANT_PUBLIC_ROUTING:
+        return ArtistProfile.objects.filter(pk=settings.LEGACY_PORTFOLIO_ID).first()
     return ArtistProfile.objects.order_by("pk").first()
 
 
@@ -119,3 +122,24 @@ def legacy_cms_allowed(user, *, write=False):
     roles = WRITE_ROLES if write else READ_ROLES
     return memberships.filter(account_id=profile.account_id, is_active=True,
                               account__is_active=True, role__in=roles).exists()
+
+
+def public_profile(request):
+    """Only middleware-resolved tenants may select a non-legacy profile."""
+    if getattr(request, "tenant_portfolio", None) is not None:
+        return request.tenant_portfolio
+    return legacy_profile()
+
+
+def public_queryset(request, model):
+    profile = getattr(request, "tenant_portfolio", None)
+    if profile is None:
+        return legacy_queryset(model)
+    content = PortfolioContent(profile.pk)
+    accessors = {
+        Category: content.categories, Work: content.works,
+        WorkImage: content.work_images, WorkVideo: content.work_videos,
+        Reference: content.references, ReferenceLink: content.reference_links,
+        SocialLink: content.social_links, BackgroundFrame: content.background_frames,
+    }
+    return accessors[model]()
