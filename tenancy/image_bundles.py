@@ -1,0 +1,88 @@
+"""Private, quota-accounted image bundles. No HTTP routes or public delivery.
+
+All objects are reserved before any network write. Partial failures retain the
+whole reservation for reconciliation. Keys carry hashes and use explicit site
+namespaces; never share an object's storage quota across unrelated accounts.
+"""
+from hashlib import sha256
+from uuid import uuid4
+
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.files.base import ContentFile
+from django.db import transaction
+from django.db.models import Sum
+
+from portfolio.models import ArtistProfile
+from tenancy.image_pipeline import PIPELINE_VERSION, prepare_image
+from tenancy.media_storage import TenantMediaStorage
+from tenancy.models import ArtistAccount, TenantAsset
+
+
+def _verify_object(backend, key, expected):
+    if backend.size(key) != len(expected):
+        raise ValidationError("Tamanho do objeto não confere.")
+    digest = sha256()
+    size = 0
+    with backend.open(key, "rb") as stream:
+        while True:
+            chunk = stream.read(1024 * 1024)
+            if not chunk:
+                break
+            size += len(chunk)
+            if size > len(expected):
+                raise ValidationError("Tamanho do objeto não confere.")
+            digest.update(chunk)
+    if size != len(expected) or digest.digest() != sha256(expected).digest():
+        raise ValidationError("Integridade do objeto não confere.")
+
+
+class TenantImageBundles(TenantMediaStorage):
+    def save_bundle(self, upload):
+        self._authorize(write=True)
+        backend = self.storage
+        bundle = prepare_image(upload)
+        bundle_id = uuid4().hex
+        root = f"sites/{self.site_id}/bundles/{bundle_id}/"
+        ext = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}[bundle.source_format]
+        original_key = f"{root}original/{bundle.original_sha256}.{ext}"
+        objects = [(original_key, bundle.original)]
+        for item in bundle.renditions:
+            key = (f"{root}renditions/{PIPELINE_VERSION}/"
+                   f"{item.width}x{item.height}-{item.sha256}.{item.extension}")
+            objects.append((key, item.content))
+
+        with transaction.atomic():
+            account_id = ArtistProfile.objects.values_list("account_id", flat=True).get(pk=self.site_id)
+            if account_id is None:
+                raise PermissionDenied("Site without an account.")
+            account = ArtistAccount.objects.select_for_update().get(pk=account_id)
+            self._authorize(write=True)
+            used = TenantAsset.objects.filter(portfolio__account=account).aggregate(total=Sum("size_bytes"))["total"] or 0
+            if account.storage_limit_bytes is not None and used + bundle.total_bytes > account.storage_limit_bytes:
+                raise ValidationError("Limite de armazenamento da conta atingido.", code="storage_quota_exceeded")
+            TenantAsset.objects.bulk_create([
+                TenantAsset(portfolio_id=self.site_id, uploaded_by=self.user,
+                            storage_key=key, size_bytes=len(data))
+                for key, data in objects
+            ])
+        rows = TenantAsset.objects.filter(portfolio_id=self.site_id, storage_key__startswith=root)
+        try:
+            for key, data in objects:
+                self._authorize(write=True)
+                stored = backend.save(key, ContentFile(data))
+                if stored != key:
+                    raise ValidationError("O armazenamento alterou a chave reservada.")
+                _verify_object(backend, key, data)
+            self._authorize(write=True)
+            with transaction.atomic():
+                updated = rows.filter(state=TenantAsset.State.PENDING).update(state=TenantAsset.State.STORED)
+                if updated != len(objects):
+                    raise ValidationError("Registro incompleto do conjunto de mídia.")
+        except Exception:
+            rows.update(state=TenantAsset.State.FAILED)
+            raise
+        # Internal metadata only. Never send original keys or signed URLs to
+        # the public frontend. A separate delivery boundary is required.
+        return {"id": bundle_id, "original_key": original_key,
+                "rendition_keys": [key for key, _ in objects[1:]],
+                "total_bytes": bundle.total_bytes}
