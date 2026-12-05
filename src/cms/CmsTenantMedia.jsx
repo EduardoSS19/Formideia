@@ -22,10 +22,68 @@ async function request(url,options={}){
  if(!response.ok)throw new Error(errors[data.error]||'Não foi possível concluir a operação.')
  return data
 }
-function Thumbnail({item}){
+function Thumbnail({item,alt='Prévia privada da imagem'}){
  const fallback=item.variants.filter(v=>v.format==='jpg'||v.format==='png').sort((a,b)=>Math.max(a.width,a.height)-Math.max(b.width,b.height))[0]
  const modern=item.variants.filter(v=>v.format==='webp').sort((a,b)=>Math.max(a.width,a.height)-Math.max(b.width,b.height))[0]
- return <div className="cms-media-thumb">{fallback&&<picture>{modern&&<source srcSet={modern.url} type="image/webp"/>}<img src={fallback.url} alt="Prévia privada da imagem" loading="lazy" decoding="async"/></picture>}</div>
+ return <div className="cms-media-thumb">{fallback&&<picture>{modern&&<source srcSet={modern.url} type="image/webp"/>}<img src={fallback.url} alt={alt} loading="lazy" decoding="async"/></picture>}</div>
+}
+
+export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit}){
+ const [cover,setCover]=useState(null)
+ const [library,setLibrary]=useState(null)
+ const [busy,setBusy]=useState(false)
+ const [ready,setReady]=useState(false)
+ const [error,setError]=useState('')
+ const [message,setMessage]=useState('')
+ useCmsDraftGuard(false,busy)
+
+ useEffect(()=>{
+  const controller=new AbortController()
+  request(endpoint,{signal:controller.signal}).then(data=>{
+   if(!controller.signal.aborted){setCover(data.cover);setReady(true)}
+  }).catch(err=>{if(!controller.signal.aborted)setError(err.message)})
+  return()=>controller.abort()
+ },[endpoint])
+
+ async function loadLibrary(cursor=null){
+  setBusy(true);setError('')
+  try{
+   const data=await request(libraryEndpoint+(cursor?'?before='+encodeURIComponent(cursor):''))
+   setLibrary(current=>({...data,results:cursor?[...current.results,...data.results]:data.results}))
+  }catch(err){setError(err.message)}finally{setBusy(false)}
+ }
+
+ async function save(bundle){
+  setBusy(true);setError('');setMessage('')
+  try{
+   const data=await request(endpoint,{method:'PATCH',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify({bundle})})
+   setCover(data.cover)
+   setLibrary(null)
+   setMessage(bundle?'Capa privada salva.':'Capa privada desvinculada.')
+  }catch(err){setError(err.message)}finally{setBusy(false)}
+ }
+
+ return <details className="cms-editor-section cms-cover-section cms-editor-collapsible">
+  <summary className="cms-editor-section-heading"><span><h2>Capa privada</h2><p>Selecione uma imagem da biblioteca para preparar a capa da obra.</p></span><span className="cms-editor-collapse-indicator" aria-hidden="true">⌄</span></summary>
+  <div className="cms-cover-controls">
+   <small>A capa pública segue a publicação atual.</small>
+   {cover&&<Thumbnail item={cover} alt="Capa privada selecionada"/>}
+   {ready&&!cover&&<p>Nenhuma capa privada selecionada.</p>}
+   {error&&<p role="alert">{error}</p>}
+   {message&&<p role="status">{message}</p>}
+   {ready&&canEdit&&<div>
+    <button type="button" className="cms-cover-upload" disabled={busy} onClick={()=>library?setLibrary(null):loadLibrary()}>{library?'Fechar biblioteca':'Escolher na biblioteca'}</button>
+    {cover&&<button type="button" className="cms-cover-upload" disabled={busy} onClick={()=>save(null)}>Desvincular capa privada</button>}
+   </div>}
+   {library&&<><div className="cms-media-grid">{library.results.map((item,index)=><article key={item.id} className="cms-media-item">
+    <Thumbnail item={item} alt={'Imagem '+(index+1)+' da biblioteca'}/>
+    <button type="button" className="cms-cover-upload" disabled={busy||cover?.id===item.id} onClick={()=>save(item.id)}>{cover?.id===item.id?'Capa selecionada':'Usar como capa'}</button>
+   </article>)}</div>
+    {!library.results.length&&<p>A biblioteca está vazia. Envie uma imagem na área Mídias.</p>}
+    {library.nextBefore&&<button type="button" className="cms-cover-upload" disabled={busy} onClick={()=>loadLibrary(library.nextBefore)}>Carregar mais</button>}
+   </>}
+  </div>
+ </details>
 }
 export function CmsTenantMedia({site}){
  const endpoint='/api/cms/sites/'+encodeURIComponent(String(site.id))+'/media/library/'

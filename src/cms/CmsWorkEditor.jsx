@@ -117,7 +117,7 @@ function Field({ field, value, categories, onChange, readOnly = false }) {
   )
 }
 
-export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSave, onUploadCover, onLoadGallery, onUploadGalleryImage, onReplaceGalleryImage, onDeleteGalleryImage, onReorderGalleryImages, onLoadVideos, onAddVideo, onUpdateVideo, onDeleteVideo, onReorderVideos, onPreview, onPublish, onDelete, canDelete = false, mediaEnabled = true, readOnly = false }) {
+export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSave, onUploadCover, onLoadGallery, onUploadGalleryImage, onReplaceGalleryImage, onDeleteGalleryImage, onReorderGalleryImages, onLoadVideos, onAddVideo, onUpdateVideo, onDeleteVideo, onReorderVideos, onPreview, onPublish, onDelete, canDelete = false, mediaEnabled = true, coverEditor = null, readOnly = false }) {
   const { confirm, dialogNode } = useCmsConfirm()
   const [form, setForm] = useState(() => ({ ...work, category: String(work.category ?? '') }))
   const [saving, setSaving] = useState(false)
@@ -475,7 +475,8 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
       </header>
       {dirty && <div className="cms-save-state pending" role="status" aria-live="polite"><span className="cms-save-state-dot" />Alterações não salvas. Salve a ficha para atualizar a prévia e manter tudo no portfólio.</div>}
 
-      {!mediaEnabled && <p className="cms-field-help">Envio de arquivos ainda indisponível neste espaço. A ficha aceita uma URL de imagem externa e vídeos do YouTube.</p>}
+      {coverEditor}
+      {!mediaEnabled && !coverEditor && <p className="cms-field-help">Envio de arquivos ainda indisponível neste espaço. A ficha aceita uma URL de imagem externa e vídeos do YouTube.</p>}
       {mediaEnabled && <><details className="cms-editor-section cms-cover-section cms-editor-collapsible">
         <summary className="cms-editor-section-heading"><span><h2>Imagem de capa</h2><p>Esta é a imagem principal que representa a obra na grade do portfólio.</p></span><span className="cms-editor-collapse-indicator" aria-hidden="true">⌄</span></summary>
         <div className="cms-cover-layout">

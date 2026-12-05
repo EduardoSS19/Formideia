@@ -1811,6 +1811,34 @@ test('biblioteca do site selecionado usa apenas os endpoints privados',async({pa
  expect(requests.every(path=>path.startsWith('/api/cms/sites/'))).toBeTruthy()
 })
 
+test('editor do site seleciona e desvincula uma capa privada da biblioteca',async({page})=>{
+ const item={id:'a'.repeat(32),variants:[]}
+ let cover=null
+ await page.route('**/api/cms/sites/',route=>route.fulfill({json:{sites:[{id:21,name:'Site Alfa',account:'Conta A',role:'owner',domains:[]}]}}))
+ await page.route('**/api/cms/sites/21/overview/',route=>route.fulfill({json:{works:{total:1},categoryOptions:[{id:31,key:'arte',title:'Arte'}],permissions:{canEditWork:true,mediaLibraryEnabled:true}}}))
+ await page.route('**/api/cms/sites/21/works/?*',route=>route.fulfill({json:{results:[{id:41,title:'Obra Alfa',category:{title:'Arte'},published:false,media:{images:0,gallery:0,videos:0}}],pagination:{total:1}}}))
+ await page.route('**/api/cms/sites/21/works/41/',route=>route.fulfill({json:{id:41,title:'Obra Alfa',category:31,published:false,position:0}}))
+ await page.route('**/api/cms/sites/21/works/41/videos/',route=>route.fulfill({json:{results:[]}}))
+ await page.route('**/api/cms/sites/21/media/library/',route=>route.fulfill({json:{results:[item],nextBefore:null}}))
+ await page.route('**/api/cms/sites/21/works/41/cover/',route=>{
+  if(route.request().method()==='PATCH'){
+   const {bundle}=route.request().postDataJSON()
+   if(bundle!==null)expect(bundle).toBe(item.id)
+   cover=bundle===null?null:item
+  }
+  return route.fulfill({json:{cover}})
+ })
+ await page.goto('/painel/?workspace=sites&site=21&view=works')
+ await page.getByRole('button',{name:/Editar obra/}).click()
+ await page.getByRole('heading',{name:'Capa privada',exact:true}).click()
+ await page.getByRole('button',{name:'Escolher na biblioteca'}).click()
+ await page.getByRole('button',{name:'Usar como capa'}).click()
+ await expect(page.getByText('Capa privada salva.')).toBeVisible()
+ await page.getByRole('button',{name:'Desvincular capa privada'}).click()
+ await expect(page.getByText('Capa privada desvinculada.')).toBeVisible()
+ expect(cover).toBeNull()
+})
+
 
 test('novo workspace permite buscar e trocar sites sem misturar o conteúdo, também no celular',async({page})=>{
  await page.setViewportSize({width:390,height:844})

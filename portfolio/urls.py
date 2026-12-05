@@ -4,7 +4,7 @@ from django.views.decorators.cache import never_cache
 from functools import wraps
 from .tenant_content import legacy_cms_allowed
 from tenancy.views import site_registry
-from tenancy.media_api import media_library, media_preview
+from tenancy.media_api import media_library, media_preview, work_cover
 from tenancy.private_api import (
     site_overview, site_profile, site_layout, site_layout_history, site_works, site_analytics,
     site_work_detail, site_work_create, site_work_publish, site_work_bulk_publish,
@@ -43,6 +43,7 @@ urlpatterns = [
     path("cms/sites/<int:site_id>/works/create/", site_work_create, name="tenant-work-create"),
     path("cms/sites/<int:site_id>/works/bulk-publish/", site_work_bulk_publish, name="tenant-work-bulk-publish"),
     path("cms/sites/<int:site_id>/works/<int:work_id>/", site_work_detail, name="tenant-work-detail"),
+    path("cms/sites/<int:site_id>/works/<int:work_id>/cover/", work_cover, name="tenant-work-cover"),
     path("cms/sites/<int:site_id>/works/<int:work_id>/publish/", site_work_publish, name="tenant-work-publish"),
     path("cms/sites/<int:site_id>/works/<int:work_id>/videos/", site_work_videos, name="tenant-work-videos"),
     path("cms/sites/<int:site_id>/works/<int:work_id>/videos/<int:video_id>/", site_work_video_update, name="tenant-work-video-update"),

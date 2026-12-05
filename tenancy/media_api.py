@@ -1,22 +1,74 @@
 """Opt-in authenticated private media library. No original download or public URL."""
+import json
 import re
 from django.conf import settings
 from django.core.cache import cache
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import PermissionDenied, RequestDataTooBig, ValidationError
 from django.core.files.storage import storages
+from django.db import transaction
 from django.http import FileResponse, JsonResponse
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_http_methods
 from tenancy.image_bundles import TenantImageBundles
 from tenancy.image_pipeline import MAX_SOURCE_BYTES
-from tenancy.models import TenantAsset
+from portfolio.tenant_content import PortfolioContent
+from tenancy.models import TenantAsset, TenantWorkCover
 from tenancy.private_api import member_site
 from tenancy.publication import BUNDLE, VARIANT, TYPES
 
 
 def enabled():
     return getattr(settings,"TENANT_MEDIA_UPLOADS_ENABLED",False) and "tenant_private" in settings.STORAGES
+
+
+@require_http_methods(["GET", "PATCH"])
+@ensure_csrf_cookie
+@csrf_protect
+@member_site
+def work_cover(request, profile, can_change, work_id):
+    if not enabled():
+        return JsonResponse({"error": "media_not_enabled"}, status=503)
+    works = PortfolioContent(profile.pk).works()
+    if request.method == "GET":
+        if not works.filter(pk=work_id).exists():
+            return JsonResponse({"error": "not_found"}, status=404)
+        prefix = f"sites/{profile.pk}/bundles/"
+        key = TenantWorkCover.objects.filter(
+            work_id=work_id, work__in=works, original__portfolio=profile,
+            original__storage_key__startswith=prefix,
+        ).values_list("original__storage_key", flat=True).first()
+        bundle = key.removeprefix(prefix).partition("/")[0] if key else ""
+        return JsonResponse({"cover": payload(profile, bundle) if BUNDLE.fullmatch(bundle) else None})
+
+    try:
+        if request.content_type != "application/json" or len(request.body) > 1024:
+            raise ValueError
+        data = json.loads(request.body)
+        if not isinstance(data, dict) or set(data) != {"bundle"}:
+            raise ValueError
+        bundle = data["bundle"]
+        if bundle is not None and (not isinstance(bundle, str) or not BUNDLE.fullmatch(bundle)):
+            raise ValueError
+    except (ValueError, RequestDataTooBig):
+        return JsonResponse({"error": "invalid_cover"}, status=400)
+
+    with transaction.atomic():
+        work = works.select_for_update().filter(pk=work_id).first()
+        if work is None:
+            return JsonResponse({"error": "not_found"}, status=404)
+        if bundle is None:
+            TenantWorkCover.objects.filter(work=work).delete()
+            return JsonResponse({"cover": None})
+        prefix = f"sites/{profile.pk}/bundles/{bundle}/original/"
+        original = TenantAsset.objects.select_for_update().filter(
+            portfolio=profile, storage_key__startswith=prefix, state=TenantAsset.State.STORED,
+        ).first()
+        cover = payload(profile, bundle) if original else None
+        if cover is None:
+            return JsonResponse({"error": "not_found"}, status=404)
+        TenantWorkCover.objects.update_or_create(work=work, defaults={"original": original})
+    return JsonResponse({"cover": cover})
 
 
 def payload(profile, bundle):
