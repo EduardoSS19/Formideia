@@ -1443,17 +1443,21 @@
 .cms-layout-focus-mode .cms-layout-form .cms-layout-group-heading p{font-size:12px;line-height:1.5}
 @media(max-width:900px){.cms-layout-focus-mode:not(.cms-model-gallery-open)>.cms-layout-workspace{width:min(400px,calc(100vw - 80px));padding:16px!important}.cms-layout-focus-mode .cms-focus-panel-heading{top:-16px}}
 
-/* Let the canvas show through inactive floating inspectors; keep catalog, keyboard and touch editing solid. */
+/* Auto-hide keeps the active tool and the scroll position intact. Mouse only. */
 @media (hover:hover) and (pointer:fine){
- .cms-layout-focus-mode:not(.cms-model-gallery-open)>.cms-layout-workspace{opacity:1;transition:opacity 140ms ease;}
- .cms-layout-focus-mode:not(.cms-model-gallery-open)>.cms-layout-workspace[data-faded=true]:not(:hover):not(:has(:focus-visible,input:focus,textarea:focus,select:focus,[contenteditable=true]:focus,[data-drag-over=true],.drag-over)){opacity:.2;transition:opacity 220ms ease 180ms;}
- .cms-layout-focus-mode:not(.cms-model-gallery-open)>.cms-layout-workspace:hover,.cms-layout-focus-mode:not(.cms-model-gallery-open)>.cms-layout-workspace:has(:focus-visible,input:focus,textarea:focus,select:focus,[contenteditable=true]:focus){opacity:1;transition:opacity 80ms ease;}
+ .cms-layout-focus-mode:not(.cms-model-gallery-open)>.cms-layout-workspace{opacity:1;visibility:visible;transition:opacity 100ms ease,visibility 0s}
+ .cms-layout-focus-mode:not(.cms-model-gallery-open)>.cms-layout-workspace[data-auto-hidden=true]{opacity:0;visibility:hidden;pointer-events:none;transition:opacity 130ms ease,visibility 0s 130ms}
 }
 @media(prefers-reduced-motion:reduce){.cms-layout-focus-mode>.cms-layout-workspace{transition:none!important}}
-
-/* The rail remains readable while switching tools, including after a rightward exit. */
-.cms-layout-focus-mode:has(>.cms-focus-rail:hover)>.cms-layout-workspace{opacity:1!important;transition:opacity 80ms ease}
-
+.cms-workspace-hint{display:grid;gap:6px;padding:10px 12px;border-left:2px solid var(--cms-focus,#b6c58d);background:var(--cms-panel-2,#252b21);border-radius:6px;color:var(--cms-text);min-width:0}
+.cms-workspace-hint header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cms-workspace-hint header small{font-size:10px;letter-spacing:.08em;color:var(--cms-muted)}
+.cms-workspace-hint strong{font-size:13px;line-height:1.4}
+.cms-workspace-hint p{font-size:12px;line-height:1.5;color:var(--cms-muted);margin:0}
+.cms-workspace-hint button{justify-self:start}
+.cms-workspace-hint header button,.cms-focus-panel-heading .cms-workspace-help-toggle{display:grid;place-items:center;width:32px;min-width:32px;min-height:32px;border:1px solid var(--cms-line,#444a40);border-radius:8px;background:transparent;color:inherit;cursor:pointer}
+.cms-focus-panel-heading .cms-workspace-help-toggle{margin-left:auto}
+@media(pointer:coarse){.cms-workspace-hint header button,.cms-focus-panel-heading .cms-workspace-help-toggle{min-width:44px;min-height:44px}}
 /* Non-focus layout uses the same controls as focus mode; older mobile rules must not hide the toggle. */
 .cms-layout-page .cms-layout-canvas-toolbar.canvas-controls-open>.cms-preview-options-toggle{display:inline-flex!important;visibility:visible}
 .cms-layout-page:not(.cms-layout-focus-mode) .cms-layout-workspace-nav{position:relative;top:auto;z-index:1;scroll-margin-block:18px}
