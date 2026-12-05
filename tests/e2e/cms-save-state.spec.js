@@ -1811,7 +1811,7 @@ test('biblioteca do site selecionado usa apenas os endpoints privados',async({pa
  expect(requests.every(path=>path.startsWith('/api/cms/sites/'))).toBeTruthy()
 })
 
-test('editor do site seleciona e desvincula uma capa privada da biblioteca',async({page})=>{
+test('editor do site seleciona e desvincula uma capa privada da biblioteca',async({page,isMobile})=>{
  const item={id:'a'.repeat(32),variants:[]}
  let cover=null
  await page.route('**/api/cms/sites/',route=>route.fulfill({json:{sites:[{id:21,name:'Site Alfa',account:'Conta A',role:'owner',domains:[]}]}}))
@@ -1829,12 +1829,14 @@ test('editor do site seleciona e desvincula uma capa privada da biblioteca',asyn
   return route.fulfill({json:{cover}})
  })
  await page.goto('/painel/?workspace=sites&site=21&view=works')
- await page.getByRole('button',{name:/Editar obra/}).click()
- await page.getByRole('heading',{name:'Capa privada',exact:true}).click()
- await page.getByRole('button',{name:'Escolher na biblioteca'}).click()
- await page.getByRole('button',{name:'Usar como capa'}).click()
+ const activate=locator=>isMobile?locator.tap():locator.click()
+ await activate(page.getByRole('button',{name:/Editar obra/}))
+ await expect(page.getByLabel('Nome da obra')).toHaveValue('Obra Alfa')
+ await activate(page.locator('summary').filter({hasText:'Capa privada'}))
+ await activate(page.getByRole('button',{name:'Escolher na biblioteca'}))
+ await activate(page.getByRole('button',{name:'Usar como capa'}))
  await expect(page.getByText('Capa privada salva.')).toBeVisible()
- await page.getByRole('button',{name:'Desvincular capa privada'}).click()
+ await activate(page.getByRole('button',{name:'Desvincular capa privada'}))
  await expect(page.getByText('Capa privada desvinculada.')).toBeVisible()
  expect(cover).toBeNull()
 })
