@@ -17,10 +17,13 @@ from django.db.models import Count
 from django.core.paginator import Paginator
 from django.utils import timezone
 from .usage import usage_inventory
+from .cloudinary_usage import get_snapshot, refresh_snapshot, snapshot_key
+from django.core.cache import cache
 
 from portfolio.models import ArtistProfile
 from studio_catalog.models import StudioTemplate
-from tenancy.models import ArtistAccount, ArtistDomain, ArtistMembership
+from tenancy.models import ArtistAccount, ArtistDomain, ArtistMembership, ArtistInvitation
+from .invitations import issue_invitation
 
 
 @require_GET
@@ -37,6 +40,11 @@ def platform_manager(request):
     ).order_by("name", "pk")
     domains = ArtistDomain.objects.select_related("portfolio").order_by("portfolio__name", "pk")
     site_rows, account_usage, totals = usage_inventory()
+    cloud = get_snapshot()
+    for row in site_rows:
+        measured = (cloud or {}).get('sites', {}).get(row['site'].pk)
+        row['cloud_usage'] = measured
+        row['measured_storage_bytes'] = row['storage_bytes'] + (measured['bytes'] if measured else 0)
     # Counts are live database inventory, never estimates from the provider bill.
     query = request.GET.get("q", "").strip()[:120]
     order = request.GET.get("sort", "storage")
@@ -45,7 +53,7 @@ def platform_manager(request):
     rows = [row for row in site_rows if not query or query.casefold() in
             (row["site"].name + " " + (row["account"].name if row["account"] else "")).casefold()]
     if order == "storage":
-        rows.sort(key=lambda row: (-row["storage_bytes"], row["site"].name.casefold(), row["site"].pk))
+        rows.sort(key=lambda row: (-row["measured_storage_bytes"], row["site"].name.casefold(), row["site"].pk))
     elif order == "works":
         rows.sort(key=lambda row: (-row["works"], row["site"].name.casefold(), row["site"].pk))
     else:
@@ -72,7 +80,9 @@ def platform_manager(request):
         "usage_query": query,
         "usage_sort": order,
         "usage_at": timezone.now(),
+        "cloud": cloud,
         "domains": domains[:100],
+        "invitations": ArtistInvitation.objects.select_related("account").order_by("-created_at")[:100],
     })
 
 
@@ -132,3 +142,108 @@ def platform_client_action(request):
     else:
         messages.success(request, "Proprietário vinculado com sucesso. O cliente pode entrar em Meus sites.")
     return redirect("/gestao/#clientes")
+
+
+class InviteManagementForm(forms.Form):
+    operation = forms.ChoiceField(choices=[("invite", "Convidar"), ("new", "Criar e convidar"), ("revoke", "Revogar")])
+    account_id = forms.IntegerField(min_value=1, required=False)
+    invitation_id = forms.IntegerField(min_value=1, required=False)
+    email = forms.EmailField(max_length=254, required=False)
+    role = forms.ChoiceField(choices=ArtistInvitation.Role.choices, required=False)
+    name = forms.CharField(max_length=120, required=False)
+    slug = forms.SlugField(max_length=63, required=False)
+
+    def clean(self):
+        data = super().clean()
+        op = data.get("operation")
+        if op == "revoke":
+            if not data.get("invitation_id"):
+                raise forms.ValidationError("Informe o convite.")
+        elif not data.get("email"):
+            raise forms.ValidationError("Informe o e-mail.")
+        elif op == "new":
+            if not data.get("name") or not data.get("slug"):
+                raise forms.ValidationError("Informe o nome e identificador.")
+        elif not data.get("account_id") or not data.get("role"):
+            raise forms.ValidationError("Escolha conta e permissão.")
+        return data
+
+
+@require_POST
+@never_cache
+@csrf_protect
+@login_required(login_url="studio-login")
+def platform_invitation_action(request):
+    if not request.user.is_active or not request.user.is_superuser:
+        return HttpResponseForbidden("Acesso restrito à gestão da plataforma.")
+    form = InviteManagementForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Revise os campos do convite.")
+        return redirect("/gestao/#convites")
+    data = form.cleaned_data
+    try:
+        if data["operation"] == "revoke":
+            candidate = ArtistInvitation.objects.filter(pk=data["invitation_id"]).first()
+            if not candidate:
+                raise CommandError("Convite não encontrado.")
+            with transaction.atomic():
+                ArtistAccount.objects.select_for_update().get(pk=candidate.account_id)
+                changed = ArtistInvitation.objects.filter(pk=candidate.pk, accepted_at__isnull=True).update(expires_at=timezone.now())
+                if not changed:
+                    raise CommandError("Convite já aceito ou indisponível.")
+            messages.success(request, "Convite revogado.")
+            return redirect("/gestao/#convites")
+        if data["operation"] == "new":
+            from .management.commands.provision_site import validate_site_identity
+            from .invitations import invite_origin
+            from django.db import IntegrityError
+            invite_origin()
+            name, slug = validate_site_identity(data["name"], data["slug"])
+            try:
+                with transaction.atomic():
+                    account = ArtistAccount.objects.create(name=name, slug=slug)
+                    profile = ArtistProfile.objects.create(account=account, name=name, bio="", show_in_partners=False)
+                    ArtistDomain.objects.create(portfolio=profile, subdomain=slug, status=ArtistDomain.Status.PENDING)
+                    LogEntry.objects.create(user=request.user, content_type=ContentType.objects.get_for_model(ArtistAccount),
+                        object_id=str(account.pk), object_repr=str(account)[:200], action_flag=ADDITION,
+                        change_message="Conta criada para convite de proprietário.")
+            except IntegrityError as exc:
+                raise CommandError("Conta ou endereço já existe. Use o convite de conta existente.") from exc
+            role = "owner"
+        else:
+            account = ArtistAccount.objects.filter(pk=data["account_id"], is_active=True).first()
+            if not account:
+                raise CommandError("Conta ativa não encontrada.")
+            role = data["role"]
+        invitation = issue_invitation(account, data["email"], role, request.user)
+        LogEntry.objects.create(user=request.user, content_type=ContentType.objects.get_for_model(ArtistInvitation),
+            object_id=str(invitation.pk), object_repr="Convite de conta", action_flag=ADDITION,
+            change_message=f"Convite emitido para conta #{account.pk}; papel {role}.")
+        messages.success(request, "Convite entregue ao serviço de e-mail. Válido por 72 horas.")
+    except CommandError as exc:
+        messages.error(request, str(exc))
+    except ArtistAccount.DoesNotExist:
+        messages.error(request, "Conta indisponível.")
+    return redirect("/gestao/#convites")
+
+
+@require_POST
+@never_cache
+@csrf_protect
+@login_required(login_url="studio-login")
+def platform_cloudinary_refresh(request):
+    if not request.user.is_active or not request.user.is_superuser:
+        return HttpResponseForbidden("Acesso restrito à gestão da plataforma.")
+    lock = snapshot_key() + ":refresh"
+    # Keep an API cooldown even after failure; repeated clicks must not
+    # exhaust the provider's rate limits.
+    if not cache.add(lock, True, 60):
+        messages.warning(request, "Uma atualização recente está em andamento ou foi solicitada. Tente novamente em um minuto.")
+        return redirect("/gestao/#cloudinary")
+    try:
+        refresh_snapshot()
+    except Exception:
+        messages.error(request, "Não foi possível atualizar o Cloudinary. Confira as credenciais, limites e conectividade. O último inventário válido foi preservado.")
+    else:
+        messages.success(request, "Inventário do Cloudinary atualizado. Nenhum arquivo foi alterado.")
+    return redirect("/gestao/#cloudinary")
