@@ -14,12 +14,13 @@ TENANT_PUBLIC_R2_SECRET_ACCESS_KEY. Nunca use o bucket de originais no Worker.
 Use somente staging até validar credenciais e fluxo. O comando
 `python manage.py publicar_midia_r2 publish SITE BUNDLE --operator USER --confirm`
 reserva a cota adicional, verifica hash, usa escrita condicional e metadados.
-A ação revoke remove exclusivamente cópias públicas, verifica ausência e
-libera reserva. Falhas mantêm reserva; operações interrompidas requerem
-conciliação manual. A revogação do R2 não expurga cache de todos os PoPs:
-TTL 60 s e caches locais existentes; expurgo global e corrida de preenchimento
-de cache precisam de teste antes de produção. Não publicar conteúdo sensível.
-A publicação de um conjunto pode ficar parcialmente visível durante a operação.
+A publicação cria um marcador R2 vazio após verificar todas as variantes.
+Se a resposta de ativação se perder, o conjunto completo e a reserva são
+preservados para revogação explícita. A ação revoke remove e verifica primeiro
+o marcador, depois remove as cópias públicas e libera a reserva. Falhas mantêm
+a reserva. Operações interrompidas requerem conciliação manual.
+O Worker consulta o marcador antes de servir inclusive em cache hit.
+Valide a revogação em staging com o Worker e o escritor desta mesma versão.
 
 Não habilitar rotas de upload em produção nem executar publicação até validar
 limites, permissões, armazenamento, revogação, entrega e qualidade no staging.

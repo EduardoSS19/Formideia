@@ -17,6 +17,7 @@ from tenancy.image_pipeline import MAX_RENDITION_BYTES
 BUNDLE = re.compile(r"[a-f0-9]{32}")
 VARIANT = re.compile(r"([1-9][0-9]{0,3})x([1-9][0-9]{0,3})-([a-f0-9]{64})\.(webp|jpg|png)")
 TYPES = {"webp":"image/webp","jpg":"image/jpeg","png":"image/png"}
+PUBLICATION_MARKER = "_published"
 
 
 def require_operator(user):
@@ -89,6 +90,14 @@ class PublishedR2:
             raise
         raise ValidationError("Exclusão pública não confirmada.")
 
+    def activate(self, root, site, names):
+        self.client.put_object(
+            Bucket=self.bucket, Key=root + PUBLICATION_MARKER, Body=b"",
+            Metadata={"visibility": "published", "account_id": str(site.account_id),
+                      "site_id": str(site.pk), "variants": ",".join(sorted(names))},
+            IfNoneMatch="*",
+        )
+
 
 class PublicationService:
     def __init__(self, user, site_id, *, private=None, public=None):
@@ -115,6 +124,7 @@ class PublicationService:
             TenantAsset.objects.bulk_create([TenantAsset(portfolio=site, uploaded_by=self.user,
                 storage_key=public_root+name, size_bytes=row.size_bytes) for row,name,_,_ in sources])
         verified_keys = []
+        activation_attempted = False
         try:
             for row, name, digest, ext in sources:
                 require_operator(self.user)
@@ -125,19 +135,23 @@ class PublicationService:
                 self.public.put(public_root+name, data, {"visibility":"published",
                     "account_id":str(site.account_id),"site_id":str(site.pk),"sha256":digest}, TYPES[ext])
                 verified_keys.append(public_root+name)
+            # The Worker ignores every rendition until the whole bundle is verified.
+            activation_attempted = True
+            self.public.activate(public_root, site, [name for _, name, _, _ in sources])
             with transaction.atomic():
                 changed = existing.filter(state=TenantAsset.State.PENDING).update(state=TenantAsset.State.STORED)
                 if changed != len(sources):
                     raise ValidationError("Registro de publicação inconsistente.")
         except Exception:
-            # Explicitly approved files may be visible during a partial write.
-            # Remove only confirmed writes; unknown/colliding keys require
-            # reconciliation. Never delete an object just because put failed.
-            for key in verified_keys:
-                try:
-                    self.public.remove(key)
-                except Exception:
-                    pass
+            # Activation can succeed at R2 even if the client loses its response.
+            # Retain that complete bundle for explicit revocation. Before
+            # activation, only compensate confirmed writes.
+            if not activation_attempted:
+                for key in verified_keys:
+                    try:
+                        self.public.remove(key)
+                    except Exception:
+                        pass
             existing.update(state=TenantAsset.State.FAILED)
             raise
         return [public_root+name for _,name,_,_ in sources]
@@ -156,6 +170,8 @@ class PublicationService:
                 raise ValidationError("Chave pública inválida.")
             rows.update(state=TenantAsset.State.PENDING)
         try:
+            if keys:
+                self.public.remove(root + PUBLICATION_MARKER)
             for key in keys:
                 self.public.remove(key)
         except Exception:

@@ -37,7 +37,7 @@ def _verify_object(backend, key, expected):
 
 
 class TenantImageBundles(TenantMediaStorage):
-    def save_bundle(self, upload):
+    def save_bundle(self, upload, *, require_quota=False):
         self._authorize(write=True)
         backend = self.storage
         bundle = prepare_image(upload)
@@ -57,6 +57,9 @@ class TenantImageBundles(TenantMediaStorage):
                 raise PermissionDenied("Site without an account.")
             account = ArtistAccount.objects.select_for_update().get(pk=account_id)
             self._authorize(write=True)
+            if require_quota and account.storage_limit_bytes is None:
+                raise ValidationError("Configure a cota de armazenamento da conta.",
+                                      code="storage_quota_not_configured")
             used = TenantAsset.objects.filter(portfolio__account=account).aggregate(total=Sum("size_bytes"))["total"] or 0
             if account.storage_limit_bytes is not None and used + bundle.total_bytes > account.storage_limit_bytes:
                 raise ValidationError("Limite de armazenamento da conta atingido.", code="storage_quota_exceeded")

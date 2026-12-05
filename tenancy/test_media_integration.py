@@ -17,12 +17,18 @@ from tenancy.usage import usage_inventory
 class FakePublished:
     def __init__(self):
         self.objects={}
+        self.active=set()
     def put(self,key,data,metadata,content_type):
         if key in self.objects:
             raise ValueError("already exists")
         self.objects[key]=(data,metadata,content_type)
     def remove(self,key):
+        self.active.discard(key)
         self.objects.pop(key,None)
+    def activate(self,root,site,names):
+        if {root+name for name in names} != set(self.objects):
+            raise ValueError("incomplete publication")
+        self.active.add(root+"_published")
 
 
 class MediaIntegrationTests(TestCase):
@@ -59,6 +65,7 @@ class MediaIntegrationTests(TestCase):
         self.assertFalse(public.objects)
         ArtistAccount.objects.filter(pk=self.account.pk).update(storage_limit_bytes=1000000)
         keys=service.publish(bundle["id"])
+        self.assertEqual(public.active, {keys[0].rsplit("/",1)[0]+"/_published"})
         self.assertEqual(len(keys),2)
         self.assertTrue(all("original" not in key and key.startswith(f"accounts/{self.account.pk}/sites/{self.site.pk}/") for key in keys))
         self.assertTrue(all(x[1]["visibility"]=="published" for x in public.objects.values()))
@@ -70,6 +77,7 @@ class MediaIntegrationTests(TestCase):
             service.publish(bundle["id"])
         self.assertEqual(service.revoke(bundle["id"]),2)
         self.assertFalse(public.objects)
+        self.assertFalse(public.active)
         self.assertTrue(private.exists(bundle["original_key"]))
         self.assertEqual(TenantAsset.objects.filter(portfolio=self.site).count(),3)
 
@@ -88,8 +96,38 @@ class MediaIntegrationTests(TestCase):
             service.publish(bundle["id"])
         self.assertEqual(TenantAsset.objects.filter(portfolio=self.site,state="failed").count(),2)
         self.assertFalse(public.objects)
+        self.assertFalse(public.active)
         self.assertEqual(service.revoke(bundle["id"]),2)
         self.assertTrue(private.exists(bundle["original_key"]))
+
+    def test_ambiguous_activation_keeps_complete_bundle_until_revocation(self):
+        private=InMemoryStorage()
+        public=FakePublished()
+        bundle=self.bundle(private)
+        activate=public.activate
+
+        def activate_then_timeout(root,site,names):
+            activate(root,site,names)
+            raise TimeoutError("activation response lost")
+
+        public.activate=activate_then_timeout
+        service=PublicationService(self.admin,self.site.pk,private=private,public=public)
+        with self.assertRaises(TimeoutError):
+            service.publish(bundle["id"])
+        self.assertEqual(len(public.objects),2)
+        self.assertTrue(public.active)
+        self.assertEqual(TenantAsset.objects.filter(portfolio=self.site,state="failed").count(),2)
+        self.assertEqual(service.revoke(bundle["id"]),2)
+        self.assertFalse(public.active)
+        self.assertFalse(public.objects)
+
+    def test_bundle_can_require_configured_quota_before_any_write(self):
+        backend=InMemoryStorage()
+        ArtistAccount.objects.filter(pk=self.account.pk).update(storage_limit_bytes=None)
+        bundles=TenantImageBundles(self.owner,self.site.pk,storage=backend)
+        with self.assertRaisesMessage(ValidationError,"Configure a cota"):
+            bundles.save_bundle(BytesIO(self.image()),require_quota=True)
+        self.assertFalse(TenantAsset.objects.filter(portfolio=self.site).exists())
 
     @override_settings(TENANT_MEDIA_UPLOADS_ENABLED=True,STORAGES={
         "default":{"BACKEND":"django.core.files.storage.InMemoryStorage"},
@@ -110,12 +148,12 @@ class MediaIntegrationTests(TestCase):
         response=self.client.get(preview)
         self.assertEqual(response.status_code,200)
         self.assertIn("no-store",response["Cache-Control"])
-        response.close()
+        self.assertEqual(len(b"".join(response.streaming_content)),int(response["Content-Length"]))
         self.client.force_login(self.viewer)
         self.assertEqual(self.client.post(url).status_code,403)
         response=self.client.get(preview)
         self.assertEqual(response.status_code,200)
-        response.close()
+        self.assertEqual(len(b"".join(response.streaming_content)),int(response["Content-Length"]))
         self.client.force_login(self.outsider)
         self.assertEqual(self.client.get(preview).status_code,404)
         self.assertEqual(self.client.get(url).status_code,404)

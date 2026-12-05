@@ -6,7 +6,6 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.storage import storages
 from django.http import FileResponse, JsonResponse
 from django.urls import reverse
-from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_http_methods
 from tenancy.image_bundles import TenantImageBundles
@@ -32,7 +31,10 @@ def payload(profile, bundle):
     for row in rows:
         if row == original[0]:
             continue
-        name=row.storage_key.removeprefix(prefix+"renditions/v1/")
+        rendition_prefix=prefix+"renditions/v1/"
+        if not row.storage_key.startswith(rendition_prefix):
+            return None
+        name=row.storage_key.removeprefix(rendition_prefix)
         match=VARIANT.fullmatch(name)
         if not match:
             return None
@@ -87,11 +89,12 @@ def media_library(request, profile, can_change):
     if count>6:
         return JsonResponse({"error":"upload_rate_limit"},status=429)
     try:
-        result=TenantImageBundles(request.user,profile.pk).save_bundle(image)
+        result=TenantImageBundles(request.user,profile.pk).save_bundle(image,require_quota=True)
     except PermissionDenied:
         return JsonResponse({"error":"site_not_found"},status=404)
     except ValidationError as exc:
-        return JsonResponse({"error":exc.code or "invalid_image"},status=400)
+        status=409 if exc.code=="storage_quota_not_configured" else 400
+        return JsonResponse({"error":exc.code or "invalid_image"},status=status)
     except Exception:
         return JsonResponse({"error":"storage_unavailable"},status=503)
     return JsonResponse(payload(profile,result["id"]),status=201)

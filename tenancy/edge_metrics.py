@@ -39,7 +39,7 @@ def query_day(account, dataset, token, day, *, opener=None):
  WHERE timestamp >= toDateTime('{day.isoformat()} 00:00:00')
  AND timestamp < toDateTime('{end.isoformat()} 00:00:00')
  AND blob3 = 'public' AND blob4 = 'offered_v1'
- GROUP BY blob1, blob2 LIMIT 501"""
+ GROUP BY blob1, blob2 LIMIT 501 FORMAT JSON"""
     req=Request(f"https://api.cloudflare.com/client/v4/accounts/{account}/analytics_engine/sql",
         data=sql.encode(),headers={"Authorization":"Bearer "+token,"Content-Type":"text/plain","Accept":"application/json"},method="POST")
     with (opener or build_opener(NoRedirect())).open(req,timeout=30) as response:

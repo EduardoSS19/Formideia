@@ -18,7 +18,7 @@ class EdgeMetricTests(SimpleTestCase):
         self.assertEqual(result,[{"account_id":2,"site_id":7,"day":day.isoformat(),"channel":"public","quality":"estimated","bytes_delivered":1200,"requests":10,"cache_hits":8}])
         req=opener.open.call_args.args[0]
         self.assertIn(b"_sample_interval",req.data)
-        self.assertIn(b"LIMIT 501",req.data)
+        self.assertIn(b"LIMIT 501 FORMAT JSON",req.data)
         self.assertEqual(req.full_url,"https://api.cloudflare.com/client/v4/accounts/"+"a"*32+"/analytics_engine/sql")
 
     def test_invalid_config_incomplete_response_and_fresh_day(self):
