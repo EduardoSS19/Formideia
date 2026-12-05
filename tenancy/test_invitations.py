@@ -1,0 +1,88 @@
+from django.contrib.auth import get_user_model
+from django.core import mail
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+from portfolio.models import ArtistProfile
+from tenancy.models import ArtistAccount, ArtistInvitation, ArtistMembership
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", DEFAULT_FROM_EMAIL="studio@example.test", STUDIO_PASSWORD_RESET_ORIGIN="https://studio.example.test")
+class InvitationTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.admin = User.objects.create_superuser("invite-admin","admin@example.test","test-password")
+        cls.existing = User.objects.create_user("invite-existing","existing@example.test","test-password")
+        cls.other = User.objects.create_user("invite-other","other@example.test","test-password")
+        cls.account = ArtistAccount.objects.create(name="Conta",slug="invite-test")
+        ArtistProfile.objects.create(account=cls.account,name="Site",bio="")
+        cls.action = reverse("platform-invitation-action")
+        cls.accept = reverse("studio-invite-accept")
+
+    def issue(self,email,role="editor"):
+        self.client.force_login(self.admin)
+        response = self.client.post(self.action,{"operation":"invite","account_id":self.account.pk,"email":email,"role":role})
+        self.assertEqual(response.status_code,302)
+        return next(line for line in mail.outbox[-1].body.splitlines() if line.startswith("https://")).removeprefix("https://studio.example.test")
+
+    def test_new_user_accepts_once_without_global_privileges(self):
+        url = self.issue("new@example.test","owner")
+        invitation = ArtistInvitation.objects.get(email="new@example.test")
+        self.assertNotIn(invitation.token_hash,url)
+        self.client.logout()
+        self.assertRedirects(self.client.get(url),self.accept)
+        self.assertFalse(ArtistMembership.objects.filter(account=self.account).exists())
+        response = self.client.post(self.accept,{"username":"new-client","password1":"A-strong-client-Password-123!","password2":"A-strong-client-Password-123!"})
+        self.assertEqual(response.status_code,302,response.content)
+        user = get_user_model().objects.get(username="new-client")
+        self.assertEqual(user.email,"new@example.test")
+        self.assertFalse(user.is_staff)
+        self.assertFalse(user.is_superuser)
+        self.assertEqual(ArtistMembership.objects.get(account=self.account,user=user).role,"owner")
+        self.client.get(url)
+        self.assertContains(self.client.get(self.accept),"Convite indisponível")
+        self.assertEqual(ArtistMembership.objects.filter(account=self.account).count(),1)
+
+    def test_existing_user_requires_matching_authenticated_account(self):
+        url = self.issue(self.existing.email)
+        self.client.force_login(self.other)
+        self.client.get(url)
+        self.client.post(self.accept)
+        self.assertFalse(ArtistMembership.objects.filter(account=self.account).exists())
+        self.client.logout()
+        self.client.get(url)
+        self.client.post(self.accept,{"username":"imposter","password1":"A-strong-client-Password-123!","password2":"A-strong-client-Password-123!"})
+        self.assertFalse(get_user_model().objects.filter(username="imposter").exists())
+        self.client.force_login(self.existing)
+        self.client.get(url)
+        self.assertEqual(self.client.post(self.accept).status_code,302)
+        self.assertEqual(ArtistMembership.objects.get(account=self.account,user=self.existing).role,"editor")
+
+    def test_resend_revokes_old_link_and_operator_can_revoke(self):
+        old = self.issue("resend@example.test")
+        new = self.issue("resend@example.test")
+        self.assertNotEqual(old,new)
+        self.client.logout()
+        self.client.get(old)
+        self.assertContains(self.client.get(self.accept),"Convite indisponível")
+        self.client.force_login(self.admin)
+        invitation = ArtistInvitation.objects.get(email="resend@example.test")
+        self.client.post(self.action,{"operation":"revoke","invitation_id":invitation.pk})
+        self.client.logout()
+        self.client.get(new)
+        self.assertContains(self.client.get(self.accept),"Convite indisponível")
+
+    def test_provision_and_invite_without_existing_user(self):
+        self.client.force_login(self.admin)
+        response=self.client.post(self.action,{"operation":"new","name":"Novo cliente","slug":"new-invite","email":"brand-new@example.test"})
+        self.assertEqual(response.status_code,302)
+        account=ArtistAccount.objects.get(slug="new-invite")
+        self.assertEqual(account.portfolios.count(),1)
+        self.assertEqual(account.invitations.get().role,"owner")
+        self.assertFalse(account.memberships.exists())
+        self.assertEqual(account.portfolios.get().domains.get().status,"pending")
+        self.assertEqual(len(mail.outbox),1)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.post(self.action,{"operation":"new","name":"Unauthorized","slug":"forbidden","email":"bad@example.test"}).status_code,403)
+        self.assertFalse(ArtistAccount.objects.filter(slug="forbidden").exists())
