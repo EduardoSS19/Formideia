@@ -89,3 +89,31 @@ class TenantMediaStorageTests(TestCase):
         with self.assertRaises(ValidationError):
             a.save_image(ContentFile(stream.getvalue(), name="animated.png"))
         backend.save.assert_not_called()
+
+    def test_usage_and_account_quota_cover_all_sites(self):
+        from tenancy.models import TenantAsset
+        sibling = ArtistProfile.objects.create(account=self.a.account, name="Sibling", bio="")
+        key = self.scope(self.owner, self.a).save_image(self.image())
+        asset = TenantAsset.objects.get(storage_key=key)
+        self.assertEqual(asset.size_bytes, self.backend.size(key))
+        self.assertEqual(asset.state, TenantAsset.State.STORED)
+        self.assertEqual(asset.uploaded_by_id, self.owner.pk)
+        ArtistAccount.objects.filter(pk=self.a.account_id).update(storage_limit_bytes=asset.size_bytes)
+        with self.assertRaises(ValidationError):
+            self.scope(self.owner, sibling).save_image(self.image())
+        self.assertEqual(TenantAsset.objects.filter(portfolio__account_id=self.a.account_id).count(), 1)
+        self.scope(self.other, self.b).save_image(self.image())
+        self.assertEqual(TenantAsset.objects.count(), 2)
+
+    def test_failed_write_reserves_capacity_for_reconciliation(self):
+        from tenancy.models import TenantAsset
+        backend = Mock()
+        backend.save.side_effect = OSError("storage unavailable")
+        a = TenantMediaStorage(self.owner, self.a.pk, storage=backend)
+        with self.assertRaises(OSError):
+            a.save_image(self.image())
+        asset = TenantAsset.objects.get(portfolio=self.a)
+        self.assertEqual(asset.state, TenantAsset.State.FAILED)
+        with self.assertRaises(PermissionDenied):
+            a.open_image(asset.storage_key)
+        backend.open.assert_not_called()
