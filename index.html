@@ -9,7 +9,7 @@
     <script>
       (function (w, d, s, l, i) {
         var params = new URLSearchParams(w.location.search)
-        if (params.has('preview_token') || params.get('grade-debug') === '1') return
+        if (params.has('preview_token') || params.has('category_preview_token') || params.has('layout_preview') || params.has('tenant_preview') || params.get('grade-debug') === '1' || /^\/(painel|studio|gestao|conta)(\/|$)/.test(w.location.pathname) || !['www.lulibecker.com.br','lulibecker.com.br'].includes(w.location.hostname)) return
         w[l] = w[l] || []
         w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' })
         var firstScript = d.getElementsByTagName(s)[0]
@@ -23,17 +23,6 @@
     <!-- End Google Tag Manager -->
   </head>
   <body>
-    <!-- Google Tag Manager (noscript) -->
-    <noscript>
-      <iframe
-        src="https://www.googletagmanager.com/ns.html?id=GTM-5ZQX38KB"
-        height="0"
-        width="0"
-        style="display:none;visibility:hidden"
-        title="Google Tag Manager"
-      ></iframe>
-    </noscript>
-    <!-- End Google Tag Manager (noscript) -->
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
