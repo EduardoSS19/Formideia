@@ -26,7 +26,7 @@ MIGRATE_FROM = [
 ]
 MIGRATE_TO = [
     ("portfolio", "0024_category_scoped_key"),
-    ("tenancy", "0004_primary_domain_constraint"),
+    ("tenancy", "0005_tenant_asset_inventory"),
 ]
 
 
@@ -72,6 +72,7 @@ def main():
     CategoryAfter = new_apps.get_model("portfolio", "Category")
     WorkAfter = new_apps.get_model("portfolio", "Work")
     AccountAfter = new_apps.get_model("tenancy", "ArtistAccount")
+    AssetAfter = new_apps.get_model("tenancy", "TenantAsset")
 
     migrated_profile = ProfileAfter.objects.get(pk=profile_id)
     migrated_category = CategoryAfter.objects.get(pk=category_id)
@@ -86,6 +87,8 @@ def main():
     assert migrated_profile.contact_email == "luli@example.com"
     assert account.name == "Luli Becker"
     assert account.slug == "luli-becker"
+    assert account.storage_limit_bytes is None
+    assert not AssetAfter.objects.exists()
 
     assert migrated_category.title == "Pintura"
     assert migrated_category.key == "pintura"
