@@ -25,7 +25,7 @@ async function load(url,signal){
 function SiteMark({site,size='normal'}){return <span className={'cms-site-mark '+size} aria-hidden="true">{initials(site.name)}</span>}
 function DomainState({site}){
  const domain=site.domains?.find(d=>d.hostname&&d.status==='active')||site.domains?.find(d=>d.hostname)
- return <div className="cms-site-domain"><WorkspaceIcon name="globe" size={15}/><span>{domain?.hostname||'Domínio ainda não configurado'}</span></div>
+ return <div className="cms-site-domain"><WorkspaceIcon name="globe" size={15}/><span>{site.publicHostname||domain?.hostname||(site.publicUrl?'Endereço atual do site':'Domínio ainda não configurado')}</span></div>
 }
 function SiteSwitcher({site,sites}){
  const ref=useRef(null)
@@ -43,7 +43,7 @@ function Overview({site,overview}){
  <section className="cms-workspace-domain-panel"><div><h2>Endereço do site</h2><DomainState site={site}/><p>Uploads privados e novos domínios estão em preparação.</p></div>{site.publicUrl&&<a href={site.publicUrl} target="_blank" rel="noreferrer">Ver site <WorkspaceIcon name="external" size={16}/></a>}</section></div>
 }
 function SelectedWorkspace({site,sites,view,canUseLegacy}){
- const [overview,setOverview]=useState(null),[error,setError]=useState(''),[revision,setRevision]=useState(0),[menuOpen,setMenuOpen]=useState(true)
+ const [overview,setOverview]=useState(null),[error,setError]=useState(''),[revision,setRevision]=useState(0),[menuOpen,setMenuOpen]=useState(()=>!window.matchMedia('(max-width: 760px)').matches)
  const draftRegistry=useRef(new Map())
  const {confirm,dialogNode}=useCmsConfirm()
  const refresh=useCallback(()=>setRevision(value=>value+1),[])
@@ -58,10 +58,10 @@ export function CmsTenantWorkspace(){
  const [sites,setSites]=useState(null),[error,setError]=useState(null),[query,setQuery]=useState(''),[canUseLegacy,setCanUseLegacy]=useState(false)
  const params=new URLSearchParams(window.location.search)
  const selected=params.get('site')
- const view=Object.hasOwn(views,params.get('view'))?params.get('view'):'overview'
+ const view=Object.prototype.hasOwnProperty.call(views,params.get('view'))?params.get('view'):'overview'
  useEffect(()=>{const controller=new AbortController();load('/api/cms/sites/',controller.signal).then(data=>{if(!controller.signal.aborted){setSites(Array.isArray(data.sites)?data.sites:[]);setCanUseLegacy(data.canUseLegacy===true)}}).catch(err=>{if(!controller.signal.aborted)setError(err)});return()=>controller.abort()},[])
  const site=sites?.find(item=>String(item.id)===selected)
  if(site)return <SelectedWorkspace key={site.id} site={site} sites={sites} view={view} canUseLegacy={canUseLegacy}/>
- const visible=(sites||[]).filter(item=>[item.name,item.account,...(item.domains||[]).map(d=>d.hostname)].filter(Boolean).join(' ').toLocaleLowerCase('pt-BR').includes(query.trim().toLocaleLowerCase('pt-BR')))
+ const visible=(sites||[]).filter(item=>[item.name,item.account,item.publicHostname,...(item.domains||[]).map(d=>d.hostname)].filter(Boolean).join(' ').toLocaleLowerCase('pt-BR').includes(query.trim().toLocaleLowerCase('pt-BR')))
  return <main className="cms-tenant-picker cms-workspace-picker"><header className="cms-picker-top"><a href={base} className="cms-picker-brand"><span>S<span>.</span></span><strong>Studio</strong></a><a className="cms-picker-account" href="/conta/"><WorkspaceIcon name="profile"/> Minha conta <WorkspaceIcon name="external" size={15}/></a></header><div className="cms-picker-body"><section className="cms-picker-intro"><div><p className="cms-eyebrow">SEU ESTÚDIO</p><h1>Meus sites<span>.</span></h1><p>Todos os seus espaços digitais, organizados em um só lugar.</p></div>{sites&&<span className="cms-picker-total"><strong>{sites.length}</strong> {sites.length===1?'site vinculado':'sites vinculados'}</span>}</section>{error?<div className="cms-picker-empty"><p role="alert">{error.message}</p>{error.status===401&&<a className="cms-primary-button" href={'/entrar/?next='+encodeURIComponent(base)}>Entrar</a>}</div>:!sites?<p role="status">Carregando sites…</p>:selected?<div className="cms-picker-empty" role="alert">Site indisponível ou sem permissão. <a href={base}>Voltar aos meus sites</a></div>:!sites.length?<div className="cms-picker-empty"><WorkspaceIcon name="design" size={32}/><h2>Seu primeiro site começa aqui.</h2><p>Nenhum site vinculado à sua conta. Solicite um convite à equipe da plataforma.</p></div>:<><div className="cms-picker-tools"><h2>Seus espaços</h2><label className="cms-picker-search"><WorkspaceIcon name="search"/><input aria-label="Buscar sites" placeholder="Buscar por nome ou domínio" value={query} onChange={e=>setQuery(e.target.value)}/></label></div><div className="cms-tenant-site-list cms-workspace-site-grid">{visible.map(item=><a key={item.id} className="cms-workspace-site-card" href={siteUrl(item.id)}><div className="cms-site-card-cover"><SiteMark site={item} size="large"/><span className="cms-site-role">{labels[item.role]||item.role}</span><span className="cms-site-cover-decoration" aria-hidden="true"/></div><div className="cms-site-card-body"><small>{item.account}</small><strong>{item.name}</strong><DomainState site={item}/><span className="cms-site-card-action">Abrir espaço <WorkspaceIcon name="external" size={18}/></span></div></a>)}</div>{!visible.length&&<p role="status">Nenhum site encontrado para essa busca.</p>}</>}<footer className="cms-picker-footer"><span>Studio / Espaço de trabalho</span>{canUseLegacy&&<a href="/painel/">Painel legado</a>}</footer></div></main>
 }
