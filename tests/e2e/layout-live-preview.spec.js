@@ -914,3 +914,36 @@ test('modelos fotográficos usam fundos reais com possibilidade de desativar',as
  await page.goto('/?layout_preview=1&studio_demo=signal-console',{waitUntil:'domcontentloaded'})
  await expect(page.locator('.modular-hero')).toHaveAttribute('data-hero-backdrop','none')
 })
+
+
+test('Fólio mantém a página dentro da galeria durante a virada nos dois sentidos',async({page})=>{
+ await page.setViewportSize({width:1440,height:900})
+ await page.emulateMedia({reducedMotion:'no-preference'})
+ await page.goto('/?layout_preview=1&studio_demo=folio',{waitUntil:'domcontentloaded'})
+ const book=page.locator('.experience-book').first()
+ await expect(book).toBeVisible()
+ const verifyTurn=async()=>{
+  const article=book.locator('.experience-scene > .modular-work')
+  await expect(article).toBeVisible()
+  const violations=await article.evaluate(el=>{
+   const animation=el.getAnimations().find(item=>item.animationName?.startsWith('experience-page-'))
+   if(!animation)return ['page-turn animation missing']
+   animation.pause()
+   const duration=Number(animation.effect.getTiming().duration)
+   const errors=[]
+   for(const fraction of [0,.1,.25,.5,.75,.9,1]){
+    animation.currentTime=duration*fraction
+    const r=el.getBoundingClientRect(),stage=el.parentElement.getBoundingClientRect()
+    if(r.left<stage.left-2||r.right>stage.right+2)errors.push({fraction,left:r.left,right:r.right,stageLeft:stage.left,stageRight:stage.right})
+   }
+   animation.finish()
+   return errors
+  })
+  expect(violations).toEqual([])
+ }
+ await verifyTurn()
+ await book.getByRole('button',{name:/Próxima página/}).click()
+ await verifyTurn()
+ await book.getByRole('button',{name:/Página anterior/}).click()
+ await verifyTurn()
+})
