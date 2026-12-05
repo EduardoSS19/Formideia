@@ -587,6 +587,7 @@ test('modal de hover representa o viewport desktop sem capturar interação', as
   await page.getByRole('button',{name:/Voltar ao dashboard/}).click()
   await page.getByRole('navigation', { name: 'Seções de aparência' }).getByRole('button', { name: /Composição/ }).click()
   const composition = page.locator('.cms-layout-field-group').first()
+  await composition.locator('.cms-layout-field-toggle').first().click()
   await composition.locator('.cms-layout-option').first().hover()
   const modal = page.locator('.cms-layout-hover-preview-floating')
   await expect(modal).toBeVisible()
@@ -618,14 +619,14 @@ test('iframe completo mantém o menu limitado ao viewport do dispositivo', async
     const url = new URL(route.request().url())
     if (url.pathname.endsWith('/api/cms/layout/')) {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-        settings: {}, permissions: { canView: true, canChange: true },
+        settings: {navigation_mode:'curtain'}, permissions: { canView: true, canChange: true },
       }) })
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results: [] }) })
   })
   await page.route('**/api/portfolio/**', route => route.fulfill({
     status: 200, contentType: 'application/json',
-    body: JSON.stringify({ categorias: [], referencias: [], frames: [], redes: [], sobre: { nome: 'Luli' }, layout: {} }),
+    body: JSON.stringify({ categorias: [], referencias: [], frames: [], redes: [], sobre: { nome: 'Luli',bio:'Artista visual' }, layout: {navigation_mode:'curtain'} }),
   }))
   await page.goto('/painel', { waitUntil: 'domcontentloaded' })
   await page.locator('.cms-nav').getByRole('button', { name: /Design do site/ }).click()
@@ -678,7 +679,7 @@ test('o editor de conteúdo fica na área Páginas e seções integrada ao Layou
   await expect(page.locator('.cms-layout-section-library')).toHaveCount(0)
   await page.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:/Páginas e seções/}).click()
   await expect(page.locator('.cms-pages-workspace')).toBeVisible()
-  await expect(page.locator('.cms-pages-tree-sections')).toContainText('Abertura')
+  await expect(page.locator('.cms-pages-tree-sections')).toContainText('Meu portfólio')
   await page.locator('.cms-pages-tree-section').first().getByRole('button').first().click()
   await page.getByText('Editar conteúdo da seção',{exact:true}).click()
   await expect(page.locator('.cms-pages-editor-fields')).toBeVisible()
@@ -726,6 +727,7 @@ test('prévia de hover foca a seção alterada sem capturar interação', async 
       }
     })
   })
+  await contactField.locator('.cms-layout-field-toggle').click()
   await contactField.locator('.cms-layout-option').first().hover()
   const modal = page.locator('.cms-layout-hover-preview-floating')
   await expect(modal).toBeVisible()
