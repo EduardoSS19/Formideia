@@ -260,12 +260,14 @@
 .experience-thumbnails button[aria-pressed=true]{opacity:1;outline:2px solid currentColor;outline-offset:2px}
 .experience-thumbnails img{width:100%;height:100%;object-fit:cover;display:block}
 .experience-counter{display:block;margin-top:10px;font-size:.8rem;color:var(--layout-muted)}
-.experience-book .experience-scene{overflow:visible;perspective:1600px}
+.experience-book .experience-scene{overflow:hidden;perspective:1600px;perspective-origin:center center}
 .experience-book .experience-scene>.modular-work{transform-origin:left center;animation:experience-page-forward .75s cubic-bezier(.2,.7,.2,1) both;box-shadow:0 16px 32px #0003}
 .experience-book .experience-scene[data-direction="-1"]>.modular-work{transform-origin:right center;animation-name:experience-page-back}
 .experience-book .experience-scene>.modular-work:after{content:'';position:absolute;left:61.5%;top:0;bottom:0;width:12px;pointer-events:none;background:linear-gradient(90deg,#0002,transparent)}
-@keyframes experience-page-forward{from{transform:rotateY(-82deg);opacity:.35}to{transform:rotateY(0);opacity:1}}
-@keyframes experience-page-back{from{transform:rotateY(82deg);opacity:.35}to{transform:rotateY(0);opacity:1}}
+/* Rotate the free edge away from the viewer, not towards the lens.
+   The latter briefly magnifies the page beyond the stage at shallow angles. */
+@keyframes experience-page-forward{from{transform:rotateY(82deg);opacity:.35}to{transform:rotateY(0);opacity:1}}
+@keyframes experience-page-back{from{transform:rotateY(-82deg);opacity:.35}to{transform:rotateY(0);opacity:1}}
 .experience-curtain .experience-scene>.modular-work{animation:experience-scene-enter .85s ease-out both}
 .experience-drape{position:absolute;z-index:5;inset:0;background:linear-gradient(105deg,var(--azul-escuro),var(--azul-medio),var(--azul-escuro));pointer-events:none;transform-origin:bottom;animation:experience-drape-drop .95s cubic-bezier(.7,0,.2,1) forwards}
 @keyframes experience-drape-drop{0%,12%{transform:translateY(0)}100%{transform:translateY(102%)}}
