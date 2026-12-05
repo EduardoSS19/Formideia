@@ -150,3 +150,6 @@
  .cms-picker-top{padding:15px 18px}
 }
 @media(prefers-reduced-motion:reduce){.cms-workspace-site-card,.cms-workspace-link{transition:none!important}.cms-workspace-site-card:hover{transform:none}}
+
+@media(max-width:760px){.cms-shell:has(.cms-workspace-nav){display:block}.cms-shell:has(.cms-workspace-nav) .cms-sidebar{position:static;height:auto}}
+.cms-workspace-picker :is(a,button,input):focus-visible{outline:2px solid #c9d39a;outline-offset:3px}
