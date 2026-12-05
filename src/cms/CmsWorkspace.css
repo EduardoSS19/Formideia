@@ -153,3 +153,9 @@
 
 @media(max-width:760px){.cms-shell:has(.cms-workspace-nav){display:block}.cms-shell:has(.cms-workspace-nav) .cms-sidebar{position:static;height:auto}}
 .cms-workspace-picker :is(a,button,input):focus-visible{outline:2px solid #c9d39a;outline-offset:3px}
+
+/* The switcher must overlay the later scrollable navigation, including on touch. */
+.cms-workspace-shell .cms-site-switcher[open]{z-index:40;isolation:isolate}
+.cms-workspace-shell .cms-workspace-navigation{position:relative;z-index:0}
+.cms-workspace-shell .cms-sidebar:has(.cms-site-switcher[open]){z-index:30}
+.cms-workspace-shell .cms-site-switcher-popover{z-index:41}
