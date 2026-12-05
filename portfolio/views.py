@@ -391,6 +391,20 @@ def frontend(request):
     # legacy host. The API independently checks membership on every request.
     if request.path.rstrip('/') == '/painel' and request.user.is_authenticated and not legacy_cms_allowed(request.user) and request.GET.get('workspace') != 'sites':
         return redirect('/painel/?workspace=sites')
+    if request.path.rstrip("/") == "/painel" and request.GET.get("workspace") == "sites":
+        from django.views.decorators.cache import add_never_cache_headers
+        if settings.DEBUG:
+            response = redirect(f"http://127.0.0.1:5173{request.path}?{request.META.get('QUERY_STRING', '')}")
+        else:
+            index_file = settings.FRONTEND_DIST / "index.html"
+            if not index_file.is_file():
+                raise Http404("Frontend ainda não compilado.")
+            html = index_file.read_text(encoding="utf-8").replace("</head>", '<meta name="robots" content="noindex,nofollow" /></head>', 1)
+            response = HttpResponse(html, content_type="text/html; charset=utf-8")
+        add_never_cache_headers(response)
+        response["X-Robots-Tag"] = "noindex, nofollow"
+        response["Referrer-Policy"] = "no-referrer"
+        return response
     preview_site = request.GET.get("tenant_preview")
     if preview_site is not None:
         from .tenant_content import PortfolioContent
