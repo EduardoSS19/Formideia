@@ -406,3 +406,10 @@ def site_category_work_order(request, profile, can_change, category_id):
         return category_work_order_for_site(request, category_id, work_scope(profile))
     except RequestDataTooBig:
         return JsonResponse({"error": "payload_too_large"}, status=413)
+
+
+@require_GET
+@member_site
+def site_analytics(request, profile, can_change):
+    from .site_analytics import site_analytics_data
+    return JsonResponse(site_analytics_data(profile))

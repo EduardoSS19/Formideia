@@ -10,6 +10,10 @@ from uuid import uuid4
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.storage import storages
+from django.db import transaction
+from django.db.models import Sum
+from portfolio.models import ArtistProfile
+from tenancy.models import ArtistAccount, TenantAsset
 from PIL import Image, UnidentifiedImageError
 
 from portfolio.tenant_content import PortfolioContent
@@ -81,11 +85,36 @@ class TenantMediaStorage:
         self._authorize(write=True)
         data, extension = _normalize_image(upload)
         name = self.prefix + uuid4().hex + "." + extension
-        stored = self.storage.save(name, ContentFile(data))
-        # Backend must preserve the site namespace. Do not silently accept a
-        # returned key from another tenant or a different storage location.
-        return self._check_key(stored)
+        # Resolve the backend before reserving capacity. Never silently fall
+        # back to the legacy public backend.
+        backend = self.storage
+        with transaction.atomic():
+            account_id = ArtistProfile.objects.values_list("account_id", flat=True).get(pk=self.site_id)
+            if account_id is None:
+                raise PermissionDenied("Site without an account.")
+            account = ArtistAccount.objects.select_for_update().get(pk=account_id)
+            self._authorize(write=True)
+            # Pending/failed uploads reserve capacity until reconciliation.
+            used = TenantAsset.objects.filter(portfolio__account=account).aggregate(total=Sum("size_bytes"))["total"] or 0
+            if account.storage_limit_bytes is not None and used + len(data) > account.storage_limit_bytes:
+                raise ValidationError("Limite de armazenamento da conta atingido.", code="storage_quota_exceeded")
+            asset = TenantAsset.objects.create(portfolio_id=self.site_id, uploaded_by=self.user,
+                                               storage_key=name, size_bytes=len(data))
+        try:
+            stored = self._check_key(backend.save(name, ContentFile(data)))
+            if stored != name or backend.size(stored) != len(data):
+                raise ValidationError("O armazenamento não preservou o objeto registrado.")
+        except Exception:
+            # Failure may occur after the object was written. Keep the reservation
+            # visible to operators rather than guessing that no bytes were used.
+            TenantAsset.objects.filter(pk=asset.pk).update(state=TenantAsset.State.FAILED)
+            raise
+        TenantAsset.objects.filter(pk=asset.pk).update(state=TenantAsset.State.STORED)
+        return stored
 
     def open_image(self, key):
         self._authorize()
-        return self.storage.open(self._check_key(key), "rb")
+        key = self._check_key(key)
+        if not TenantAsset.objects.filter(portfolio_id=self.site_id, storage_key=key, state=TenantAsset.State.STORED).exists():
+            raise PermissionDenied("Unregistered asset.")
+        return self.storage.open(key, "rb")
