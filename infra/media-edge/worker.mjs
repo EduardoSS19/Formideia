@@ -20,7 +20,7 @@ function objectHeaders(size, extension) {
   return new Headers({
     "Content-Type": TYPES[extension],
     "Content-Length": String(size),
-    "Cache-Control": "public, max-age=" + CACHE_SECONDS,
+    "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
     "Cross-Origin-Resource-Policy": "cross-origin",
   });
@@ -48,10 +48,23 @@ export async function serve(request, env, ctx, cache = globalThis.caches?.defaul
   if (request.method !== "GET" && request.method !== "HEAD") return deny(405);
   const match = PATH.exec(url.pathname);
   if (!match) return deny();
-  const [, account, site, , width, height, digest, extension] = match;
+  const [, account, site, bundle, width, height, digest, extension] = match;
   if (Number(width) > 2560 || Number(height) > 2560) return deny();
   const ids = {account, site, digest};
   const key = url.pathname.slice("/media/v1/".length);
+  // Consult R2 before using any cached bytes so revoked bundles stay unavailable
+  // even if a request that began before revocation later fills a cache.
+  let marker;
+  try {
+    marker = await env.PUBLIC_MEDIA.head(`accounts/${account}/sites/${site}/${bundle}/_published`);
+  } catch {
+    return deny(503);
+  }
+  const publication = marker?.customMetadata;
+  if (marker?.size !== 0 || publication?.visibility !== "published" ||
+      publication.account_id !== account || publication.site_id !== site ||
+      typeof publication.variants !== "string" ||
+      !publication.variants.split(",").includes(key.slice(key.lastIndexOf("/") + 1))) return deny();
   // Cache key is canonical, independent of cookies, query, Range, etc.
   // Never enable outer Workers Cache that bypasses this handler's telemetry.
   const cacheKey = new Request(url.origin + url.pathname, {method: "GET"});
@@ -61,7 +74,7 @@ export async function serve(request, env, ctx, cache = globalThis.caches?.defaul
     const size = Number(hit.headers.get("Content-Length"));
     if (Number.isSafeInteger(size) && size > 0 && size <= MAX_SIZE &&
         hit.headers.get("Content-Type") === TYPES[extension]) {
-      track(env, ids, request.method === "HEAD" ? 0 : size, true, 0);
+      track(env, ids, request.method === "HEAD" ? 0 : size, true, 1);
       // Range and conditional headers are deliberately ignored; send a full
       // representation (or zero-byte HEAD), never claim a 206/304.
       return new Response(request.method === "HEAD" ? null : hit.body,
@@ -83,9 +96,10 @@ export async function serve(request, env, ctx, cache = globalThis.caches?.defaul
       {status: 200, headers: objectHeaders(object.size, extension)});
   if (request.method === "GET") {
     const copy = response.clone();
+    copy.headers.set("Cache-Control", "public, max-age=" + CACHE_SECONDS);
     ctx.waitUntil(cache.put(cacheKey, copy).catch(() => console.warn("Media cache write failed")));
   }
-  track(env, ids, request.method === "HEAD" ? 0 : object.size, false, 1);
+  track(env, ids, request.method === "HEAD" ? 0 : object.size, false, 2);
   return response;
 }
 

@@ -1,0 +1,159 @@
+from io import BytesIO
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.files.storage import InMemoryStorage
+from django.test import TestCase, override_settings
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
+from PIL import Image
+from portfolio.models import ArtistProfile
+from tenancy.image_bundles import TenantImageBundles
+from tenancy.models import ArtistAccount, ArtistMembership, TenantAsset
+from tenancy.publication import PublicationService
+from tenancy.usage import usage_inventory
+
+
+class FakePublished:
+    def __init__(self):
+        self.objects={}
+        self.active=set()
+    def put(self,key,data,metadata,content_type):
+        if key in self.objects:
+            raise ValueError("already exists")
+        self.objects[key]=(data,metadata,content_type)
+    def remove(self,key):
+        self.active.discard(key)
+        self.objects.pop(key,None)
+    def activate(self,root,site,names):
+        if {root+name for name in names} != set(self.objects):
+            raise ValueError("incomplete publication")
+        self.active.add(root+"_published")
+
+
+class MediaIntegrationTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        User=get_user_model()
+        cls.admin=User.objects.create_superuser("media-platform","media@example.test","password")
+        cls.owner=User.objects.create_user("media-owner")
+        cls.viewer=User.objects.create_user("media-viewer")
+        cls.outsider=User.objects.create_user("media-outsider")
+        cls.account=ArtistAccount.objects.create(name="Media",slug="media-integration",storage_limit_bytes=1000000)
+        cls.site=ArtistProfile.objects.create(account=cls.account,name="Media",bio="")
+        ArtistMembership.objects.create(account=cls.account,user=cls.owner,role="owner")
+        ArtistMembership.objects.create(account=cls.account,user=cls.viewer,role="viewer")
+
+    def image(self):
+        out=BytesIO()
+        Image.new("RGB",(16,12),"blue").save(out,format="PNG")
+        return out.getvalue()
+
+    def bundle(self,backend):
+        return TenantImageBundles(self.owner,self.site.pk,storage=backend).save_bundle(BytesIO(self.image()))
+
+    def test_publication_only_variants_and_quota_and_revocation(self):
+        private=InMemoryStorage()
+        public=FakePublished()
+        bundle=self.bundle(private)
+        service=PublicationService(self.admin,self.site.pk,private=private,public=public)
+        with self.assertRaises(PermissionDenied):
+            PublicationService(self.owner,self.site.pk,private=private,public=public)
+        ArtistAccount.objects.filter(pk=self.account.pk).update(storage_limit_bytes=bundle["total_bytes"])
+        with self.assertRaises(ValidationError):
+            service.publish(bundle["id"])
+        self.assertFalse(public.objects)
+        ArtistAccount.objects.filter(pk=self.account.pk).update(storage_limit_bytes=1000000)
+        keys=service.publish(bundle["id"])
+        self.assertEqual(public.active, {keys[0].rsplit("/",1)[0]+"/_published"})
+        self.assertEqual(len(keys),2)
+        self.assertTrue(all("original" not in key and key.startswith(f"accounts/{self.account.pk}/sites/{self.site.pk}/") for key in keys))
+        self.assertTrue(all(x[1]["visibility"]=="published" for x in public.objects.values()))
+        rows,_,_=usage_inventory()
+        row=next(x for x in rows if x["site"].pk==self.site.pk)
+        self.assertEqual(row["public_bytes"],sum(len(x[0]) for x in public.objects.values()))
+        self.assertEqual(row["stored_bytes"],bundle["total_bytes"]+row["public_bytes"])
+        with self.assertRaises(ValidationError):
+            service.publish(bundle["id"])
+        self.assertEqual(service.revoke(bundle["id"]),2)
+        self.assertFalse(public.objects)
+        self.assertFalse(public.active)
+        self.assertTrue(private.exists(bundle["original_key"]))
+        self.assertEqual(TenantAsset.objects.filter(portfolio=self.site).count(),3)
+
+    def test_partial_publication_fails_and_keeps_reservation(self):
+        private=InMemoryStorage()
+        public=FakePublished()
+        bundle=self.bundle(private)
+        real=public.put
+        def fail(key,*args):
+            if public.objects:
+                raise OSError("write failure")
+            real(key,*args)
+        public.put=fail
+        service=PublicationService(self.admin,self.site.pk,private=private,public=public)
+        with self.assertRaises(OSError):
+            service.publish(bundle["id"])
+        self.assertEqual(TenantAsset.objects.filter(portfolio=self.site,state="failed").count(),2)
+        self.assertFalse(public.objects)
+        self.assertFalse(public.active)
+        self.assertEqual(service.revoke(bundle["id"]),2)
+        self.assertTrue(private.exists(bundle["original_key"]))
+
+    def test_ambiguous_activation_keeps_complete_bundle_until_revocation(self):
+        private=InMemoryStorage()
+        public=FakePublished()
+        bundle=self.bundle(private)
+        activate=public.activate
+
+        def activate_then_timeout(root,site,names):
+            activate(root,site,names)
+            raise TimeoutError("activation response lost")
+
+        public.activate=activate_then_timeout
+        service=PublicationService(self.admin,self.site.pk,private=private,public=public)
+        with self.assertRaises(TimeoutError):
+            service.publish(bundle["id"])
+        self.assertEqual(len(public.objects),2)
+        self.assertTrue(public.active)
+        self.assertEqual(TenantAsset.objects.filter(portfolio=self.site,state="failed").count(),2)
+        self.assertEqual(service.revoke(bundle["id"]),2)
+        self.assertFalse(public.active)
+        self.assertFalse(public.objects)
+
+    def test_bundle_can_require_configured_quota_before_any_write(self):
+        backend=InMemoryStorage()
+        ArtistAccount.objects.filter(pk=self.account.pk).update(storage_limit_bytes=None)
+        bundles=TenantImageBundles(self.owner,self.site.pk,storage=backend)
+        with self.assertRaisesMessage(ValidationError,"Configure a cota"):
+            bundles.save_bundle(BytesIO(self.image()),require_quota=True)
+        self.assertFalse(TenantAsset.objects.filter(portfolio=self.site).exists())
+
+    @override_settings(TENANT_MEDIA_UPLOADS_ENABLED=True,STORAGES={
+        "default":{"BACKEND":"django.core.files.storage.InMemoryStorage"},
+        "staticfiles":{"BACKEND":"django.contrib.staticfiles.storage.StaticFilesStorage"},
+        "tenant_private":{"BACKEND":"django.core.files.storage.InMemoryStorage"},
+    })
+    def test_private_upload_library_and_preview_isolation(self):
+        cache.clear()
+        url=reverse("tenant-media-library",kwargs={"site_id":self.site.pk})
+        self.client.force_login(self.owner)
+        response=self.client.post(url,{"image":SimpleUploadedFile("source.png",self.image(),content_type="image/png")})
+        self.assertEqual(response.status_code,201,response.content)
+        data=response.json()
+        self.assertEqual(len(data["variants"]),2)
+        self.assertNotIn("original_key",data)
+        self.assertEqual(self.client.get(url).json()["results"][0]["id"],data["id"])
+        preview=data["variants"][0]["url"]
+        response=self.client.get(preview)
+        self.assertEqual(response.status_code,200)
+        self.assertIn("no-store",response["Cache-Control"])
+        self.assertEqual(len(b"".join(response.streaming_content)),int(response["Content-Length"]))
+        self.client.force_login(self.viewer)
+        self.assertEqual(self.client.post(url).status_code,403)
+        response=self.client.get(preview)
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(len(b"".join(response.streaming_content)),int(response["Content-Length"]))
+        self.client.force_login(self.outsider)
+        self.assertEqual(self.client.get(preview).status_code,404)
+        self.assertEqual(self.client.get(url).status_code,404)

@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 
 import dj_database_url
-from config.r2_settings import tenant_r2_storage
+from config.r2_settings import tenant_r2_storage, published_r2_config
 from django.core.exceptions import ImproperlyConfigured
 
 
@@ -153,6 +153,12 @@ STORAGES = {
 _private_r2 = tenant_r2_storage(os.environ)
 if _private_r2 is not None:
     STORAGES["tenant_private"] = _private_r2
+TENANT_PUBLIC_R2 = published_r2_config(os.environ)
+TENANT_MEDIA_UPLOADS_ENABLED = os.environ.get("TENANT_MEDIA_UPLOADS_ENABLED","false").lower() == "true"
+if TENANT_MEDIA_UPLOADS_ENABLED and _private_r2 is None:
+    raise ImproperlyConfigured("Private R2 is required for media uploads.")
+if TENANT_MEDIA_UPLOADS_ENABLED and not DEBUG and not os.environ.get("REDIS_URL"):
+    raise ImproperlyConfigured("Shared Redis is required for production media upload limits.")
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

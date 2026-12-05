@@ -24,18 +24,20 @@ def usage_inventory():
     # Only classify registered private objects; pre-bundle objects remain separate.
     original_key = Q(storage_key__contains="/bundles/") & Q(storage_key__contains="/original/")
     rendition_key = Q(storage_key__contains="/bundles/") & Q(storage_key__contains="/renditions/")
+    public_key = Q(storage_key__startswith="accounts/")
     confirmed = Q(state=TenantAsset.State.STORED)
     assets = grouped_counts(TenantAsset, "portfolio_id",
         original_bytes=Sum("size_bytes", filter=confirmed & original_key),
         rendition_bytes=Sum("size_bytes", filter=confirmed & rendition_key),
-        other_private_bytes=Sum("size_bytes", filter=confirmed & ~(original_key | rendition_key)),
+        public_bytes=Sum("size_bytes", filter=confirmed & public_key),
+        other_private_bytes=Sum("size_bytes", filter=confirmed & ~(original_key | rendition_key | public_key)),
         assets=Count("pk", filter=Q(state=TenantAsset.State.STORED)),
         stored_bytes=Sum("size_bytes", filter=Q(state=TenantAsset.State.STORED)),
         reserved_bytes=Sum("size_bytes", filter=~Q(state=TenantAsset.State.STORED)),
         pending=Count("pk", filter=Q(state=TenantAsset.State.PENDING)),
         failed=Count("pk", filter=Q(state=TenantAsset.State.FAILED)))
     rows = []
-    numeric = ("works","published","drafts","hidden","categories","images","videos","references","socials","backgrounds","pages","published_pages","assets","stored_bytes","original_bytes","rendition_bytes","other_private_bytes","reserved_bytes","pending","failed","legacy_refs","external_covers")
+    numeric = ("works","published","drafts","hidden","categories","images","videos","references","socials","backgrounds","pages","published_pages","assets","stored_bytes","original_bytes","rendition_bytes","public_bytes","other_private_bytes","reserved_bytes","pending","failed","legacy_refs","external_covers")
     totals = dict.fromkeys(numeric, 0)
     accounts = defaultdict(lambda: dict.fromkeys(numeric, 0))
     for site in sites:

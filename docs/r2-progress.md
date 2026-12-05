@@ -1,0 +1,34 @@
+# Progresso da substituição do Cloudinary
+
+## 5 de dezembro de 2026
+
+O [PR #192](https://github.com/EduardoSS19/Portfolio_luli/pull/192) foi
+verificado no GitHub no commit `df80c0c`. Django, regressão PostgreSQL e React
+com testes de navegador passaram. O job do Worker foi pulado e não havia
+revisão registrada.
+
+A revisão encontrou entrega prematura em falha parcial, revogação que
+dependia da expiração do cache, validação de cota fora do bloqueio de conta e
+seleção implícita do formato da API de métricas. A correção usa um marcador R2
+vazio criado após a verificação das variantes. O Worker consulta o marcador
+antes de servir do cache. A revogação o remove primeiro. A consulta adiciona
+um HEAD do R2 por resposta pública, inclusive em cache hit. A validação da
+cota também passou a ocorrer sob bloqueio, e a consulta pede JSON explicitamente.
+
+## Pendências
+
+- Validar escritor e Worker juntos em staging com buckets distintos, chaves
+  restritas, limites de ingresso e verificação de cache, concorrência e custos.
+- Ligar obras, capas, galerias, identidade, fundos, perfis e seções à biblioteca.
+  Preservar o fallback Cloudinary e impedir saída de URLs privadas em layouts públicos.
+  Contabilizar referências atuais e históricas antes de despublicar ou excluir.
+- Automatizar conciliação de reservas, uploads incompletos, integridade e
+  órfãos. Um timeout na criação do marcador pode deixar um conjunto completo
+  autorizado com reserva em falha. Revogue antes de repetir a publicação.
+- Registrar cobertura e falhas de coleta e consolidar CMS, preview, público,
+  cache hits e operações R2 por conta e site. Exibir medições e estimativas
+  com sua origem e cobertura no CMS e na gestão.
+- Implementar manifesto de migração com dry-run, checkpoints, verificação
+  byte a byte e rollback. Comparar qualidade e desempenho com o legado em
+  staging antes de pedir aprovação para a troca. Planejar a desativação do
+  Cloudinary somente depois dessa validação e aprovação.

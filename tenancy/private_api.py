@@ -8,6 +8,7 @@ import json
 from functools import wraps
 
 from django.core.exceptions import RequestDataTooBig
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Max
 from django.utils.text import slugify
@@ -74,6 +75,7 @@ def site_overview(request, profile, can_change):
         "permissions": {
             "canEditProfile": can_change, "canEditLayout": can_change,
             "canCreateWork": can_change, "canEditWork": can_change, "canDeleteWork": False,
+            "mediaLibraryEnabled": bool(getattr(settings, "TENANT_MEDIA_UPLOADS_ENABLED", False) and "tenant_private" in settings.STORAGES),
             "canCreateCategory": can_change, "canEditCategory": can_change, "canDeleteCategory": False,
         },
     })

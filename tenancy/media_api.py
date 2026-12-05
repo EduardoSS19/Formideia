@@ -1,0 +1,127 @@
+"""Opt-in authenticated private media library. No original download or public URL."""
+import re
+from django.conf import settings
+from django.core.cache import cache
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.files.storage import storages
+from django.http import FileResponse, JsonResponse
+from django.urls import reverse
+from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
+from django.views.decorators.http import require_GET, require_http_methods
+from tenancy.image_bundles import TenantImageBundles
+from tenancy.image_pipeline import MAX_SOURCE_BYTES
+from tenancy.models import TenantAsset
+from tenancy.private_api import member_site
+from tenancy.publication import BUNDLE, VARIANT, TYPES
+
+
+def enabled():
+    return getattr(settings,"TENANT_MEDIA_UPLOADS_ENABLED",False) and "tenant_private" in settings.STORAGES
+
+
+def payload(profile, bundle):
+    prefix=f"sites/{profile.pk}/bundles/{bundle}/"
+    rows=list(TenantAsset.objects.filter(portfolio=profile,storage_key__startswith=prefix))
+    if not rows or any(row.state != TenantAsset.State.STORED for row in rows):
+        return None
+    original=[row for row in rows if row.storage_key.startswith(prefix+"original/")]
+    if len(original)!=1:
+        return None
+    result=[]
+    for row in rows:
+        if row == original[0]:
+            continue
+        rendition_prefix=prefix+"renditions/v1/"
+        if not row.storage_key.startswith(rendition_prefix):
+            return None
+        name=row.storage_key.removeprefix(rendition_prefix)
+        match=VARIANT.fullmatch(name)
+        if not match:
+            return None
+        result.append({"width":int(match[1]),"height":int(match[2]),"format":match[4],
+            "bytes":row.size_bytes,"url":reverse("tenant-media-preview",kwargs={"site_id":profile.pk,"bundle":bundle,"variant":name})})
+    if not result:
+        return None
+    return {"id":bundle,"totalBytes":sum(row.size_bytes for row in rows),"variants":result}
+
+
+@require_http_methods(["GET","POST"])
+@ensure_csrf_cookie
+@csrf_protect
+@member_site
+def media_library(request, profile, can_change):
+    if not enabled():
+        return JsonResponse({"error":"media_not_enabled"},status=503)
+    if request.method=="GET":
+        prefix=f"sites/{profile.pk}/bundles/"
+        # Original rows index bundles; bounded pagination, no public or original keys.
+        cursor=request.GET.get("before","")
+        if cursor and (not re.fullmatch(r"[1-9][0-9]{0,17}",cursor)):
+            return JsonResponse({"error":"invalid_cursor"},status=400)
+        qs=TenantAsset.objects.filter(portfolio=profile,storage_key__startswith=prefix,
+            storage_key__contains="/original/",state=TenantAsset.State.STORED).order_by("-pk")
+        if cursor:
+            qs=qs.filter(pk__lt=int(cursor))
+        rows=list(qs[:21])
+        items=[]
+        for row in rows[:20]:
+            bundle=row.storage_key.removeprefix(prefix).split("/",1)[0]
+            if BUNDLE.fullmatch(bundle):
+                item=payload(profile,bundle)
+                if item:
+                    items.append(item)
+        return JsonResponse({"results":items,"nextBefore":rows[19].pk if len(rows)>20 else None,"canUpload":can_change})
+    if profile.account.storage_limit_bytes is None:
+        return JsonResponse({"error":"storage_quota_not_configured"},status=409)
+    if request.content_type != "multipart/form-data" or set(request.FILES)!={"image"} or len(request.FILES.getlist("image"))!=1:
+        return JsonResponse({"error":"exactly_one_image_required"},status=400)
+    image=request.FILES["image"]
+    if not 0 < image.size <= MAX_SOURCE_BYTES:
+        return JsonResponse({"error":"image_size_invalid"},status=413)
+    # Conservative per-account fixed window. Production must use shared Redis
+    # and ingress body/concurrency limits before enabling.
+    try:
+        key=f"tenant-media-upload:{profile.account_id}"
+        cache.add(key,0,60)
+        count=cache.incr(key)
+    except Exception:
+        return JsonResponse({"error":"rate_limiter_unavailable"},status=503)
+    if count>6:
+        return JsonResponse({"error":"upload_rate_limit"},status=429)
+    try:
+        result=TenantImageBundles(request.user,profile.pk).save_bundle(image,require_quota=True)
+    except PermissionDenied:
+        return JsonResponse({"error":"site_not_found"},status=404)
+    except ValidationError as exc:
+        status=409 if exc.code=="storage_quota_not_configured" else 400
+        return JsonResponse({"error":exc.code or "invalid_image"},status=status)
+    except Exception:
+        return JsonResponse({"error":"storage_unavailable"},status=503)
+    return JsonResponse(payload(profile,result["id"]),status=201)
+
+
+@require_GET
+@member_site
+def media_preview(request, profile, can_change, bundle, variant):
+    if not enabled():
+        return JsonResponse({"error":"media_not_enabled"},status=503)
+    match=VARIANT.fullmatch(variant)
+    if not BUNDLE.fullmatch(bundle) or not match:
+        return JsonResponse({"error":"not_found"},status=404)
+    item=payload(profile,bundle)
+    if not item:
+        return JsonResponse({"error":"not_found"},status=404)
+    key=f"sites/{profile.pk}/bundles/{bundle}/renditions/v1/{variant}"
+    row=TenantAsset.objects.filter(portfolio=profile,storage_key=key,state=TenantAsset.State.STORED).first()
+    if not row:
+        return JsonResponse({"error":"not_found"},status=404)
+    try:
+        stream=storages["tenant_private"].open(key,"rb")
+    except Exception:
+        return JsonResponse({"error":"storage_unavailable"},status=503)
+    response=FileResponse(stream,content_type=TYPES[match[4]])
+    response["Content-Length"]=str(row.size_bytes)
+    response["Cache-Control"]="private, no-store"
+    response["X-Content-Type-Options"]="nosniff"
+    response["Cross-Origin-Resource-Policy"]="same-origin"
+    return response

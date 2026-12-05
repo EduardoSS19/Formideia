@@ -2,24 +2,23 @@
 
 The Worker only serves explicitly published renditions from a separate R2
 bucket. Never bind the private bucket. Keep both buckets' direct public URLs
-disabled; the Worker is the public entrypoint. The publication writer does
-not exist yet; it must validate ownership, content hash, current publication
-authorization and put only verified renditions into this dedicated bucket.
+disabled; the Worker is the public entrypoint. The publication writer validates
+ownership and checks the hash of each rendition before activating the bundle.
 Do not manually copy private originals or drafts.
 
 Keys are accounts/{account}/sites/{site}/{bundle}/{width}x{height}-{sha256}.{ext}.
 Trusted publication metadata: visibility=published, account_id, site_id,
 sha256. The Worker rejects private paths, mismatches, unapproved formats and
-arbitrary query parameters. Metadata is checked on origin reads; a validated
-cached public representation may remain for up to 60 seconds after removal.
-Browser copies cannot be recalled. Before launch implement and verify
-unpublish/purge, writer authorization and reconciliation; no secrets or
-private material may ever enter this bucket.
+arbitrary query parameters. Each request checks the zero-byte `_published`
+marker in R2 and its list of authorized variants before looking at cached bytes. Revocation deletes the marker
+first. An in-flight response whose marker check already passed may finish.
+PoP cache entries may remain for up to 60 seconds but subsequent requests
+without authorization receive 404. Validate this behavior on staging.
 
 Use an explicit custom domain in staging; Cache API does not operate on
 workers.dev. Do not configure a cache in front of the handler that bypasses
-telemetry. Client cache uses a short TTL, so browser-local cache hits are not
-network deliveries. HEAD counts as a request with zero offered bytes. Range
+telemetry. Public responses use `no-store` while the Worker caches rendition
+bytes internally for 60 seconds. HEAD counts as a request with zero offered bytes. Range
 and conditional requests currently return the whole representation, never
 pretend to be 206/304. No CMS/preview delivery is enabled in this Worker.
 
@@ -28,7 +27,8 @@ pretend to be 206/304. No CMS/preview delivery is enabled in this Worker.
 One WAE point per successfully served public response, including Cache API hits:
 index1 site ID; blob1 account, blob2 site, blob3 public, blob4 offered_v1;
 double1 payload bytes offered, double2 response count, double3 cache hit,
-double4 R2 read on successful miss. Failed requests and failed R2 reads
+double4 successful R2 reads (one marker HEAD per response, plus one rendition
+read on a cache miss). Failed requests and failed R2 reads
 are not included; this is NOT a provider billing meter. No IP, cookie,
 URL, original filename or user identity is recorded in the analytics point.
 
