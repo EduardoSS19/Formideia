@@ -11,6 +11,18 @@ from tenancy.models import ArtistAccount, ArtistDomain, ArtistMembership
 from tenancy.routing import RESERVED_LABELS
 
 
+def validate_site_identity(name, slug):
+    name = name.strip()
+    slug = slug.strip().lower()
+    if not name or len(name) > 120:
+        raise CommandError("Informe um nome de 1 a 120 caracteres.")
+    if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", slug) or slug in RESERVED_LABELS:
+        raise CommandError("Identificador inválido ou reservado.")
+    if settings.PLATFORM_ROOT_DOMAIN and f"{slug}.{settings.PLATFORM_ROOT_DOMAIN}" in settings.LEGACY_SITE_HOSTS:
+        raise CommandError("Endereço reservado ao site legado.")
+    return name, slug
+
+
 class Command(BaseCommand):
     help = "Create an account, owner membership and unpublished domain in one transaction."
 
@@ -20,15 +32,8 @@ class Command(BaseCommand):
         parser.add_argument("--owner-email", required=True)
 
     def handle(self, *args, **options):
-        name = options["name"].strip()
-        slug = options["slug"].strip().lower()
+        name, slug = validate_site_identity(options["name"], options["slug"])
         email = options["owner_email"].strip()
-        if not name or len(name) > 120:
-            raise CommandError("Informe um nome de 1 a 120 caracteres.")
-        if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", slug) or slug in RESERVED_LABELS:
-            raise CommandError("Identificador inválido ou reservado.")
-        if settings.PLATFORM_ROOT_DOMAIN and f"{slug}.{settings.PLATFORM_ROOT_DOMAIN}" in settings.LEGACY_SITE_HOSTS:
-            raise CommandError("Endereço reservado ao site legado.")
         try:
             with transaction.atomic():
                 users = list(get_user_model().objects.filter(email__iexact=email, is_active=True).select_for_update()[:2])
