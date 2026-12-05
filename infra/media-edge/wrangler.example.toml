@@ -1,0 +1,17 @@
+# Example only. No production routes or credentials in git.
+name = "studio-media-example"
+main = "worker.mjs"
+compatibility_date = "2026-01-01"
+workers_dev = false
+
+[vars]
+MEDIA_DELIVERY_ENABLED = "false"
+MEDIA_HOST = "media.example.test"
+
+[[r2_buckets]]
+binding = "PUBLIC_MEDIA"
+bucket_name = "studio-published-example"
+
+[[analytics_engine_datasets]]
+binding = "MEDIA_ANALYTICS"
+dataset = "studio_media_example"
