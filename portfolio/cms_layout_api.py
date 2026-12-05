@@ -29,10 +29,15 @@ def _staff_required(view):
 @_staff_required
 def cms_layout(request):
     profile = legacy_profile()
+    return layout_for_site(request, profile, can_change=request.user.has_perm("portfolio.change_artistprofile"), legacy=True)
+
+
+def layout_for_site(request, profile, *, can_change, legacy=False):
+    """Shared validation and revision storage for an explicitly authorized site."""
     if request.method == "GET":
         return JsonResponse({
-            "settings": normalize_layout_settings(profile.layout_settings if profile else {}, legacy_profile=bool(profile)),
-            "permissions": {"canChange": bool(profile and request.user.has_perm("portfolio.change_artistprofile"))},
+            "settings": normalize_layout_settings(profile.layout_settings if profile else {}, legacy_profile=bool(profile) and legacy),
+            "permissions": {"canChange": bool(profile and can_change)},
         })
     if request.content_type != "application/json" or len(request.body) > 65536:
         return JsonResponse({"error": "invalid_request"}, status=400)
@@ -45,7 +50,7 @@ def cms_layout(request):
         return JsonResponse({"error": "invalid_layout_payload"}, status=400)
     if not profile:
         return JsonResponse({"error": "profile_not_found"}, status=404)
-    if not request.user.has_perm("portfolio.change_artistprofile"):
+    if not can_change:
         return JsonResponse({"error": "layout_edit_permission_required"}, status=403)
     for key, value in payload.items():
         if not is_valid_layout_setting(key, value):
@@ -56,7 +61,7 @@ def cms_layout(request):
         profile = ArtistProfile.objects.select_for_update().filter(pk=profile.pk).first()
         if profile is None:
             return JsonResponse({"error": "profile_not_found"}, status=404)
-        previous = normalize_layout_settings(profile.layout_settings, legacy_profile=True)
+        previous = normalize_layout_settings(profile.layout_settings, legacy_profile=legacy)
         settings = dict(previous)
         settings.update({key: value.lower() if "_color_" in key else value for key, value in payload.items()})
         if settings != previous:
@@ -79,6 +84,11 @@ def cms_layout_history(request):
         return JsonResponse({"results": []})
     if not request.user.has_perm("portfolio.change_artistprofile"):
         return JsonResponse({"error": "layout_edit_permission_required"}, status=403)
+    return layout_history_for_site(request, profile, legacy=True)
+
+
+def layout_history_for_site(request, profile, *, legacy=False):
+    """History must always remain scoped to the authorized portfolio."""
     revisions = LayoutRevision.objects.filter(portfolio=profile)
     revision_id = request.GET.get("revision")
     if revision_id is not None:
@@ -87,7 +97,7 @@ def cms_layout_history(request):
         revision = revisions.filter(pk=int(revision_id)).first()
         if not revision:
             return JsonResponse({"error": "revision_not_found"}, status=404)
-        return JsonResponse({"settings": normalize_layout_settings(revision.settings, legacy_profile=True)})
+        return JsonResponse({"settings": normalize_layout_settings(revision.settings, legacy_profile=legacy)})
     results = []
     for revision in revisions[:30]:
         schema = revision.settings.get("page_schema") or {}
