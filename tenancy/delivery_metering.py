@@ -82,9 +82,11 @@ def delivery_summary():
         for row in qs.order_by().values(field, "channel").annotate(
             measured_bytes=Sum("bytes_delivered", filter=Q(quality="measured")),
             estimated_bytes=Sum("bytes_delivered", filter=Q(quality="estimated")),
-            requests=Sum("requests"), cache_hits=Sum("cache_hits"),
+            total_requests=Sum("requests"), total_cache_hits=Sum("cache_hits"),
             unknown_cache=Count("pk", filter=Q(cache_hits__isnull=True)),
             samples=Count("pk"), days=Count("day", distinct=True)):
+            row["requests"] = row.pop("total_requests")
+            row["cache_hits"] = row.pop("total_cache_hits")
             if row["unknown_cache"]:
                 row["cache_hits"] = None
             result.setdefault(row[field], {})[row["channel"]] = row
