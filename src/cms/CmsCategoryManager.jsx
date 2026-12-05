@@ -1,3 +1,4 @@
+import {useCmsSite} from './CmsSiteContext.js'
 import { useCmsDraftGuard } from './useCmsDraftGuard.js'
 import { useCallback, useEffect, useState } from 'react'
 import { useCmsConfirm } from './useCmsConfirm.jsx'
@@ -60,6 +61,7 @@ export function CmsCategoryManager({
   canEditCategory = false,
   canDeleteCategory = false,
 }) {
+  const {site,endpoint}=useCmsSite()
   const { confirm, dialogNode } = useCmsConfirm()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
@@ -98,7 +100,7 @@ export function CmsCategoryManager({
     setLoading(true)
     setError('')
     try {
-      const result = await categoryRequest('/api/cms/categories/')
+      const result = await categoryRequest(endpoint('categories/'))
       setItems(result.results || [])
       setSelectedCategoryId(current => current || String(result.results?.[0]?.id || ''))
     } catch (err) {
@@ -119,7 +121,7 @@ export function CmsCategoryManager({
       let all = []
       let hasMore = true
       while (hasMore) {
-        const result = await categoryRequest('/api/cms/works/?category=' + encodeURIComponent(key) + '&limit=50&offset=' + offset + '&status=all')
+        const result = await categoryRequest(endpoint('works/')+'?category=' + encodeURIComponent(key) + '&limit=50&offset=' + offset + '&status=all')
         all = all.concat(result.results || [])
         hasMore = Boolean(result.pagination?.hasMore)
         offset += result.pagination?.limit || 50
@@ -155,7 +157,7 @@ export function CmsCategoryManager({
     if (!hasOrderChanges || !selectedCategoryId) return
     setSaving(true); setError(''); setNotice('')
     try {
-      const response = await categoryRequest('/api/cms/categories/' + selectedCategoryId + '/works/order/', {
+      const response = await categoryRequest(endpoint('categories/') + selectedCategoryId + '/works/order/', {
         method: 'POST', body: JSON.stringify({ workIds: categoryWorks.map(item => item.id) }),
       })
       const refreshed = response.results || categoryWorks
@@ -183,7 +185,7 @@ export function CmsCategoryManager({
     }
     setPreviewing(true); setError('')
     try {
-      const response = await categoryRequest('/api/cms/categories/' + selectedCategoryId + '/works/preview/', {
+      const response = await categoryRequest(endpoint('categories/') + selectedCategoryId + '/works/preview/', {
         method: 'POST', body: JSON.stringify({ workIds: categoryWorks.map(item => item.id) }),
       })
       previewWindow.location = response.url
@@ -258,7 +260,7 @@ export function CmsCategoryManager({
     setError('')
     setNotice('')
     try {
-      await categoryRequest('/api/cms/categories/' + animationCategory.id + '/', {
+      await categoryRequest(endpoint('categories/') + animationCategory.id + '/', {
         method: 'POST',
         body: JSON.stringify({ animation }),
       })
@@ -283,13 +285,13 @@ export function CmsCategoryManager({
     setNotice('')
     try {
       if (editing) {
-        await categoryRequest('/api/cms/categories/' + editing.id + '/', {
+        await categoryRequest(endpoint('categories/') + editing.id + '/', {
           method: 'POST',
           body: JSON.stringify({ title, key }),
         })
         setNotice('Categoria atualizada.')
       } else {
-        await categoryRequest('/api/cms/categories/', {
+        await categoryRequest(endpoint('categories/'), {
           method: 'POST',
           body: JSON.stringify({ title, key }),
         })
@@ -317,7 +319,7 @@ export function CmsCategoryManager({
     setDragOverCategoryId(null)
     setSaving(true); setError('')
     try {
-      const result = await categoryRequest('/api/cms/categories/', {
+      const result = await categoryRequest(endpoint('categories/'), {
         method: 'PATCH',
         body: JSON.stringify({ ids: next.map(item => item.id) }),
       })
@@ -339,7 +341,7 @@ export function CmsCategoryManager({
     setSaving(true)
     setError('')
     try {
-      const result = await categoryRequest('/api/cms/categories/', {
+      const result = await categoryRequest(endpoint('categories/'), {
         method: 'PATCH',
         body: JSON.stringify({ ids: next.map(item => item.id) }),
       })
@@ -359,7 +361,7 @@ export function CmsCategoryManager({
     if (!(await confirm({ title: 'Excluir categoria?', message: warning + ' Esta ação não pode ser desfeita.', target: item.title, confirmLabel: 'Excluir categoria', variant: 'danger' }))) return
     setSaving(true); setError(''); setNotice('')
     try {
-      await categoryRequest('/api/cms/categories/' + item.id + '/', { method: 'DELETE' })
+      await categoryRequest(endpoint('categories/') + item.id + '/', { method: 'DELETE' })
       if (editing === item.id) reset()
       setNotice('Categoria excluída.')
       await load()
@@ -373,7 +375,7 @@ export function CmsCategoryManager({
     setError('')
     setNotice('')
     try {
-      await categoryRequest('/api/cms/categories/' + item.id + '/', {
+      await categoryRequest(endpoint('categories/') + item.id + '/', {
         method: 'POST',
         body: JSON.stringify({ active: !item.active }),
       })
@@ -533,7 +535,7 @@ export function CmsCategoryManager({
               <div className="cms-category-order-actions">
                 <span>{hasOrderChanges ? 'Você tem alterações não salvas.' : 'Ordem salva no portfólio.'}</span>
                 <div>
-                  <button type="button" onClick={previewWorkOrder} disabled={previewing || saving}>{previewing ? 'Preparando…' : 'Visualizar prévia ↗'}</button>
+                  {!site&&<button type="button" onClick={previewWorkOrder} disabled={previewing || saving}>{previewing ? 'Preparando…' : 'Visualizar prévia ↗'}</button>}
                   <button type="button" onClick={discardWorkOrder} disabled={!hasOrderChanges || saving}>Descartar</button>
                   <button type="button" className="cms-primary-button" onClick={saveWorkOrder} disabled={!hasOrderChanges || saving}>{saving ? 'Salvando…' : 'Salvar organização'}</button>
                 </div>

@@ -62,12 +62,13 @@ const SECTIONS = [
   },
 ]
 
-function Field({ field, value, categories, onChange }) {
+function Field({ field, value, categories, onChange, readOnly = false }) {
   const id = 'cms-field-' + field.name
   const common = {
     id,
     value: value ?? '',
     required: field.required,
+    disabled: readOnly,
     maxLength: field.maxLength,
     'aria-describedby': field.help ? id + '-help' : undefined,
     onChange: event => onChange(field.name, event.target.value),
@@ -116,7 +117,7 @@ function Field({ field, value, categories, onChange }) {
   )
 }
 
-export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSave, onUploadCover, onLoadGallery, onUploadGalleryImage, onReplaceGalleryImage, onDeleteGalleryImage, onReorderGalleryImages, onLoadVideos, onAddVideo, onUpdateVideo, onDeleteVideo, onReorderVideos, onPreview, onPublish, onDelete, canDelete = false }) {
+export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSave, onUploadCover, onLoadGallery, onUploadGalleryImage, onReplaceGalleryImage, onDeleteGalleryImage, onReorderGalleryImages, onLoadVideos, onAddVideo, onUpdateVideo, onDeleteVideo, onReorderVideos, onPreview, onPublish, onDelete, canDelete = false, mediaEnabled = true, readOnly = false }) {
   const { confirm, dialogNode } = useCmsConfirm()
   const [form, setForm] = useState(() => ({ ...work, category: String(work.category ?? '') }))
   const [saving, setSaving] = useState(false)
@@ -150,7 +151,7 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
   useCmsDraftGuard(dirty || Boolean(videoUrl.trim()) || editingVideoId!==null, saving || publishing || uploadingCover || galleryUploading || videoAdding || galleryBusyId!==null || videoBusyId!==null)
 
   useEffect(() => {
-    if (!work.id) return
+    if (!work.id || !mediaEnabled) return
     let active = true
     setGalleryLoading(true)
     onLoadGallery(work.id)
@@ -158,7 +159,7 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
       .catch(err => { if (active) setGalleryError(err.message || 'Não foi possível carregar a galeria.') })
       .finally(() => { if (active) setGalleryLoading(false) })
     return () => { active = false }
-  }, [work.id, onLoadGallery])
+  }, [work.id, onLoadGallery, mediaEnabled])
 
   useEffect(() => {
     if (!work.id) return
@@ -422,6 +423,7 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
 
   const submit = async event => {
     event.preventDefault()
+    if(readOnly)return
     setSaving(true)
     setError('')
     setSaved(false)
@@ -465,15 +467,16 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
           <p>Edite os dados da obra. Salvar não altera sua publicação; a prévia mostra a última versão salva.</p>
         </div>
         <div className="cms-editor-heading-actions">
-          {!isNew && work.id && <button className="cms-editor-cancel" type="button" onClick={deleteWork} disabled={saving || !canDelete} title={!canDelete ? 'Sua conta não tem permissão para excluir obras. Solicite a permissão Excluir obra no Django Admin.' : 'Excluir definitivamente esta obra e seus arquivos vinculados.'}>Excluir obra</button>}
-          {!isNew && work.id && <button className="cms-cover-upload" type="button" onClick={previewWork} disabled={dirty} title={dirty ? 'Salve as alterações antes de abrir a prévia.' : 'Abrir uma prévia privada desta obra.'}>{dirty ? 'Salve para prévia' : 'Visualizar prévia ↗'}</button>}
-          {!isNew && work.id && <button className="cms-cover-upload" type="button" onClick={togglePublication} disabled={publishing || dirty}>{publishing ? 'Atualizando…' : work.published ? 'Despublicar obra' : 'Publicar obra'}</button>}
+          {!isNew && work.id && (mediaEnabled || canDelete) && !readOnly && <button className="cms-editor-cancel" type="button" onClick={deleteWork} disabled={saving || !canDelete} title={!canDelete ? 'Sua conta não tem permissão para excluir obras. Solicite a permissão Excluir obra no Django Admin.' : 'Excluir definitivamente esta obra e seus arquivos vinculados.'}>Excluir obra</button>}
+          {!isNew && work.id && onPreview && <button className="cms-cover-upload" type="button" onClick={previewWork} disabled={dirty} title={dirty ? 'Salve as alterações antes de abrir a prévia.' : 'Abrir uma prévia privada desta obra.'}>{dirty ? 'Salve para prévia' : 'Visualizar prévia ↗'}</button>}
+          {!isNew && work.id && !readOnly && <button className="cms-cover-upload" type="button" onClick={togglePublication} disabled={publishing || dirty}>{publishing ? 'Atualizando…' : work.published ? 'Despublicar obra' : 'Publicar obra'}</button>}
           <div className={'cms-publication-state ' + (work.published ? 'published' : 'draft')} role="status" aria-live="polite"><span className="cms-publication-state-dot" /><span><strong>{work.published ? 'No ar' : 'Rascunho'}</strong><small>{work.published ? 'Esta obra está visível para visitantes no portfólio público.' : 'Esta obra não aparece no portfólio público até ser publicada.'}</small></span></div>
         </div>
       </header>
       {dirty && <div className="cms-save-state pending" role="status" aria-live="polite"><span className="cms-save-state-dot" />Alterações não salvas. Salve a ficha para atualizar a prévia e manter tudo no portfólio.</div>}
 
-      <details className="cms-editor-section cms-cover-section cms-editor-collapsible">
+      {!mediaEnabled && <p className="cms-field-help">Envio de arquivos ainda indisponível neste espaço. A ficha aceita uma URL de imagem externa e vídeos do YouTube.</p>}
+      {mediaEnabled && <><details className="cms-editor-section cms-cover-section cms-editor-collapsible">
         <summary className="cms-editor-section-heading"><span><h2>Imagem de capa</h2><p>Esta é a imagem principal que representa a obra na grade do portfólio.</p></span><span className="cms-editor-collapse-indicator" aria-hidden="true">⌄</span></summary>
         <div className="cms-cover-layout">
           <div className="cms-cover-preview">
@@ -521,24 +524,25 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
         {galleryError && <div className="cms-editor-message error" role="alert">{galleryError}</div>}
         {galleryNotice && <div className="cms-editor-message success" role="status">{galleryNotice}</div>}
       </details>
+      </>}
       <details className="cms-editor-section cms-videos-section cms-editor-collapsible">
         <summary className="cms-editor-section-heading"><span><h2>Vídeos do YouTube</h2><p>Vincule vídeos publicados no YouTube à obra. O painel salva o link e busca automaticamente título e miniatura.</p></span><span className="cms-editor-collapse-indicator" aria-hidden="true">⌄</span></summary>
         {!work.id ? <div className="cms-gallery-empty">Salve a obra primeiro para adicionar vídeos.</div> : (
           <>
-            <form className="cms-video-add-form" onSubmit={addVideo}>
+            {!readOnly && <form className="cms-video-add-form" onSubmit={addVideo}>
               <label htmlFor="cms-youtube-url">Link do vídeo</label>
               <div className="cms-video-add-row">
                 <input id="cms-youtube-url" type="url" value={videoUrl} onChange={event => setVideoUrl(event.target.value)} placeholder="https://www.youtube.com/watch?v=…" required />
                 <button className="cms-cover-upload" type="submit" disabled={videoAdding || !videoUrl.trim()}>{videoAdding ? 'Validando…' : '＋ Adicionar vídeo'}</button>
               </div>
               <small>Use um link público e incorporável do YouTube.</small>
-            </form>
+            </form>}
             {videosLoading ? <div className="cms-gallery-empty">Carregando vídeos…</div> : videos.length ? (
               <div className="cms-video-list">
                 {videos.map((item, index) => <article
                   className={'cms-video-item cms-sortable-item' + (draggingVideoId === item.id ? ' is-dragging' : '') + (dragOverVideoId === item.id ? ' is-drop-target' : '')}
                   key={item.id}
-                  draggable={videoBusyId === null && !videoAdding}
+                  draggable={!readOnly && videoBusyId === null && !videoAdding}
                   onDragStart={event => { if (videoBusyId !== null || videoAdding) { event.preventDefault(); return } setDraggingVideoId(item.id); event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', String(item.id)) }}
                   onDragOver={event => { if (draggingVideoId === null || videoBusyId !== null || videoAdding) return; event.preventDefault(); event.dataTransfer.dropEffect = 'move'; setDragOverVideoId(item.id) }}
                   onDrop={event => { event.preventDefault(); const source = videos.findIndex(video => video.id === draggingVideoId); const target = videos.findIndex(video => video.id === item.id); reorderVideoItems(source, target); setDraggingVideoId(null); setDragOverVideoId(null) }}
@@ -551,15 +555,15 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
                     {editingVideoId === item.id ? (
                       <div className="cms-video-inline-edit">
                         <label>Link do YouTube<input type="url" value={editingVideoUrl} onChange={event => setEditingVideoUrl(event.target.value)} required aria-label="Novo link do YouTube" /></label>
-                        <div><button type="button" onClick={() => editVideo(item)} disabled={videoBusyId === item.id || !editingVideoUrl.trim()}>{videoBusyId === item.id ? 'Salvando…' : 'Salvar link'}</button><button type="button" onClick={cancelEditVideo} disabled={videoBusyId === item.id}>Cancelar</button></div>
+                        <div><button type="button" onClick={() => editVideo(item)} disabled={readOnly || videoBusyId === item.id || !editingVideoUrl.trim()}>{videoBusyId === item.id ? 'Salvando…' : 'Salvar link'}</button><button type="button" onClick={cancelEditVideo} disabled={readOnly || videoBusyId === item.id}>Cancelar</button></div>
                       </div>
                     ) : <small>Vídeo {String(index + 1).padStart(2, '0')}</small>}
                   </div>
                   <div className="cms-video-actions">
-                    <button type="button" aria-label="Mover vídeo para cima" title="Mover para cima" disabled={index === 0 || videoBusyId === item.id} onClick={() => moveVideo(index, -1)}>↑</button>
-                    <button type="button" aria-label="Mover vídeo para baixo" title="Mover para baixo" disabled={index === videos.length - 1 || videoBusyId === item.id} onClick={() => moveVideo(index, 1)}>↓</button>
-                    {editingVideoId !== item.id && <button type="button" disabled={videoBusyId === item.id || editingVideoId !== null} onClick={() => startEditVideo(item)}>Editar link</button>}
-                    <button type="button" className="delete" disabled={videoBusyId === item.id} onClick={() => deleteVideo(item)}>{videoBusyId === item.id ? '…' : 'Remover'}</button>
+                    <button type="button" aria-label="Mover vídeo para cima" title="Mover para cima" disabled={readOnly || index === 0 || videoBusyId === item.id} onClick={() => moveVideo(index, -1)}>↑</button>
+                    <button type="button" aria-label="Mover vídeo para baixo" title="Mover para baixo" disabled={readOnly || index === videos.length - 1 || videoBusyId === item.id} onClick={() => moveVideo(index, 1)}>↓</button>
+                    {editingVideoId !== item.id && <button type="button" disabled={readOnly || videoBusyId === item.id || editingVideoId !== null} onClick={() => startEditVideo(item)}>Editar link</button>}
+                    <button type="button" className="delete" disabled={readOnly || videoBusyId === item.id} onClick={() => deleteVideo(item)}>{videoBusyId === item.id ? '…' : 'Remover'}</button>
                   </div>
                 </article>)}
               </div>
@@ -578,7 +582,7 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
               </summary>
             <div className="cms-editor-fields">
               {section.fields.map(field => (
-                <Field key={field.name} field={field} value={form[field.name]} categories={categories} onChange={changeField} />
+                <Field key={field.name} field={field} value={form[field.name]} categories={categories} onChange={changeField} readOnly={readOnly} />
               ))}
             </div>
         </details>
@@ -588,8 +592,8 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
         <div className="cms-editor-actions">
           <button className="cms-editor-cancel" type="button" onClick={cancelEditing} disabled={saving}>← Voltar para obras</button>
           <div className="cms-editor-save-actions">
-            {isNew && <button className="cms-editor-cancel" type="submit" value="add-another" disabled={saving || !dirty}>{saving ? 'Salvando…' : 'Salvar e adicionar outra'}</button>}
-            <button className="cms-primary-button" type="submit" value="save" disabled={saving || !dirty}>{saving ? 'Salvando…' : isNew ? 'Salvar obra' : 'Salvar e continuar editando'} <span>↗</span></button>
+            {isNew && <button className="cms-editor-cancel" type="submit" value="add-another" disabled={readOnly || saving || !dirty}>{saving ? 'Salvando…' : 'Salvar e adicionar outra'}</button>}
+            <button className="cms-primary-button" type="submit" value="save" disabled={readOnly || saving || !dirty}>{saving ? 'Salvando…' : isNew ? 'Salvar obra' : 'Salvar e continuar editando'} <span>↗</span></button>
           </div>
         </div>
       </form>

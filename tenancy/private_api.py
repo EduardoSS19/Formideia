@@ -20,6 +20,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from portfolio.cms_api import (
     CmsArtistProfileForm, _cms_image_url, works_for_site, work_detail_for_site,
     work_create_for_site, work_publish_for_site, work_bulk_publish_for_site,
+    work_videos_for_site, work_video_update_for_site, work_video_delete_for_site, category_work_order_for_site,
 )
 from portfolio.cms_layout_api import layout_for_site, layout_history_for_site
 from portfolio.models import ArtistProfile, Category, Work, WorkImage, WorkVideo, Reference, SocialLink
@@ -368,3 +369,40 @@ def site_content_detail(request, profile, can_change, content_type, item_id):
 @member_site
 def site_content_toggle(request, profile, can_change, content_type, item_id):
     return content_toggle_for_site(request, content_type, item_id, editorial_scope(profile), editorial_permissions(can_change))
+
+@require_http_methods(["GET", "POST", "PATCH"])
+@ensure_csrf_cookie
+@csrf_protect
+@member_site
+def site_work_videos(request, profile, can_change, work_id):
+    try:
+        return work_videos_for_site(request, work_id, work_scope(profile))
+    except RequestDataTooBig:
+        return JsonResponse({"error": "payload_too_large"}, status=413)
+
+
+@require_http_methods(["PATCH"])
+@csrf_protect
+@member_site
+def site_work_video_update(request, profile, can_change, work_id, video_id):
+    try:
+        return work_video_update_for_site(request, work_id, video_id, work_scope(profile))
+    except RequestDataTooBig:
+        return JsonResponse({"error": "payload_too_large"}, status=413)
+
+
+@require_http_methods(["POST"])
+@csrf_protect
+@member_site
+def site_work_video_delete(request, profile, can_change, work_id, video_id):
+    return work_video_delete_for_site(request, work_id, video_id, work_scope(profile))
+
+
+@require_http_methods(["POST"])
+@csrf_protect
+@member_site
+def site_category_work_order(request, profile, can_change, category_id):
+    try:
+        return category_work_order_for_site(request, category_id, work_scope(profile))
+    except RequestDataTooBig:
+        return JsonResponse({"error": "payload_too_large"}, status=413)
