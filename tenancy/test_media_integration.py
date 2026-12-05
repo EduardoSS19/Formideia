@@ -1,9 +1,10 @@
 import json
-from io import BytesIO
+from io import BytesIO, StringIO
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.storage import InMemoryStorage
+from django.core.management import call_command, CommandError
 from django.test import RequestFactory, TestCase, override_settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
@@ -11,7 +12,7 @@ from PIL import Image
 from portfolio.models import ArtistProfile, Category, Work
 from portfolio.views import portfolio_data
 from tenancy.image_bundles import TenantImageBundles
-from tenancy.models import ArtistAccount, ArtistMembership, TenantAsset, TenantWorkCover
+from tenancy.models import ArtistAccount, ArtistMembership, TenantAsset, TenantPublishedWorkCover, TenantWorkCover
 from tenancy.publication import PublicationService
 from tenancy.usage import usage_inventory
 
@@ -66,7 +67,7 @@ class MediaIntegrationTests(TestCase):
         other_category = Category.objects.create(portfolio=other, title="Obras", key="obras")
         other_work = Work.objects.create(category=other_category, title="Outra", image_url=legacy, is_active=True)
         TenantWorkCover.objects.create(work=work, original=original)
-        TenantWorkCover.objects.create(work=other_work, original=original)
+        TenantPublishedWorkCover.objects.create(work=other_work, original=original)
 
         def first_work(site):
             request = RequestFactory().get("/api/portfolio/")
@@ -74,14 +75,28 @@ class MediaIntegrationTests(TestCase):
             return json.loads(portfolio_data(request).content)["categorias"][0]["obras"][0]
 
         self.assertEqual(first_work(self.site)["imagem"], legacy)
+        def apply_cover(action):
+            call_command("publicar_capa_r2", action, self.site.pk, work.pk,
+                         operator=self.admin.username, confirm=True, stdout=StringIO())
+
+        with self.assertRaises(CommandError):
+            apply_cover("publish")
         service = PublicationService(self.admin,self.site.pk,private=private,public=public)
         keys = service.publish(bundle["id"])
+        self.assertEqual(first_work(self.site)["imagem"], legacy)
+        apply_cover("publish")
         cover = "https://media.example.test/media/v1/" + next(key for key in keys if key.endswith(".png"))
         result = first_work(self.site)
         self.assertEqual(result["imagem"], cover)
         self.assertEqual(result["imagens"], [cover])
         self.assertEqual(result["midias"][0]["src"], cover)
         self.assertEqual(first_work(other)["imagem"], legacy)
+        TenantWorkCover.objects.filter(work=work).delete()
+        self.assertEqual(first_work(self.site)["imagem"], cover)
+        apply_cover("revoke")
+        self.assertEqual(first_work(self.site)["imagem"], legacy)
+        TenantWorkCover.objects.create(work=work, original=original)
+        apply_cover("publish")
         with override_settings(TENANT_PUBLIC_MEDIA_HOST=""):
             self.assertEqual(first_work(self.site)["imagem"], legacy)
         service.revoke(bundle["id"])

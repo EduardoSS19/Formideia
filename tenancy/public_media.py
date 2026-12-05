@@ -1,8 +1,9 @@
 """Resolve published work covers without reading private storage or calling R2."""
 from django.conf import settings
+from django.db.models.functions import Substr
 
 from tenancy.image_pipeline import MAX_RENDITION_BYTES
-from tenancy.models import TenantAsset, TenantWorkCover
+from tenancy.models import TenantAsset, TenantPublishedWorkCover
 from tenancy.publication import BUNDLE, VARIANT
 
 
@@ -15,7 +16,7 @@ def work_cover_urls(profile, works):
     if not work_ids:
         return {}
     private_root = f"sites/{profile.pk}/bundles/"
-    selections = TenantWorkCover.objects.filter(
+    selections = TenantPublishedWorkCover.objects.filter(
         work_id__in=work_ids,
         work__category__portfolio=profile,
         original__portfolio=profile,
@@ -30,7 +31,12 @@ def work_cover_urls(profile, works):
     if not bundle_by_work:
         return {}
 
-    bundles = set(bundle_by_work.values())
+    best = stored_cover_variants(profile, set(bundle_by_work.values()))
+    return {work_id: f"https://{host}/media/v1/{best[bundle]}"
+            for work_id, bundle in bundle_by_work.items() if bundle in best}
+
+
+def stored_cover_variants(profile, bundles):
     public_root = f"accounts/{profile.account_id}/sites/{profile.pk}/"
     variants = TenantAsset.objects.filter(
         portfolio=profile,
@@ -38,7 +44,9 @@ def work_cover_urls(profile, works):
         state=TenantAsset.State.STORED,
         size_bytes__gt=0,
         size_bytes__lte=MAX_RENDITION_BYTES,
-    ).values_list("storage_key", flat=True)
+    ).annotate(
+        bundle_id=Substr("storage_key", len(public_root) + 1, 32),
+    ).filter(bundle_id__in=bundles).values_list("storage_key", flat=True)
     best = {}
     for key in variants:
         bundle, _, name = key.removeprefix(public_root).partition("/")
@@ -54,5 +62,4 @@ def work_cover_urls(profile, works):
         if bundle not in best or rank < best[bundle]:
             best[bundle] = rank
 
-    return {work_id: f"https://{host}/media/v1/{best[bundle][2]}"
-            for work_id, bundle in bundle_by_work.items() if bundle in best}
+    return {bundle: rank[2] for bundle, rank in best.items()}

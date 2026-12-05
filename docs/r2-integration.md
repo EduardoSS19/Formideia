@@ -28,16 +28,20 @@ limites, permissões, armazenamento, revogação, entrega e qualidade no staging
 ## Entrega pública de capas
 
 `TENANT_PUBLIC_MEDIA_HOST` recebe somente o hostname HTTPS do Worker.
-Vazio por padrão, mantém a resolução de capa legada. Com o hostname
-configurado, uma obra pública usa o R2 quando sua capa selecionada pertence
-ao mesmo site e tem uma variante JPEG ou PNG publicada. A revogação retira
-essa variante da resolução pública e volta a usar a capa legada. Para
+Vazio por padrão, mantém a resolução de capa legada. A seleção privada no
+CMS fica separada da capa em exibição. Após publicar as variantes do
+conjunto, aplique a capa com
+`python manage.py publicar_capa_r2 publish SITE OBRA --operator USER --confirm`.
+Uma obra pública só usa a capa aplicada se o hostname estiver configurado e
+houver variante JPEG ou PNG publicada no mesmo site. A ação `revoke` de
+`publicar_capa_r2` restaura a capa legada da obra. Para
 rollback global, esvazie `TENANT_PUBLIC_MEDIA_HOST` e redeploy.
 
 Em staging, use dois buckets sem domínio direto ou `r2.dev`, credenciais
 de objetos restritas a cada bucket e um hostname exclusivo para o Worker.
 Valide a seleção, a entrega, a revogação, a troca de volta para a URL
-legada e a recuperação com o hostname desabilitado. O Worker deve usar
+legada e a recuperação com o hostname desabilitado. A imagem de
+compartilhamento permanece na configuração legada. O Worker deve usar
 somente o bucket de variantes publicadas. Uma indisponibilidade do Worker
 com uma publicação ativa exige rollback de configuração.
 
