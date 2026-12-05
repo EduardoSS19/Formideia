@@ -1,8 +1,10 @@
+import { CmsWorkspaceNav } from './CmsWorkspaceNav.jsx'
 import { CmsWhatsNew, useCmsPreference } from './CmsExperienceExtras.jsx'
 import { CmsQuickHelp } from './CmsQuickHelp.jsx'
 import { CmsDraftContext } from './useCmsDraftGuard.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './CmsPage.css'
+import './CmsWorkspace.css'
 import { CmsFutureModules } from './CmsFutureModules.jsx'
 import { CmsWorkEditor } from './CmsWorkEditor.jsx'
 import { CmsAnalytics } from './CmsAnalytics.jsx'
@@ -541,32 +543,14 @@ export function CmsPage() {
           <span className="cms-brand-caption">ESPAÇO DE EDIÇÃO</span>
         </a>
         <div className="cms-sidebar-label">ESPAÇO DE TRABALHO</div>
-        <nav className="cms-nav" aria-label="Menu do painel">
-          <div className="cms-nav-group">
-            <span className="cms-nav-group-label">PAINEL</span>
-            <button type="button" aria-current={isOverview ? 'page' : undefined} className={isOverview ? 'active' : ''} onClick={() => navigateSection('overview')}><span aria-hidden="true">◫</span> Visão geral</button>
-          </div>
-          <div className="cms-nav-group">
-            <span className="cms-nav-group-label">CONTEÚDO</span>
-            <button type="button" aria-current={isLibrary ? 'page' : undefined} className={isLibrary ? 'active' : ''} onClick={() => navigateSection('library', true)}><span aria-hidden="true">▦</span> Obras <span className="cms-nav-count">{formatNumber(overview?.works?.total)}</span></button>
-            <button type="button" aria-current={isCategories ? 'page' : undefined} className={isCategories ? 'active' : ''} onClick={() => navigateSection('categories')}><span aria-hidden="true">▤</span> Categorias</button>
-            <button type="button" aria-current={isContent ? 'page' : undefined} className={isContent ? 'active' : ''} onClick={() => navigateSection('content')}><span aria-hidden="true">↗</span> Sessões e conteúdo</button>
-            <button type="button" aria-current={isMedia ? 'page' : undefined} className={isMedia ? 'active' : ''} onClick={() => navigateSection('media')}><span aria-hidden="true">▧</span> Mídias</button>
-          </div>
-          <div className="cms-nav-group">
-            <span className="cms-nav-group-label">APARÊNCIA</span>
-            <button type="button" aria-current={isLayout||isPages ? 'page' : undefined} className={isLayout||isPages ? 'active' : ''} onClick={() => navigateSection('layout')}><span aria-hidden="true">▧</span> Design do site</button>
-          </div>
-          <div className="cms-nav-group">
-            <span className="cms-nav-group-label">IDENTIDADE</span>
-            <button type="button" aria-current={isProfile ? 'page' : undefined} className={isProfile ? 'active' : ''} onClick={() => navigateSection('profile')}><span aria-hidden="true">◉</span> Perfil e presença</button>
-          </div>
-          <div className="cms-nav-group">
-            <span className="cms-nav-group-label">DESEMPENHO</span>
-            <button type="button" aria-current={isAnalytics ? 'page' : undefined} className={isAnalytics ? 'active' : ''} onClick={() => navigateSection('analytics')}><span aria-hidden="true">◷</span> Estatísticas</button>
-          </div>
-          <div className="cms-nav-group"><span className="cms-nav-group-label">EXPANSÃO</span><button type="button" aria-current={isFuture?'page':undefined} className={isFuture?'active':''} onClick={()=>navigateSection('future')}><span aria-hidden="true">＋</span> Recursos futuros</button></div>
-        </nav>
+        <CmsWorkspaceNav active={isPages?'pages':section} onNavigate={id=>navigateSection(id,id==='library')} groups={[
+          {id:'overview',items:[{id:'overview',label:'Visão geral'}]},
+          {id:'site',label:'Construção do site',items:[{id:'layout',icon:'design',label:'Design do site'},{id:'pages',label:'Páginas e seções'}]},
+          {id:'content',label:'Acervo e conteúdo',items:[{id:'library',icon:'works',label:'Obras',count:formatNumber(overview?.works?.total)},{id:'categories',label:'Categorias'},{id:'media',label:'Mídias'},{id:'content',label:'Sessões e conteúdo'}]},
+          {id:'settings',label:'Configurações',items:[{id:'profile',label:'Perfil e presença'}]},
+          {id:'insights',label:'Desempenho',items:[{id:'analytics',label:'Estatísticas'},{id:'future',label:'Recursos futuros'}]}
+        ]}/>
+
         <div className="cms-sidebar-bottom">
           <span className="cms-online-dot" />
           <span>Conectado ao portfólio</span>
