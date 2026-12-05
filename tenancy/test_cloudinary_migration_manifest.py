@@ -41,6 +41,7 @@ class CloudinaryMigrationManifestTests(TestCase):
         output = self.run_manifest([unused, photo])
         self.assertEqual(output, self.run_manifest([photo, unused]))
         self.assertEqual(output["mode"], "dry-run")
+        self.assertEqual(output["unmatched_reference_count"], 0)
         candidate, unreferenced = output["assets"]
         self.assertEqual(candidate["status"], "candidate")
         self.assertEqual(candidate["sites"], [{"site_id": self.site.pk, "account_id": self.site.account_id}])
@@ -53,9 +54,15 @@ class CloudinaryMigrationManifestTests(TestCase):
         ArtistProfile.objects.create(account=self.site.account, name="Shared", photo_url=self.site.photo_url)
         photo = self.resource("a", "sobre/foto")
         self.assertEqual(self.run_manifest([photo])["assets"][0]["status"], "ownership_review")
+        ArtistProfile.objects.filter(pk=self.site.pk).update(photo="sobre/foto")
         alias = self.resource("b", "media/sobre/foto")
         output = self.run_manifest([photo, alias])
         self.assertEqual({row["status"] for row in output["assets"]}, {"ambiguous_reference"})
+
+    def test_canonical_url_does_not_match_a_different_media_prefix(self):
+        output = self.run_manifest([self.resource("a", "media/sobre/foto")])
+        self.assertEqual(output["assets"][0]["status"], "no_reference_candidate")
+        self.assertEqual(output["unmatched_reference_count"], 1)
 
     def test_incomplete_foreign_and_duplicate_inventories_fail(self):
         photo = self.resource("a", "sobre/foto")

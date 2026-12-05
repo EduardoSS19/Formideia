@@ -7,7 +7,7 @@ from pathlib import Path
 from django.core.management.base import BaseCommand, CommandError
 
 from portfolio.models import ArtistProfile
-from tenancy.cloudinary_usage import _paths, _references
+from tenancy.cloudinary_usage import _references
 from tenancy.image_pipeline import MAX_SOURCE_BYTES, MAX_SOURCE_PIXELS
 
 
@@ -48,8 +48,7 @@ class Command(BaseCommand):
             raise CommandError("O inventário deve cobrir todas as páginas do ambiente selecionado.")
 
         assets = {}
-        public_ids = set()
-        aliases = defaultdict(set)
+        public_ids = {}
         for item in inventory["resources"]:
             if not isinstance(item, dict):
                 raise CommandError("Recurso inválido no inventário.")
@@ -67,25 +66,22 @@ class Command(BaseCommand):
             ):
                 raise CommandError("Recurso incompleto, incompatível ou duplicado no inventário.")
             assets[asset_id] = item
-            public_ids.add(public_id)
-            aliases[public_id].add(asset_id)
-            for alias in _paths(public_id, cloud_name):
-                aliases[alias].add(asset_id)
+            public_ids[public_id] = asset_id
 
-        site_refs, catalog = _references(cloud_name)
+        site_refs, catalog = _references(cloud_name, grouped=True)
         site_accounts = dict(ArtistProfile.objects.values_list("pk", "account_id"))
         sites_by_asset = defaultdict(set)
         catalog_assets = set()
         ambiguous_assets = set()
-        unmatched_aliases = set()
+        unmatched_groups = set()
         for site, refs, is_catalog in [
             *((site, refs, False) for site, refs in site_refs.items()),
             (None, catalog, True),
         ]:
-            for ref in refs:
-                matches = aliases.get(ref)
+            for group in refs:
+                matches = {public_ids[ref] for ref in group if ref in public_ids}
                 if not matches:
-                    unmatched_aliases.add(ref)
+                    unmatched_groups.add((site, is_catalog, group))
                     continue
                 if len(matches) > 1:
                     ambiguous_assets.update(matches)
@@ -122,6 +118,6 @@ class Command(BaseCommand):
             "schema_version": 1,
             "mode": "dry-run",
             "cloud_name": cloud_name,
-            "unmatched_reference_alias_count": len(unmatched_aliases),
+            "unmatched_reference_count": len(unmatched_groups),
             "assets": manifest,
         }, ensure_ascii=False, sort_keys=True))

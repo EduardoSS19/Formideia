@@ -62,8 +62,10 @@ python manage.py planejar_migracao_cloudinary inventario.json --cloud-name seu-a
 
 O dry-run não consulta provedores nem modifica o banco. O manifesto indica
 candidatos por site, referências compartilhadas ou ambíguas e arquivos fora dos
-limites do pipeline. O contador de aliases sem correspondência é diagnóstico.
-Um alias pode representar o mesmo arquivo de outras formas. A ausência de
-candidato a referência não autoriza exclusão. Revise manualmente a atribuição
-e a cobertura. Uma etapa posterior precisará verificar a versão, o conteúdo,
+limites do pipeline. O contador indica referências normalizadas sem
+correspondência no inventário. A varredura cobre mídia de perfil, obras,
+galerias, fundos, layouts atuais e históricos, catálogo, links de referências
+e miniaturas de vídeos. Revise URLs em outros campos e fontes antes de
+concluir a atribuição. A ausência de candidato a referência não autoriza
+exclusão. Uma etapa posterior precisará verificar a versão servida, o conteúdo,
 os checksums e os pontos de retomada antes de efetuar qualquer troca.
