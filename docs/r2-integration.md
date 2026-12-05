@@ -4,7 +4,7 @@ Todas as funcionalidades novas são opt-in. O Cloudinary permanece ativo.
 A biblioteca privada fornece upload multipart, listagem paginada e preview de
 variantes autenticado. Originais nunca são enviados pelo endpoint. Requer cota
 configurada e Redis compartilhado, limites de corpo e concorrência no ingress.
-Ainda não existe interface React ou vínculo com obras, identidade e fundos.
+O workspace multiusuário tem biblioteca React com upload e prévia. Ainda não há vínculo com obras, identidade e fundos.
 
 A publicação de variantes é explicitamente administrativa, não vinculada ao
 estado editorial. Configure um segundo bucket privado (sem r2.dev/domínio)
@@ -23,3 +23,11 @@ A publicação de um conjunto pode ficar parcialmente visível durante a operaç
 
 Não habilitar rotas de upload em produção nem executar publicação até validar
 limites, permissões, armazenamento, revogação, entrega e qualidade no staging.
+
+## Métricas da borda
+
+Configure MEDIA_ANALYTICS_ACCOUNT_ID, MEDIA_ANALYTICS_DATASET e token restrito
+MEDIA_ANALYTICS_API_TOKEN. O comando `python manage.py importar_metricas_edge YYYY-MM-DD --confirm-coverage`
+consulta a API SQL, pondera amostras, rejeita truncamento e importa como estimativa.
+Não executar agendado sem mecanismo confiável de confirmação de cobertura.
+Não inclui tráfego CMS/preview nem custos reais do R2; esses coletores permanecem pendentes.

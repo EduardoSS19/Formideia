@@ -114,6 +114,7 @@ class PublicationService:
                 raise ValidationError("Cota insuficiente ou não configurada.", code="storage_quota_exceeded")
             TenantAsset.objects.bulk_create([TenantAsset(portfolio=site, uploaded_by=self.user,
                 storage_key=public_root+name, size_bytes=row.size_bytes) for row,name,_,_ in sources])
+        verified_keys = []
         try:
             for row, name, digest, ext in sources:
                 require_operator(self.user)
@@ -123,17 +124,18 @@ class PublicationService:
                     raise ValidationError("Versão privada corrompida.")
                 self.public.put(public_root+name, data, {"visibility":"published",
                     "account_id":str(site.account_id),"site_id":str(site.pk),"sha256":digest}, TYPES[ext])
+                verified_keys.append(public_root+name)
             with transaction.atomic():
                 changed = existing.filter(state=TenantAsset.State.PENDING).update(state=TenantAsset.State.STORED)
                 if changed != len(sources):
                     raise ValidationError("Registro de publicação inconsistente.")
         except Exception:
             # Explicitly approved files may be visible during a partial write.
-            # Try to remove ALL reserved keys, retain reservation until an
-            # operator confirms revocation; no deletion of private originals.
-            for _,name,_,_ in sources:
+            # Remove only confirmed writes; unknown/colliding keys require
+            # reconciliation. Never delete an object just because put failed.
+            for key in verified_keys:
                 try:
-                    self.public.remove(public_root+name)
+                    self.public.remove(key)
                 except Exception:
                     pass
             existing.update(state=TenantAsset.State.FAILED)
