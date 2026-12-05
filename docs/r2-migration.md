@@ -46,3 +46,26 @@ Referências:
 - https://developers.cloudflare.com/r2/examples/aws/boto3/
 - https://developers.cloudflare.com/r2/api/s3/api/
 - https://django-storages.readthedocs.io/en/1.14.5/backends/amazon-S3.html
+
+## Manifesto em dry-run
+
+Use uma cópia de leitura do banco e um inventário local do mesmo ambiente Cloudinary.
+O JSON de entrada deve reunir todas as páginas de `resources` de imagens
+`upload`, com `cloud_name`, `complete: true` e a lista `resources` no nível raiz.
+Cada recurso deve incluir `asset_id`, `public_id`, `type`, `resource_type`,
+`version`, `bytes`, `format`, `width` e `height`. Só declare a coleta completa
+após esgotar a paginação e verificar todos os resultados.
+
+```sh
+python manage.py planejar_migracao_cloudinary inventario.json --cloud-name seu-ambiente > manifesto.json
+```
+
+O dry-run não consulta provedores nem modifica o banco. O manifesto indica
+candidatos por site, referências compartilhadas ou ambíguas e arquivos fora dos
+limites do pipeline. O contador indica referências normalizadas sem
+correspondência no inventário. A varredura cobre mídia de perfil, obras,
+galerias, fundos, layouts atuais e históricos, catálogo, links de referências
+e miniaturas de vídeos. Revise URLs em outros campos e fontes antes de
+concluir a atribuição. A ausência de candidato a referência não autoriza
+exclusão. Uma etapa posterior precisará verificar a versão servida, o conteúdo,
+os checksums e os pontos de retomada antes de efetuar qualquer troca.

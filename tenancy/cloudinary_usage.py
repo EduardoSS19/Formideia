@@ -13,7 +13,7 @@ from urllib.parse import unquote, urlsplit
 from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
-from portfolio.models import ArtistProfile, BackgroundFrame, LayoutRevision, Work, WorkImage
+from portfolio.models import ArtistProfile, BackgroundFrame, LayoutRevision, ReferenceLink, Work, WorkImage, WorkVideo
 from studio_catalog.models import StudioTemplate
 
 EXT = re.compile(r"\.(?:jpg|jpeg|png|webp|gif|avif|svg|heic|tiff|bmp|ico)$", re.I)
@@ -21,14 +21,14 @@ URLS = re.compile(r'https?://[^\s<>"\']+')
 SNAPSHOT_TTL = 7 * 86400
 
 
-def _paths(value, cloud_name):
-    """Yield normalized public-id candidates, never matching basenames alone."""
+def _reference_candidates(value, cloud_name, *, exact_urls=False):
+    """Yield a group of possible public IDs for each normalized reference."""
     if isinstance(value, dict):
         for item in value.values():
-            yield from _paths(item, cloud_name)
+            yield from _reference_candidates(item, cloud_name, exact_urls=exact_urls)
     elif isinstance(value, (list, tuple)):
         for item in value:
-            yield from _paths(item, cloud_name)
+            yield from _reference_candidates(item, cloud_name, exact_urls=exact_urls)
     elif isinstance(value, str):
         candidates = URLS.findall(value)
         if not candidates and not value.startswith(("http:", "https:")):
@@ -58,30 +58,45 @@ def _paths(value, cloud_name):
                 key=unquote(candidate).strip().strip("/")
                 if not re.match(r"^(?:media/)?(?:obras|fundos|sobre|identidade)/",key):
                     continue
-            for variant in {key,EXT.sub("",key)}:
-                if variant:
-                    yield variant
-                    if variant.startswith("media/"):
-                        yield variant[6:]
-                    else:
-                        yield "media/"+variant
+            group = {key, EXT.sub("", key)} - {""}
+            if not (parsed.netloc and exact_urls):
+                group |= {variant[6:] if variant.startswith("media/") else "media/" + variant
+                          for variant in group}
+            if group:
+                yield frozenset(group)
 
 
-def _references(cloud_name):
+def _paths(value, cloud_name):
+    for group in _reference_candidates(value, cloud_name):
+        yield from group
+
+
+def _references(cloud_name, *, grouped=False):
+    def candidates(value):
+        if grouped:
+            return _reference_candidates(value, cloud_name, exact_urls=True)
+        return _paths(value, cloud_name)
+
     site_refs=defaultdict(set)
     for site,photo,photo_url,brand,layout in ArtistProfile.objects.values_list("pk","photo","photo_url","brand_image","layout_settings").iterator():
-        site_refs[site].update(_paths((photo,photo_url,brand,layout),cloud_name))
-    for model, fields in [
+        site_refs[site].update(candidates((photo,photo_url,brand,layout)))
+    sources = [
         (Work,("category__portfolio_id","image","image_url")),
         (WorkImage,("work__category__portfolio_id","image")),
         (BackgroundFrame,("portfolio_id","image")),
         (LayoutRevision,("portfolio_id","settings")),
-    ]:
+    ]
+    if grouped:
+        sources.extend([
+            (ReferenceLink, ("reference__portfolio_id", "url")),
+            (WorkVideo, ("work__category__portfolio_id", "thumbnail_url")),
+        ])
+    for model, fields in sources:
         for site,*values in model.objects.values_list(*fields).iterator():
-            site_refs[site].update(_paths(values,cloud_name))
+            site_refs[site].update(candidates(values))
     catalog=set()
     for config in StudioTemplate.objects.values_list("layout_config",flat=True).iterator():
-        catalog.update(_paths(config,cloud_name))
+        catalog.update(candidates(config))
     return site_refs,catalog
 
 
