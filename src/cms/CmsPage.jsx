@@ -62,7 +62,7 @@ function LoginRequired({ forbidden = false }) {
       <h1>{forbidden ? 'Acesso não autorizado' : 'Entre para continuar'}</h1>
       <p>{forbidden ? 'Sua conta não tem permissão de equipe para acessar este painel.' : 'Entre com sua conta para acessar seu espaço de trabalho.'}</p>
       {!forbidden && <a className="cms-primary-button" href="/entrar/?next=/painel/">Entrar no painel <span aria-hidden="true">↗</span></a>}
-      {forbidden && <a className="cms-secondary-link" href="/">Voltar ao portfólio</a>}
+      {forbidden && <a className="cms-secondary-link" href="/painel/?workspace=sites">Meus sites ↗</a>}
     </main>
   )
 }
@@ -580,7 +580,7 @@ export function CmsPage() {
           <div className="cms-top-actions"><button type="button" className="cms-home-shortcut" aria-pressed={density==='compact'} onClick={()=>setDensity(value=>value==='compact'?'comfortable':'compact')}>{density==='compact'?'Espaçamento confortável':'Modo compacto'}</button>
             <span className="cms-live-label"><i /> Site publicado</span>
             <button className="cms-home-shortcut" type="button" onClick={() => navigateSection('overview', true)}>← Início do painel</button>
-            <a href="/api/cms/export/" download title="Exportar textos, configurações e referências dos arquivos (JSON, sem os arquivos originais)">Exportar conteúdo</a><a href="/conta/" onClick={async event=>{event.preventDefault();if(await canLeaveSection())window.location.assign("/conta/")}}>Minha conta</a>
+            <a href="/api/cms/export/" download title="Exportar textos, configurações e referências dos arquivos (JSON, sem os arquivos originais)">Exportar conteúdo</a><a href="/conta/" onClick={async event=>{event.preventDefault();if(await canLeaveSection())window.location.assign("/conta/")}}>Minha conta</a><a href="/painel/?workspace=sites" onClick={async event=>{event.preventDefault();if(await canLeaveSection())window.location.assign("/painel/?workspace=sites")}}>Meus sites</a>
             <button className="cms-home-shortcut cms-help-trigger" type="button" onClick={()=>setHelpOpen(true)}>⌕ <span>Encontrar ferramenta</span></button>
             <a href="/" target="_blank" rel="noreferrer">Ver site publicado ↗</a>
           </div>

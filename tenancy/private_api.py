@@ -310,3 +310,20 @@ def site_category_detail(request, profile, can_change, category_id):
         return JsonResponse({"error": "invalid_category_payload"}, status=400)
     except IntegrityError:
         return JsonResponse({"error": "category_key_conflict"}, status=409)
+
+
+@require_GET
+@ensure_csrf_cookie
+@member_site
+def site_preview(request, profile, can_change):
+    """Private preview of one site's published content, including empty sites."""
+    from portfolio.views import portfolio_data
+    request.tenant_portfolio = profile
+    return portfolio_data(request)
+
+
+@require_GET
+@member_site
+def site_reusable_images(request, profile, can_change):
+    from portfolio.cms_utilities import reusable_images_for_site
+    return reusable_images_for_site(request, PortfolioContent(profile.pk).works())

@@ -18,10 +18,14 @@ def cms_reusable_images(request):
         return JsonResponse({"error": "authentication_required"}, status=401)
     if not request.user.is_staff:
         return JsonResponse({"error": "staff_required"}, status=403)
+    return reusable_images_for_site(request, legacy_queryset(Work))
+
+
+def reusable_images_for_site(request, works):
     # Reusing an unpublished asset in a published section would disclose it.
     # This first picker deliberately exposes only already-public assets.
     query = request.GET.get("q", "").strip()[:120]
-    works = legacy_queryset(Work).filter(is_active=True, category__is_active=True)
+    works = works.filter(is_active=True, category__is_active=True)
     if query:
         works = works.filter(title__icontains=query)
     results = []

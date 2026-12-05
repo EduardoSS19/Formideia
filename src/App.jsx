@@ -12,6 +12,7 @@ import { useSecaoAtiva } from './hooks/useSecaoAtiva.js'
 import { Contato } from './components/Contato.jsx'
 import { trackAnalyticsEvent } from './utils/analytics.js'
 import { CmsPage } from './cms/CmsPage.jsx'
+import { CmsTenantWorkspace } from './cms/CmsTenantWorkspace.jsx'
 import { PageRenderer } from './layout/PageRenderer.jsx'
 import { VisualEditor } from './layout/VisualEditor.jsx'
 import { SITE_BLOCKS, SITE_MODELS } from './layout/siteLibrary.js'
@@ -563,6 +564,8 @@ export default function App() {
     layout: DEFAULT_LAYOUT_SETTINGS,
   })
   const [carregando, setCarregando] = useState(true)
+  const [tenantPreviewError,setTenantPreviewError]=useState(false)
+  const tenantPreviewId=new URLSearchParams(window.location.search).get('tenant_preview')
   const [previsualizacao, setPrevisualizacao] = useState(null)
   const layoutPreviewOriginalContentRef = useRef(null)
   const layoutPreviewRevisionRef = useRef(0)
@@ -580,7 +583,7 @@ export default function App() {
   conteudoAtualRef.current = conteudo
   const categorias = conteudo.categorias
   const referencias = conteudo.referencias
-  const sobre = conteudo.sobre ?? (conteudo.previewContentMode==='real'&&new URLSearchParams(window.location.search).has('layout_preview')?{nome:'Seu portfólio',frase:'',bio:'',foto:''}:perfilInicial)
+  const sobre = conteudo.sobre ?? (tenantPreviewId!==null||(conteudo.previewContentMode==='real'&&new URLSearchParams(window.location.search).has('layout_preview'))?{nome:'Seu portfólio',frase:'',bio:'',foto:''}:perfilInicial)
   const [modoGaleria, setModoGaleria] = useState(DEFAULT_LAYOUT_SETTINGS.default_gallery_view)
   // O portfólio sempre inicia no tema escuro; a escolha clara vale apenas para a sessão atual.
   const [tema, setTema] = useState(DEFAULT_LAYOUT_SETTINGS.default_theme)
@@ -828,7 +831,9 @@ export default function App() {
     const layoutPreview = params.has('layout_preview') ? parseLayoutPreview(params.get('layout_preview')) : null
     const previewToken = params.get('preview_token')
     const categoryPreviewToken = params.get('category_preview_token')
-    const apiUrl = previewToken
+    const apiUrl = tenantPreviewId!==null
+      ? `/api/cms/sites/${encodeURIComponent(tenantPreviewId)}/preview/`
+      : previewToken
       ? `/api/portfolio/?preview_token=${encodeURIComponent(previewToken)}`
       : categoryPreviewToken
         ? `/api/portfolio/?category_preview_token=${encodeURIComponent(categoryPreviewToken)}`
@@ -860,6 +865,7 @@ export default function App() {
       })
       .catch(error => {
         if (error.name !== 'AbortError') {
+          if(tenantPreviewId!==null)setTenantPreviewError(true)
           console.warn('Não foi possível carregar o conteúdo do Django.', error)
         }
       })
@@ -971,9 +977,10 @@ export default function App() {
   }
 
   if (window.location.pathname === '/painel' || window.location.pathname === '/painel/') {
-    return <CmsPage />
+    return new URLSearchParams(window.location.search).get('workspace')==='sites'?<CmsTenantWorkspace/>:<CmsPage />
   }
 
+  if (tenantPreviewError) return <main className="carregando" role="alert">Prévia indisponível. Confira seu acesso ao site.</main>
   if (carregando) {
     return (
       <div className="carregando" role="status" aria-live="polite">

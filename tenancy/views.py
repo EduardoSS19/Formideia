@@ -1,4 +1,4 @@
-"""Read-only registry for the future site selector. No content switching."""
+"""Membership-scoped registry for the explicit site workspace selector."""
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 from django.views.decorators.cache import never_cache
@@ -9,7 +9,7 @@ from .models import ArtistMembership
 @never_cache
 @require_GET
 def site_registry(request):
-    if not request.user.is_authenticated:
+    if not request.user.is_authenticated or not request.user.is_active:
         return JsonResponse({"error": "authentication_required"}, status=401)
     memberships = ArtistMembership.objects.filter(
         user=request.user, is_active=True, account__is_active=True
@@ -27,4 +27,4 @@ def site_registry(request):
                     for domain in portfolio.domains.all()
                 ],
             })
-    return JsonResponse({"sites": sites, "switchingEnabled": False})
+    return JsonResponse({"sites": sites, "switchingEnabled": True})

@@ -1,3 +1,4 @@
+import {useCmsSite} from './CmsSiteContext.js'
 import { useCmsDraftGuard } from './useCmsDraftGuard.js'
 import { useEffect, useState } from 'react'
 
@@ -20,6 +21,7 @@ const FIELDS = [
 ]
 
 export function CmsProfileManager() {
+  const {site,endpoint}=useCmsSite()
   const [profile, setProfile] = useState(null)
   const [savedValues, setSavedValues] = useState(null)
   const [permissions, setPermissions] = useState({})
@@ -34,7 +36,7 @@ export function CmsProfileManager() {
 
   useEffect(() => {
     let active = true
-    fetch('/api/cms/profile/', {
+    fetch(endpoint('profile/'), {
       credentials: 'same-origin',
       headers: { Accept: 'application/json' },
       cache: 'no-store',
@@ -71,7 +73,7 @@ export function CmsProfileManager() {
     try {
       const body = new FormData()
       body.append('image', photoFile)
-      const response = await fetch('/api/cms/profile/photo/', {
+      const response = await fetch(endpoint('profile/photo/'), {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
@@ -107,7 +109,7 @@ export function CmsProfileManager() {
     try {
       const body = new FormData()
       body.append('image', brandFile)
-      const response = await fetch('/api/cms/profile/brand-image/', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json', 'X-CSRFToken': readCookie('csrftoken') }, body })
+      const response = await fetch(endpoint('profile/brand-image/'), { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json', 'X-CSRFToken': readCookie('csrftoken') }, body })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) {
         const messages = { invalid_image_file: 'O arquivo não parece ser uma imagem válida.', unsupported_image_format: 'Use uma imagem JPG, PNG ou WebP.', image_too_large: 'A imagem deve ter no máximo 15 MB.', invalid_image_dimensions: 'A imagem tem dimensões muito grandes.', image_storage_failed: 'Não foi possível armazenar a imagem. A anterior foi preservada.' }
@@ -123,11 +125,12 @@ export function CmsProfileManager() {
 
   const save = async event => {
     event.preventDefault()
+    if(!permissions.canChange&&!permissions.canAdd)return
     setSaving(true)
     setError('')
     setNotice('')
     try {
-      const response = await fetch('/api/cms/profile/', {
+      const response = await fetch(endpoint('profile/'), {
         method: 'PATCH',
         credentials: 'same-origin',
         cache: 'no-store',
@@ -178,23 +181,24 @@ export function CmsProfileManager() {
       </header>
       <form className="cms-profile-form" onSubmit={save}>
         <div className={'cms-save-state' + (hasChanges ? ' pending' : ' clean')} role="status" aria-live="polite"><span className="cms-save-state-dot" />{hasChanges ? 'Você tem alterações não salvas.' : 'Tudo salvo. O perfil está atualizado.'}</div>
-        <div className="cms-brand-image-editor">
+        {site&&<p>O envio de arquivos próprios ainda está indisponível neste espaço. Você pode usar uma URL alternativa para a foto.</p>}
+        {!site&&<div className="cms-brand-image-editor">
           <div className="cms-brand-image-preview" style={{ backgroundColor: profile.brand_background_color || "#151612" }}>{profile.brand_image ? <img src={profile.brand_image} alt="Prévia da imagem da marca" /> : <span>MARCA</span>}</div>
           <div className="cms-profile-photo-controls"><strong>Imagem da marca</strong><p>Uma única imagem será usada no ícone da aba do navegador e na identidade visual do painel. Prefira uma imagem quadrada; JPG, PNG ou WebP, até 15 MB.</p><div><input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Escolher imagem da marca" onChange={event => setBrandFile(event.target.files?.[0] || null)} /><button className="cms-cover-upload" type="button" disabled={!brandFile || uploadingBrand || !permissions.canChange} onClick={uploadBrandImage}>{uploadingBrand ? 'Enviando…' : 'Atualizar imagem da marca'}</button></div></div>
-        </div>
-        <div className="cms-profile-preview">
+        </div>}
+        {!site&&<div className="cms-profile-preview">
           {photo ? <img src={photo} alt="Prévia da foto do perfil" /> : <div className="cms-no-image"><span aria-hidden="true">✳</span><small>SEM FOTO</small></div>}
           <div className="cms-profile-photo-controls"><strong>Foto do perfil</strong><p>Envie uma imagem JPG, PNG ou WebP de até 15 MB. A foto anterior só é substituída quando o novo arquivo é validado e salvo.</p><div><input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Escolher foto do perfil" onChange={event => setPhotoFile(event.target.files?.[0] || null)} /><button className="cms-cover-upload" type="button" disabled={!photoFile || uploadingPhoto || !permissions.canChange} onClick={uploadPhoto}>{uploadingPhoto ? 'Enviando…' : 'Atualizar foto'}</button></div></div>
-        </div>
+        </div>}
         <div className="cms-editor-fields">
           {FIELDS.map(field => (
             <label className={'cms-editor-field' + (field.wide ? ' wide' : '')} key={field.name}>
               <span id={'cms-profile-label-'+field.name}>{field.label}{field.required && <span aria-hidden="true"> *</span>}</span>
               {field.type === 'checkbox'
-                ? <input aria-label={field.label} aria-describedby={field.help ? 'cms-profile-help-'+field.name : undefined} name={field.name} type="checkbox" checked={profile[field.name] ?? true} onChange={event => change(field.name, event.target.checked)} />
+                ? <input aria-label={field.label} aria-describedby={field.help ? 'cms-profile-help-'+field.name : undefined} name={field.name} type="checkbox" disabled={!canSave||(site&&field.name==='show_in_partners'&&!profile.show_in_partners)} checked={profile[field.name] ?? true} onChange={event => change(field.name, event.target.checked)} />
                 : field.type === 'textarea'
-                ? <textarea aria-label={field.label} aria-describedby={field.help ? 'cms-profile-help-'+field.name : undefined} rows={7} required={field.required} value={profile[field.name] ?? (field.type === 'checkbox' ? true : '')} placeholder={field.placeholder || ''} onChange={event => change(field.name, event.target.value)} />
-                : <input aria-label={field.label} aria-describedby={field.help ? 'cms-profile-help-'+field.name : undefined} type={field.type || 'text'} required={field.required} value={profile[field.name] ?? (field.type === 'checkbox' ? true : '')} placeholder={field.placeholder || ''} onChange={event => change(field.name, event.target.value)} />}
+                ? <textarea aria-label={field.label} aria-describedby={field.help ? 'cms-profile-help-'+field.name : undefined} rows={7} disabled={!canSave} required={field.required&&!(site&&field.name==='bio')} value={profile[field.name] ?? (field.type === 'checkbox' ? true : '')} placeholder={field.placeholder || ''} onChange={event => change(field.name, event.target.value)} />
+                : <input aria-label={field.label} aria-describedby={field.help ? 'cms-profile-help-'+field.name : undefined} type={field.type || 'text'} disabled={!canSave} required={field.required} value={profile[field.name] ?? (field.type === 'checkbox' ? true : '')} placeholder={field.placeholder || ''} onChange={event => change(field.name, event.target.value)} />}
               {field.help && <small className="cms-field-help" id={'cms-profile-help-'+field.name}>{field.help}</small>}
             </label>
           ))}

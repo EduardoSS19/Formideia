@@ -7,7 +7,7 @@ from tenancy.views import site_registry
 from tenancy.private_api import (
     site_overview, site_profile, site_layout, site_layout_history, site_works,
     site_work_detail, site_work_create, site_work_publish, site_work_bulk_publish,
-    site_categories, site_category_detail,
+    site_categories, site_category_detail, site_preview, site_reusable_images,
 )
 
 from .cms_analytics import cms_analytics
@@ -25,6 +25,8 @@ urlpatterns = [
     path("contact/", contact, name="contact"),
     path("cms/sites/", site_registry, name="cms-sites"),
     path("cms/sites/<int:site_id>/overview/", site_overview, name="tenant-overview"),
+    path("cms/sites/<int:site_id>/preview/", site_preview, name="tenant-preview"),
+    path("cms/sites/<int:site_id>/media/reusable/", site_reusable_images, name="tenant-reusable-images"),
     path("cms/sites/<int:site_id>/profile/", site_profile, name="tenant-profile"),
     path("cms/sites/<int:site_id>/layout/", site_layout, name="tenant-layout"),
     path("cms/sites/<int:site_id>/layout/history/", site_layout_history, name="tenant-layout-history"),

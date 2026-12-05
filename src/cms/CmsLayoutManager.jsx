@@ -1,3 +1,4 @@
+import {useCmsSite} from './CmsSiteContext.js'
 import {modelPreviewBase,useModelCaptures} from '../layout/modelCaptures.js'
 import { CmsImagePalette, useCmsPreference } from './CmsExperienceExtras.jsx'
 import { CmsPageComposer } from './CmsPageComposer.jsx'
@@ -220,6 +221,7 @@ function accessibleColor(foreground,background,minimum=4.5){
 }
 
 export function CmsLayoutManager({initialWorkspace='models'}){
+  const {site,endpoint,previewEndpoint,previewSuffix}=useCmsSite()
   const [activeWorkspace,setActiveWorkspace]=useState(initialWorkspace)
   const [previewPageId,setPreviewPageId]=useState(null)
   const [modelFamily,setModelFamily]=useState('all')
@@ -470,7 +472,7 @@ export function CmsLayoutManager({initialWorkspace='models'}){
   },[loading,focusMode,focusSidebarOpen])
   useEffect(()=>{
     let active=true
-    fetch('/api/cms/layout/',{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'})
+    fetch(endpoint('layout/'),{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'})
       .then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(response.status===403?'Sua conta não tem permissão para acessar o layout.':'Não foi possível carregar as opções de layout.');return data})
       .then(data=>{if(!active)return;const next=normalizeLayoutSettings(data.settings||{});dispatchHistory({type:'reset',value:next});setSaved(next);setPreviewingPresetId(next.page_schema?.recipe||null);setPreviewSecondary(false);setCanChange(Boolean(data.permissions?.canChange))})
       .catch(err=>{if(active)setError(err.message)}).finally(()=>{if(active)setLoading(false)})
@@ -481,7 +483,7 @@ export function CmsLayoutManager({initialWorkspace='models'}){
     if(loading||!canChange||saved.page_schema||hasChanges||onboardingChecked.current)return
     onboardingChecked.current=true
     const controller=new AbortController()
-    fetch('/api/portfolio/',{credentials:'same-origin',cache:'no-store',signal:controller.signal}).then(r=>r.ok?r.json():null).then(data=>{
+    fetch(previewEndpoint,{credentials:'same-origin',cache:'no-store',signal:controller.signal}).then(r=>r.ok?r.json():null).then(data=>{
       if(!data||controller.signal.aborted||!Object.hasOwn(data,'sobre')||!['categorias','referencias','frames','redes'].every(key=>Array.isArray(data[key])&&!data[key].length)||data.layout?.page_schema||data.marca)return
       const profile=data.sobre
       if(profile&&Object.values(profile).some(value=>typeof value==='string'&&value.trim()))return
@@ -495,7 +497,7 @@ export function CmsLayoutManager({initialWorkspace='models'}){
   useEffect(()=>{setShowPublished(false)},[settings])
   const previewPages=(showPublished?saved:settings).page_schema?.pages||[]
   const selectedPreviewPage=previewPages.find(page=>page.id===previewPageId)||previewPages.find(page=>page.slug==='inicio')||previewPages[0]
-  const previewUrl='/?layout_preview=1&layout_preview_live=1'+(selectedPreviewPage?'&layout_preview_page='+encodeURIComponent(selectedPreviewPage.id):'')
+  const previewUrl='/?layout_preview=1&layout_preview_live=1'+previewSuffix+(selectedPreviewPage?'&layout_preview_page='+encodeURIComponent(selectedPreviewPage.id):'')
   useEffect(()=>{if(previewPageId&&!previewPages.some(page=>page.id===previewPageId))setPreviewPageId(null)},[previewPageId,previewPages])
   const buildHoverPreviewState=(option)=>{
     if(!option)return {settings,focus:previewFocus,previewMode,animatePreview:false}
@@ -553,7 +555,7 @@ export function CmsLayoutManager({initialWorkspace='models'}){
     try{
       const url=new URL(frame.contentWindow.location.href)
       if(url.protocol==='about:')return false
-      if(url.origin===window.location.origin&&url.searchParams.has('layout_preview'))return true
+      if(url.origin===window.location.origin&&url.searchParams.has('layout_preview')&&(!site||url.searchParams.get('tenant_preview')===String(site.id)))return true
     }catch{/* A navigated external document cannot participate in the preview protocol. */}
     frame.src=previewUrl
     return false
@@ -877,7 +879,7 @@ export function CmsLayoutManager({initialWorkspace='models'}){
   const save=async event=>{
     event?.preventDefault();if(onboardingSnapshot.current){setNotice('Modo de teste: encerre o teste para voltar ao seu rascunho.');return}if(showPublished||!canChange||saving)return;setSaving(true);setError('');setNotice('')
     try{
-      const response=await fetch('/api/cms/layout/',{method:'PATCH',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json','X-CSRFToken':readCookie('csrftoken')},body:JSON.stringify(settings)})
+      const response=await fetch(endpoint('layout/'),{method:'PATCH',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json','X-CSRFToken':readCookie('csrftoken')},body:JSON.stringify(settings)})
       const data=await response.json().catch(()=>({}))
       if(!response.ok)throw new Error(data.error==='layout_edit_permission_required'?'Sua conta não tem permissão para alterar o layout.':'Não foi possível salvar. Tente novamente.')
       const next=normalizeLayoutSettings(data.settings||{});dispatchHistory({type:'reset',value:next});setSaved(next);setPreviewingPresetId(next.page_schema?.recipe||null);setPreviewSecondary(false);presetExperimentRef.current=null;setIsComparingPreset(false);setContentMode('real');setNotice('Personalização salva. As configurações foram aplicadas ao portfólio.')
@@ -1029,7 +1031,7 @@ export function CmsLayoutManager({initialWorkspace='models'}){
     </dialog>
     {focusMode&&workspaceNavigation}
     <header className="cms-library-heading"><div><p className="cms-eyebrow">APARÊNCIA DO PORTFÓLIO</p><h1>Layout<span>.</span></h1><p>Personalize a composição e as cores vendo o resultado antes de salvar.</p></div>
-      <div className="cms-layout-heading-actions"><button type="button" className="cms-secondary-link" disabled={!canChange||saving} onClick={reopenOnboarding}>Testar primeiro acesso</button><button type="button" className="cms-primary-button" onClick={enterFocus}>⛶ Modo foco</button><button type="button" className="cms-secondary-link cms-layout-preview-toggle" onClick={()=>setPreviewOpen(value=>!value)}>{previewOpen?'Ocultar janela flutuante':'◉ Abrir janela flutuante'}</button><a className="cms-secondary-link" href="/" target="_blank" rel="noreferrer">Site publicado ↗</a></div>
+      <div className="cms-layout-heading-actions"><button type="button" className="cms-secondary-link" disabled={!canChange||saving} onClick={reopenOnboarding}>Testar primeiro acesso</button><button type="button" className="cms-primary-button" onClick={enterFocus}>⛶ Modo foco</button><button type="button" className="cms-secondary-link cms-layout-preview-toggle" onClick={()=>setPreviewOpen(value=>!value)}>{previewOpen?'Ocultar janela flutuante':'◉ Abrir janela flutuante'}</button>{!site&&<a className="cms-secondary-link" href="/" target="_blank" rel="noreferrer">Site publicado ↗</a>}</div>
     </header>
     <div className="cms-layout-intro"><span className="cms-layout-intro-mark" aria-hidden="true">✳</span><div><strong>Experimente sem medo</strong><p>As mudanças aparecem na prévia e ficam apenas neste editor até você salvar. Testar combinações não altera o site publicado.</p></div></div>
     <div id="cms-layout-focus-sidebar" ref={focusWorkspaceRef} data-auto-hidden={sidebarFaded||undefined} onPointerEnter={()=>setSidebarFaded(false)} onPointerLeave={event=>{if(!focusMode||!focusSidebarOpen||activeWorkspace==='models'||event.pointerType!=='mouse'||!window.matchMedia('(hover:hover) and (pointer:fine)').matches)return;const panel=event.currentTarget,r=panel.getBoundingClientRect();if(panel.matches(':has(:focus-visible,input:not([type=radio]):not([type=checkbox]):focus,textarea:focus,select:focus,[contenteditable=true]:focus,[data-drag-over=true],.drag-over)'))return;if(event.clientX>=r.right-2&&event.clientY>=r.top&&event.clientY<=r.bottom){setSidebarFaded(true);closeOptionPreview()}}} className={"cms-layout-workspace"+(hoverPreviewMounted&&hoveredOption?" has-hover-preview":"")}>
@@ -1095,7 +1097,7 @@ export function CmsLayoutManager({initialWorkspace='models'}){
           </div>
           <div className="cms-layout-hover-preview-frame" style={{height:Math.min(640,hoverStageHeight),maxHeight:'calc(100vh - 155px)'}}>
             <div className="cms-layout-hover-preview-stage" style={{width:hoverStageWidth,height:hoverStageHeight}}>
-              <iframe ref={hoverPreviewIframeRef} title={`Prévia interativa do portfólio em ${hoverDevice.label}`} src={(hoveredOption.pageSlug&&hoveredOption.pageSlug!=='inicio'?'/'+hoveredOption.pageSlug:'/')+'?layout_preview=1&layout_preview_compact=1'} onLoad={()=>hoverDeliveryRef.current?.()} loading="eager" scrolling="auto" tabIndex={-1} style={{width:hoverDevice.width,height:hoverDevice.height,display:'block',border:0,transform:`scale(${hoverPreviewScale})`,transformOrigin:'top left',pointerEvents:'none'}}/>
+              <iframe ref={hoverPreviewIframeRef} title={`Prévia interativa do portfólio em ${hoverDevice.label}`} src={(hoveredOption.pageSlug&&hoveredOption.pageSlug!=='inicio'?'/'+hoveredOption.pageSlug:'/')+'?layout_preview=1&layout_preview_compact=1'+previewSuffix} onLoad={()=>hoverDeliveryRef.current?.()} loading="eager" scrolling="auto" tabIndex={-1} style={{width:hoverDevice.width,height:hoverDevice.height,display:'block',border:0,transform:`scale(${hoverPreviewScale})`,transformOrigin:'top left',pointerEvents:'none'}}/>
             </div>
           </div>
 

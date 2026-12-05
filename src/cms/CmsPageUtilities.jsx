@@ -1,13 +1,15 @@
+import {useCmsSite} from './CmsSiteContext.js'
 import {useEffect,useState} from 'react'
 
 export function CmsImagePicker({onSelect,initiallyOpen=false}){
+ const endpoint=useCmsSite().endpoint('media/reusable/')
  const [open,setOpen]=useState(initiallyOpen),[query,setQuery]=useState(''),[items,setItems]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState(''),[limited,setLimited]=useState(false)
  useEffect(()=>{
   if(!open)return
   const controller=new AbortController()
   setLoading(true);setError('')
   const timer=setTimeout(async()=>{
-   try{const response=await fetch('/api/cms/media/reusable/?q='+encodeURIComponent(query),{credentials:'same-origin',cache:'no-store',signal:controller.signal});if(!response.ok)throw Error('Não foi possível carregar imagens.');const data=await response.json();if(!controller.signal.aborted){setItems(data.results||[]);setLimited(Boolean(data.limited))}}
+   try{const response=await fetch(endpoint+'?q='+encodeURIComponent(query),{credentials:'same-origin',cache:'no-store',signal:controller.signal});if(!response.ok)throw Error('Não foi possível carregar imagens.');const data=await response.json();if(!controller.signal.aborted){setItems(data.results||[]);setLimited(Boolean(data.limited))}}
    catch(err){if(!controller.signal.aborted)setError(err.message)}
    finally{if(!controller.signal.aborted)setLoading(false)}
   },180)

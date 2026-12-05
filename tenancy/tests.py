@@ -286,5 +286,5 @@ class SiteRegistryTests(TestCase):
         response = self.client.get("/api/cms/sites/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual([site["id"] for site in response.json()["sites"]], [own.pk])
-        self.assertFalse(response.json()["switchingEnabled"])
+        self.assertTrue(response.json()["switchingEnabled"])
         self.assertEqual(self.client.post("/api/cms/sites/").status_code, 405)
