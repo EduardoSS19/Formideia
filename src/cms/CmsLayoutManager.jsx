@@ -474,10 +474,10 @@ export function CmsLayoutManager({initialWorkspace='models'}){
       if(profile&&Object.values(profile).some(value=>typeof value==='string'&&value.trim()))return
       const defaults=normalizeLayoutSettings({})
       if(Object.keys(defaults).some(key=>JSON.stringify(saved[key])!==JSON.stringify(defaults[key])))return
-      setEmptySiteEligible(true);setOnboardingStep(0);setOnboardingOpen(true);setGuideOpen(true)
+      setEmptySiteEligible(true);setOnboardingStep(0);setOnboardingOpen(focusMode);setGuideOpen(focusMode)
     }).catch(()=>{})
     return()=>controller.abort()
-  },[loading,canChange,saved,hasChanges])
+  },[loading,canChange,saved,hasChanges,focusMode])
   useCmsDraftGuard(onboardingTest?JSON.stringify(onboardingSnapshot.current?.history?.present)!==JSON.stringify(saved):hasChanges,saving)
   useEffect(()=>{setShowPublished(false)},[settings])
   const previewPages=(showPublished?saved:settings).page_schema?.pages||[]
