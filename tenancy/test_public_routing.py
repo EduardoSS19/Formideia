@@ -93,3 +93,31 @@ class PublicTenantRoutingTests(TestCase):
         response = self.client.get("/api/portfolio/", HTTP_HOST="alpha.sites.example.test")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["sobre"]["nome"], "Legado")
+
+
+class SiteProvisioningTests(TestCase):
+    def test_provisioning_is_atomic_private_and_does_not_grant_staff(self):
+        from django.core.management import call_command
+        from django.core.management.base import CommandError
+        from tenancy.models import ArtistMembership
+        from io import StringIO
+
+        owner = get_user_model().objects.create_user(username="site-owner", email="site-owner@example.test", password="test-password")
+        options = {"name": "Negócio de exemplo", "slug": "example-shop", "owner_email": owner.email, "stdout": StringIO()}
+        call_command("provision_site", **options)
+        account = ArtistAccount.objects.get(slug="example-shop")
+        profile = account.portfolios.get()
+        domain = profile.domains.get()
+        self.assertFalse(profile.show_in_partners)
+        self.assertFalse(domain.is_verified)
+        self.assertEqual(domain.status, ArtistDomain.Status.PENDING)
+        self.assertEqual(account.memberships.get(user=owner).role, ArtistMembership.Role.OWNER)
+        owner.refresh_from_db()
+        self.assertFalse(owner.is_staff)
+        self.assertFalse(owner.is_superuser)
+        with self.assertRaises(CommandError):
+            call_command("provision_site", **options)
+        self.assertEqual(ArtistAccount.objects.filter(slug="example-shop").count(), 1)
+        with self.assertRaises(CommandError):
+            call_command("provision_site", **{**options, "slug": "admin"})
+        self.assertFalse(ArtistAccount.objects.filter(slug="admin").exists())
