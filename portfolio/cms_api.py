@@ -412,9 +412,9 @@ class CmsWorkEditForm(forms.ModelForm):
             "signed", "creation_location", "condition", "exhibitions", "position", "image_url", "is_share_image", "image_alt",
         )
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, category_queryset=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["category"].queryset = legacy_queryset(Category)
+        self.fields["category"].queryset = legacy_queryset(Category) if category_queryset is None else category_queryset
 
     def clean(self):
         cleaned = super().clean()
@@ -434,8 +434,12 @@ def cms_work_update(request, work_id):
     if not request.user.is_staff:
         return JsonResponse({"error": "staff_required"}, status=403)
 
+    return work_detail_for_site(request, work_id, legacy_queryset, can_change=request.user.has_perm("portfolio.change_work"))
+
+
+def work_detail_for_site(request, work_id, queryset_for, *, can_change):
     try:
-        work = legacy_queryset(Work).select_related("category").get(pk=work_id)
+        work = queryset_for(Work).select_related("category").get(pk=work_id)
     except Work.DoesNotExist:
         return JsonResponse({"error": "work_not_found"}, status=404)
 
@@ -480,7 +484,7 @@ def cms_work_update(request, work_id):
             "published": work.is_active,
         }, encoder=DjangoJSONEncoder)
 
-    if not request.user.has_perm("portfolio.change_work"):
+    if not can_change:
         return JsonResponse({"error": "work_edit_permission_required"}, status=403)
     if request.content_type != "application/json":
         return JsonResponse({"error": "application_json_required"}, status=415)
@@ -505,13 +509,13 @@ def cms_work_update(request, work_id):
 
     with transaction.atomic():
         try:
-            work = legacy_queryset(Work).select_for_update().select_related("category").get(pk=work_id)
+            work = queryset_for(Work).select_for_update().select_related("category").get(pk=work_id)
         except Work.DoesNotExist:
             return JsonResponse({"error": "work_not_found"}, status=404)
 
         form_data = model_to_dict(work, fields=CmsWorkEditForm.Meta.fields)
         form_data.update(payload)
-        form = CmsWorkEditForm(data=form_data, instance=work)
+        form = CmsWorkEditForm(data=form_data, instance=work, category_queryset=queryset_for(Category))
         if not form.is_valid():
             return JsonResponse({
                 "error": "validation_error",
@@ -520,7 +524,7 @@ def cms_work_update(request, work_id):
 
         work = form.save()
         if work.is_share_image:
-            legacy_queryset(Work).exclude(pk=work.pk).filter(is_share_image=True).update(is_share_image=False)
+            queryset_for(Work).exclude(pk=work.pk).filter(is_share_image=True).update(is_share_image=False)
 
     return JsonResponse({
         "id": work.pk,
@@ -569,6 +573,10 @@ def cms_work_create(request):
         return JsonResponse({"error": "staff_required"}, status=403)
     if not request.user.has_perm("portfolio.add_work"):
         return JsonResponse({"error": "work_create_permission_required"}, status=403)
+    return work_create_for_site(request, legacy_queryset)
+
+
+def work_create_for_site(request, queryset_for):
     if request.content_type != "application/json":
         return JsonResponse({"error": "application_json_required"}, status=415)
     if len(request.body) > 65536:
@@ -590,7 +598,7 @@ def cms_work_create(request):
             "fields": unknown_fields,
         }, status=400)
 
-    form = CmsWorkEditForm(data=payload)
+    form = CmsWorkEditForm(data=payload, category_queryset=queryset_for(Category))
     if not form.is_valid():
         return JsonResponse({
             "error": "validation_error",
@@ -602,7 +610,7 @@ def cms_work_create(request):
         work.is_active = False
         work.save()
         if work.is_share_image:
-            legacy_queryset(Work).exclude(pk=work.pk).filter(is_share_image=True).update(is_share_image=False)
+            queryset_for(Work).exclude(pk=work.pk).filter(is_share_image=True).update(is_share_image=False)
 
     return JsonResponse({
         "id": work.pk,
@@ -1148,6 +1156,10 @@ def cms_work_bulk_publish(request):
         return JsonResponse({"error": "staff_required"}, status=403)
     if not request.user.has_perm("portfolio.change_work"):
         return JsonResponse({"error": "work_edit_permission_required"}, status=403)
+    return work_bulk_publish_for_site(request, legacy_queryset)
+
+
+def work_bulk_publish_for_site(request, queryset_for):
     if request.content_type != "application/json" or len(request.body) > 16384:
         return JsonResponse({"error": "invalid_request"}, status=400)
     try:
@@ -1160,7 +1172,7 @@ def cms_work_bulk_publish(request):
         return JsonResponse({"error": "invalid_work_selection"}, status=400)
     if len(ids) != len(set(ids)) or type(published) is not bool:
         return JsonResponse({"error": "invalid_bulk_publication"}, status=400)
-    queryset = legacy_queryset(Work).filter(pk__in=ids)
+    queryset = queryset_for(Work).filter(pk__in=ids)
     if queryset.count() != len(ids):
         return JsonResponse({"error": "work_selection_mismatch"}, status=400)
     updated = queryset.update(is_active=published)
@@ -1178,6 +1190,10 @@ def cms_work_publish(request, work_id):
         return JsonResponse({"error": "staff_required"}, status=403)
     if not request.user.has_perm("portfolio.change_work"):
         return JsonResponse({"error": "work_edit_permission_required"}, status=403)
+    return work_publish_for_site(request, work_id, legacy_queryset)
+
+
+def work_publish_for_site(request, work_id, queryset_for):
     if request.content_type != "application/json":
         return JsonResponse({"error": "application_json_required"}, status=415)
     if len(request.body) > 4096:
@@ -1189,7 +1205,7 @@ def cms_work_publish(request, work_id):
     if not isinstance(payload, dict) or set(payload) != {"published"} or not isinstance(payload["published"], bool):
         return JsonResponse({"error": "invalid_publication_state"}, status=400)
     try:
-        work = legacy_queryset(Work).get(pk=work_id)
+        work = queryset_for(Work).get(pk=work_id)
     except Work.DoesNotExist:
         return JsonResponse({"error": "work_not_found"}, status=404)
     work.is_active = payload["published"]
@@ -1250,7 +1266,7 @@ def cms_categories(request):
     key = slugify(key.strip() or title.strip())[:50]
     if not key:
         return JsonResponse({"error": "invalid_category_key"}, status=400)
-    if Category.objects.filter(key=key).exists():
+    if legacy_queryset(Category).filter(key=key).exists():
         return JsonResponse({"error": "category_key_conflict"}, status=409)
     last = legacy_queryset(Category).aggregate(value=Max("position"))["value"]
     item = Category.objects.create(portfolio=legacy_profile(), title=title.strip(), key=key, animation=animation, position=0 if last is None else last + 1)
@@ -1381,7 +1397,7 @@ def cms_category_update(request, category_id):
         if not isinstance(value, str) or len(value) > 50:
             return JsonResponse({"error": "invalid_category_key"}, status=400)
         value = slugify(value.strip())[:50]
-        if not value or Category.objects.filter(key=value).exclude(pk=item.pk).exists():
+        if not value or legacy_queryset(Category).filter(key=value).exclude(pk=item.pk).exists():
             return JsonResponse({"error": "category_key_conflict"}, status=409)
         item.key = value
     if "animation" in data:
