@@ -4,7 +4,11 @@ from django.views.decorators.cache import never_cache
 from functools import wraps
 from .tenant_content import legacy_cms_allowed
 from tenancy.views import site_registry
-from tenancy.private_api import site_overview, site_profile, site_layout, site_layout_history, site_works
+from tenancy.private_api import (
+    site_overview, site_profile, site_layout, site_layout_history, site_works,
+    site_work_detail, site_work_create, site_work_publish, site_work_bulk_publish,
+    site_categories, site_category_detail,
+)
 
 from .cms_analytics import cms_analytics
 from .cms_utilities import cms_reusable_images, cms_export
@@ -25,6 +29,12 @@ urlpatterns = [
     path("cms/sites/<int:site_id>/layout/", site_layout, name="tenant-layout"),
     path("cms/sites/<int:site_id>/layout/history/", site_layout_history, name="tenant-layout-history"),
     path("cms/sites/<int:site_id>/works/", site_works, name="tenant-works"),
+    path("cms/sites/<int:site_id>/works/create/", site_work_create, name="tenant-work-create"),
+    path("cms/sites/<int:site_id>/works/bulk-publish/", site_work_bulk_publish, name="tenant-work-bulk-publish"),
+    path("cms/sites/<int:site_id>/works/<int:work_id>/", site_work_detail, name="tenant-work-detail"),
+    path("cms/sites/<int:site_id>/works/<int:work_id>/publish/", site_work_publish, name="tenant-work-publish"),
+    path("cms/sites/<int:site_id>/categories/", site_categories, name="tenant-categories"),
+    path("cms/sites/<int:site_id>/categories/<int:category_id>/", site_category_detail, name="tenant-category-detail"),
     path("cms/overview/", cms_overview, name="cms-overview"),
     path("cms/media/", cms_media_library, name="cms-media-library"),
     path("cms/media/reusable/", cms_reusable_images, name="cms-reusable-images"),
