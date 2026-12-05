@@ -80,10 +80,10 @@ def _serialize_content(content_type, item):
     }
 
 
-def _content_queryset(content_type):
+def _content_queryset(content_type, scope=legacy_queryset):
     if content_type == "references":
-        return legacy_queryset(Reference).prefetch_related("links").order_by("position", "pk")
-    return legacy_queryset(_content_model(content_type)[0]).order_by("position", "pk")
+        return scope(Reference).prefetch_related("links").order_by("position", "pk")
+    return scope(_content_model(content_type)[0]).order_by("position", "pk")
 
 
 @require_http_methods(["GET", "POST", "PATCH"])
@@ -92,6 +92,10 @@ def _content_queryset(content_type):
 @csrf_protect
 @_staff_required
 def cms_content(request):
+    return content_for_site(request, legacy_queryset, legacy_profile(), lambda model_name: _content_permissions(request.user, model_name), allow_backgrounds=True)
+
+
+def content_for_site(request, scope, profile, permissions_for, *, allow_backgrounds=False):
     content_type = request.GET.get("type", "") if request.method == "GET" else ""
     if request.method != "GET":
         try:
@@ -99,16 +103,16 @@ def cms_content(request):
         except (UnicodeDecodeError, json.JSONDecodeError):
             return JsonResponse({"error": "invalid_json"}, status=400)
         content_type = (payload.get("type", "") if isinstance(payload, dict) else "") or request.GET.get("type", "")
-    if content_type not in {"social-links", "backgrounds", "references"}:
+    if content_type not in ({"social-links", "references", "backgrounds"} if allow_backgrounds else {"social-links", "references"}):
         return JsonResponse({"error": "invalid_content_type"}, status=400)
 
     model, model_name = _content_model(content_type)
-    permissions = _content_permissions(request.user, model_name)
+    permissions = permissions_for(model_name)
 
     if request.method == "GET":
         if not permissions["canView"]:
             return JsonResponse({"error": "content_view_permission_required"}, status=403)
-        items = [_serialize_content(content_type, item) for item in _content_queryset(content_type)]
+        items = [_serialize_content(content_type, item) for item in _content_queryset(content_type, scope)]
         return JsonResponse({"results": items, "permissions": permissions})
 
     if request.method == "PATCH":
@@ -119,7 +123,7 @@ def cms_content(request):
             active = payload.get("active")
             if type(active) is not bool or not isinstance(ids, list) or not ids or any(type(value) is not int for value in ids) or len(ids) != len(set(ids)):
                 return JsonResponse({"error": "invalid_bulk_update"}, status=400)
-            selected = legacy_queryset(model).filter(pk__in=ids)
+            selected = scope(model).filter(pk__in=ids)
             if selected.count() != len(ids):
                 return JsonResponse({"error": "content_selection_mismatch"}, status=400)
             selected.update(is_active=active)
@@ -130,12 +134,12 @@ def cms_content(request):
         if len(ids) != len(set(ids)):
             return JsonResponse({"error": "duplicate_ids"}, status=400)
         with transaction.atomic():
-            current = list(legacy_queryset(model).select_for_update().values_list("pk", flat=True))
+            current = list(scope(model).select_for_update().values_list("pk", flat=True))
             if set(ids) != set(current) or len(ids) != len(current):
                 return JsonResponse({"error": "order_mismatch"}, status=400)
             for position, item_id in enumerate(ids):
-                legacy_queryset(model).filter(pk=item_id).update(position=position)
-        return JsonResponse({"results": [_serialize_content(content_type, item) for item in _content_queryset(content_type)]})
+                scope(model).filter(pk=item_id).update(position=position)
+        return JsonResponse({"results": [_serialize_content(content_type, item) for item in _content_queryset(content_type, scope)]})
 
     if not permissions["canAdd"]:
         return JsonResponse({"error": "content_add_permission_required"}, status=403)
@@ -152,7 +156,7 @@ def cms_content(request):
             error = _validate_cms_gallery_image(uploaded)
             if error:
                 return JsonResponse({"error": error, "maxBytes": MAX_COVER_UPLOAD_SIZE}, status=413 if error == "image_too_large" else 400)
-        last = legacy_queryset(BackgroundFrame).order_by("-position").values_list("position", flat=True).first()
+        last = scope(BackgroundFrame).order_by("-position").values_list("position", flat=True).first()
         position = 0 if last is None else last + 1
         created = []
         stored_names = []
@@ -163,7 +167,7 @@ def cms_content(request):
                 with Image.open(uploaded) as image:
                     extension = ALLOWED_COVER_FORMATS[image.format]
                 uploaded.seek(0)
-                item = BackgroundFrame(portfolio=legacy_profile(), position=position, is_active=True)
+                item = BackgroundFrame(portfolio=profile, position=position, is_active=True)
                 item.image.save(f"background-{position + 1}.{extension}", uploaded, save=False)
                 stored_names.append(item.image.name)
                 item.save()
@@ -184,7 +188,7 @@ def cms_content(request):
         if not form.is_valid():
             return JsonResponse({"error": "validation_error", "fields": form.errors.get_json_data()}, status=400)
         item = form.save(commit=False)
-        item.portfolio = legacy_profile()
+        item.portfolio = profile
         item.save()
     else:
         data = {key: value for key, value in payload.items() if key in {"title", "period", "position", "is_active"}}
@@ -199,7 +203,7 @@ def cms_content(request):
             return JsonResponse({"error": "invalid_reference_links", "fields": [link_form.errors.get_json_data() for link_form in link_forms]}, status=400)
         with transaction.atomic():
             item = form.save(commit=False)
-            item.portfolio = legacy_profile()
+            item.portfolio = profile
             item.save()
             for link_form in link_forms:
                 link = link_form.save(commit=False)
@@ -214,14 +218,18 @@ def cms_content(request):
 @csrf_protect
 @_staff_required
 def cms_content_detail(request, content_type, item_id):
-    if content_type not in {"social-links", "backgrounds", "references"}:
+    return content_detail_for_site(request, content_type, item_id, legacy_queryset, lambda model_name: _content_permissions(request.user, model_name), allow_backgrounds=True)
+
+
+def content_detail_for_site(request, content_type, item_id, scope, permissions_for, *, allow_backgrounds=False):
+    if content_type not in ({"social-links", "references", "backgrounds"} if allow_backgrounds else {"social-links", "references"}):
         return JsonResponse({"error": "invalid_content_type"}, status=400)
     model, model_name = _content_model(content_type)
     try:
-        item = _content_queryset(content_type).get(pk=item_id)
+        item = _content_queryset(content_type, scope).get(pk=item_id)
     except model.DoesNotExist:
         return JsonResponse({"error": "content_not_found"}, status=404)
-    permissions = _content_permissions(request.user, model_name)
+    permissions = permissions_for(model_name)
 
     if request.method == "DELETE":
 
@@ -331,13 +339,17 @@ def cms_content_detail(request, content_type, item_id):
 @csrf_protect
 @_staff_required
 def cms_content_toggle(request, content_type, item_id):
-    if content_type not in {"social-links", "backgrounds", "references"}:
+    return content_toggle_for_site(request, content_type, item_id, legacy_queryset, lambda model_name: _content_permissions(request.user, model_name), allow_backgrounds=True)
+
+
+def content_toggle_for_site(request, content_type, item_id, scope, permissions_for, *, allow_backgrounds=False):
+    if content_type not in ({"social-links", "references", "backgrounds"} if allow_backgrounds else {"social-links", "references"}):
         return JsonResponse({"error": "invalid_content_type"}, status=400)
     model, model_name = _content_model(content_type)
-    if not request.user.has_perm(f"portfolio.change_{model_name}"):
+    if not permissions_for(model_name)["canChange"]:
         return JsonResponse({"error": "content_change_permission_required"}, status=403)
     try:
-        item = legacy_queryset(model).get(pk=item_id)
+        item = scope(model).get(pk=item_id)
     except model.DoesNotExist:
         return JsonResponse({"error": "content_not_found"}, status=404)
     item.is_active = not item.is_active

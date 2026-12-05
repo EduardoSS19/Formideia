@@ -22,7 +22,8 @@ from portfolio.cms_api import (
     work_create_for_site, work_publish_for_site, work_bulk_publish_for_site,
 )
 from portfolio.cms_layout_api import layout_for_site, layout_history_for_site
-from portfolio.models import ArtistProfile, Category, Work, WorkImage, WorkVideo
+from portfolio.models import ArtistProfile, Category, Work, WorkImage, WorkVideo, Reference, SocialLink
+from portfolio.cms_content_api import content_for_site, content_detail_for_site, content_toggle_for_site
 from portfolio.tenant_content import PortfolioContent, READ_ROLES, WRITE_ROLES
 from .models import ArtistMembership
 
@@ -327,3 +328,43 @@ def site_preview(request, profile, can_change):
 def site_reusable_images(request, profile, can_change):
     from portfolio.cms_utilities import reusable_images_for_site
     return reusable_images_for_site(request, PortfolioContent(profile.pk).works())
+
+
+# Text-only editorial content: uploaded background images are deliberately
+# excluded until the private asset lifecycle is available.
+def editorial_scope(profile):
+    content = PortfolioContent(profile.pk)
+    accessors = {Reference: content.references, SocialLink: content.social_links}
+    return lambda model: accessors[model]()
+
+
+def editorial_permissions(can_change):
+    return lambda model: {"canView": True, "canAdd": can_change, "canChange": can_change, "canDelete": can_change}
+
+
+@require_http_methods(["GET", "POST", "PATCH"])
+@ensure_csrf_cookie
+@csrf_protect
+@member_site
+def site_content(request, profile, can_change):
+    try:
+        return content_for_site(request, editorial_scope(profile), profile, editorial_permissions(can_change))
+    except RequestDataTooBig:
+        return JsonResponse({"error": "payload_too_large"}, status=413)
+
+
+@require_http_methods(["POST", "PATCH", "DELETE"])
+@csrf_protect
+@member_site
+def site_content_detail(request, profile, can_change, content_type, item_id):
+    try:
+        return content_detail_for_site(request, content_type, item_id, editorial_scope(profile), editorial_permissions(can_change))
+    except RequestDataTooBig:
+        return JsonResponse({"error": "payload_too_large"}, status=413)
+
+
+@require_http_methods(["POST"])
+@csrf_protect
+@member_site
+def site_content_toggle(request, profile, can_change, content_type, item_id):
+    return content_toggle_for_site(request, content_type, item_id, editorial_scope(profile), editorial_permissions(can_change))

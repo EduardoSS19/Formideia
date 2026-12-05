@@ -202,3 +202,26 @@ class PrivateTenantApiTests(TestCase):
         self.assertEqual(self.client.get(url).status_code, 404)
         self.client.force_login(self.owner)
         self.assertEqual(self.client.get("/?tenant_preview=" + str(self.site_a.pk)).status_code, 404)
+
+
+    def test_editorial_content_permissions_and_cross_site_ids(self):
+        from portfolio.models import SocialLink, Reference
+        foreign = SocialLink.objects.create(portfolio=self.site_b, title="Foreign", url="https://example.test/b")
+        own = SocialLink.objects.create(portfolio=self.site_a, title="Own", url="https://example.test/a")
+        url = self.url("content")
+        self.client.force_login(self.owner)
+        self.assertEqual([item["id"] for item in self.client.get(url+"?type=social-links").json()["results"]], [own.pk])
+        foreign_url = url+"social-links/"+str(foreign.pk)+"/"
+        self.assertEqual(self.client.delete(foreign_url).status_code, 404)
+        self.assertEqual(self.client.post(foreign_url+"toggle/").status_code, 404)
+        self.assertEqual(self.client.patch(url, json.dumps({"type":"social-links","ids":[foreign.pk],"active":False}), content_type="application/json").status_code, 400)
+        response = self.client.post(url, json.dumps({"type":"references","title":"Minha referência","period":"2026","position":0,"is_active":True,"links":[{"text":"Site","url":"https://example.test"}]}), content_type="application/json")
+        self.assertEqual(response.status_code, 201, response.content)
+        reference = Reference.objects.get(pk=response.json()["result"]["id"])
+        self.assertEqual(reference.portfolio_id, self.site_a.pk)
+        self.assertEqual(reference.links.count(), 1)
+        self.assertEqual(self.client.get(url+"?type=backgrounds").status_code, 400)
+        self.client.force_login(self.viewer)
+        self.assertEqual(self.client.get(url+"?type=references").status_code, 200)
+        self.assertEqual(self.client.delete(url+"social-links/"+str(own.pk)+"/").status_code, 403)
+        self.assertTrue(SocialLink.objects.filter(pk=foreign.pk, is_active=True).exists())
