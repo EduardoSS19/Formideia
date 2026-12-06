@@ -15,7 +15,10 @@ async function api(url,method='GET',payload,signal){
 
 export function CmsTenantWorks({overview,onChanged,categoriesHref}){
  const {endpoint}=useCmsSite(),base=endpoint('works/')
- const categories=overview.categoryOptions||[]
+ const [addedCategories,setAddedCategories]=useState([])
+ const categories=[...(overview.categoryOptions||[]),...addedCategories.filter(item=>!(overview.categoryOptions||[]).some(c=>c.id===item.id))]
+ const canCreateCategory=Boolean(overview.permissions?.canCreateCategory)
+ const [draftCover,setDraftCover]=useState(null)
  const canEdit=Boolean(overview.permissions?.canEditWork),canCreate=Boolean(overview.permissions?.canCreateWork)
  const [query,setQuery]=useState(''),[category,setCategory]=useState(''),[status,setStatus]=useState('all'),[offset,setOffset]=useState(0)
  const [results,setResults]=useState([]),[pagination,setPagination]=useState({total:0,hasMore:false}),[loading,setLoading]=useState(true),[error,setError]=useState(''),[version,setVersion]=useState(0)
@@ -28,7 +31,8 @@ export function CmsTenantWorks({overview,onChanged,categoriesHref}){
   return()=>{clearTimeout(timer);controller.abort()}
  },[base,query,category,status,offset,version])
  const open=async id=>{setOpening(true);setError('');try{setSelected(await api(base+id+'/'));setCreating(false)}catch(err){setError(err.message)}finally{setOpening(false)}}
- const save=async(payload,{addAnother=false}={})=>{const result=await api(creating?base+'create/':base+selected.id+'/',creating?'POST':'PATCH',payload);refresh()
+ const createCategory=async title=>{const item=await api(endpoint('categories/'),'POST',{title});setAddedCategories(current=>[...current,item]);onChanged?.();return item}
+ const save=async(payload,{addAnother=false}={})=>{const result=await api(creating?base+'create/':base+selected.id+'/',creating?'POST':'PATCH',creating&&draftCover?{...payload,cover_bundle:draftCover.id}:payload);setDraftCover(null);refresh()
   if(creating&&addAnother){setSelected({...blank({id:result.category.id}),position:Number(result.position||0)+1})}
   else{setSelected(current=>({...current,...result,category:result.category.id}));setCreating(false)}
   return result
@@ -41,13 +45,13 @@ export function CmsTenantWorks({overview,onChanged,categoriesHref}){
  const reorderVideos=useCallback(async(id,videoIds)=>(await api(base+id+'/videos/','PATCH',{videoIds})).results||[],[base])
  const bulk=async published=>{if(!canEdit||!checked.length)return;setBulkBusy(true);setError('');try{await api(base+'bulk-publish/','POST',{ids:checked,published});refresh()}catch(err){setError(err.message)}finally{setBulkBusy(false)}}
  if(selected){
-  const coverEditor=selected.id&&overview.permissions?.mediaLibraryEnabled
-   ? <CmsTenantWorkCover endpoint={base+selected.id+'/cover/'} libraryEndpoint={endpoint('media/library/')} canEdit={canEdit} onSavingChange={setCoverSaving}/>
+  const coverEditor=overview.permissions?.mediaLibraryEnabled
+   ? <CmsTenantWorkCover endpoint={selected.id?base+selected.id+'/cover/':null} libraryEndpoint={endpoint('media/library/')} canEdit={canEdit} onSavingChange={setCoverSaving} draftCover={draftCover} onDraftCoverChange={setDraftCover}/>
    : null
-  return <CmsWorkEditor key={selected.id??'new'} work={selected} categories={categories} isNew={creating} readOnly={!canEdit} mediaEnabled={false} coverEditor={coverEditor} coverSaving={coverSaving} onCancel={()=>{setSelected(null);setCreating(false);refresh()}} onSave={save} onPublish={publish} onLoadVideos={loadVideos} onAddVideo={addVideo} onUpdateVideo={updateVideo} onDeleteVideo={deleteVideo} onReorderVideos={reorderVideos}/>
+  return <CmsWorkEditor key={selected.id??'new'} work={selected} categories={categories} isNew={creating} readOnly={!canEdit} mediaEnabled={false} coverEditor={coverEditor} coverSaving={coverSaving} draftCoverPending={creating&&Boolean(draftCover)} onCreateCategory={canCreateCategory?createCategory:undefined} onCancel={()=>{setDraftCover(null);setSelected(null);setCreating(false);refresh()}} onSave={save} onPublish={publish} onLoadVideos={loadVideos} onAddVideo={addVideo} onUpdateVideo={updateVideo} onDeleteVideo={deleteVideo} onReorderVideos={reorderVideos}/>
  }
- return <><section className="cms-library-heading"><div><p className="cms-eyebrow">ACERVO DO SITE</p><h1>Biblioteca<span>.</span></h1><p>Organize as obras deste site, independentemente dos demais.</p></div><div className="cms-library-heading-actions"><span className="cms-total-pill">{pagination.total||0} obras</span>{canCreate&&<button className="cms-primary-button" disabled={!categories.length||opening} onClick={()=>{setCreating(true);setSelected(blank(categories[0]))}}>+ Nova obra</button>}</div></section>
- {canCreate&&!categories.length&&<div className="cms-library-prerequisite"><p>Crie uma categoria para começar.</p><a className="cms-primary-button" href={categoriesHref}>Criar categoria</a></div>}
+ return <><section className="cms-library-heading"><div><p className="cms-eyebrow">ACERVO DO SITE</p><h1>Biblioteca<span>.</span></h1><p>Organize as obras deste site, independentemente dos demais.</p></div><div className="cms-library-heading-actions"><span className="cms-total-pill">{pagination.total||0} obras</span>{canCreate&&<button className="cms-primary-button" disabled={(!categories.length&&!canCreateCategory)||opening} onClick={()=>{setDraftCover(null);setCreating(true);setSelected(blank(categories[0]))}}>+ Nova obra</button>}</div></section>
+ {canCreate&&!categories.length&&<div className="cms-library-prerequisite"><p>{canCreateCategory?'Crie a primeira categoria dentro da nova obra.':'Peça a um editor para criar uma categoria.'}</p></div>}
  <section className="cms-library-tools" aria-label="Filtros da biblioteca"><label className="cms-search"><input aria-label="Buscar obras" placeholder="Buscar por nome, descrição…" value={query} onChange={e=>{setQuery(e.target.value);setOffset(0)}}/></label><select aria-label="Filtrar por publicação" value={status} onChange={e=>{setStatus(e.target.value);setOffset(0)}}><option value="all">Todas as obras</option><option value="published">Publicadas</option><option value="draft">Rascunhos</option></select><select aria-label="Filtrar por categoria" value={category} onChange={e=>{setCategory(e.target.value);setOffset(0)}}><option value="">Todas as categorias</option>{categories.map(c=><option key={c.id} value={c.key}>{c.title}</option>)}</select></section>
  {error&&<p role="alert" className="cms-error">{error} <button onClick={refresh}>Tentar novamente</button></p>}
  {canEdit&&checked.length>0&&<div className="cms-bulk-actions"><strong>{checked.length} selecionadas</strong><button disabled={bulkBusy} onClick={()=>bulk(true)}>Publicar selecionadas</button><button disabled={bulkBusy} onClick={()=>bulk(false)}>Despublicar selecionadas</button><button disabled={bulkBusy} onClick={()=>setChecked([])}>Limpar seleção</button></div>}
