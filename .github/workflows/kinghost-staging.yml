@@ -1,0 +1,76 @@
+name: KingHost staging
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kinghost-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'master' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      vars.KINGHOST_STAGING_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: kinghost-staging
+    env:
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Verify approved SHA is still master
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)" = "$RELEASE_SHA"
+
+      - name: Checkout exact tested revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Build immutable release image
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          docker build --label "org.opencontainers.image.revision=$RELEASE_SHA" \
+            --tag "portfolio-staging:$RELEASE_SHA" .
+
+      - name: Recheck master and stream image to restricted receiver
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_HOST: ${{ secrets.KINGHOST_STAGING_HOST }}
+          DEPLOY_USER: ${{ secrets.KINGHOST_STAGING_USER }}
+          DEPLOY_KEY: ${{ secrets.KINGHOST_STAGING_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.KINGHOST_STAGING_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)" = "$RELEASE_SHA"
+          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]+$ ]]
+          [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          test -n "$DEPLOY_KEY"
+          test -n "$KNOWN_HOSTS"
+          umask 077
+          ssh_dir="$(mktemp -d)"
+          trap 'rm -rf "$ssh_dir"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          docker save "portfolio-staging:$RELEASE_SHA" | gzip -1 | \
+            ssh -T -i "$ssh_dir/key" -o IdentitiesOnly=yes \
+              -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
+              -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=15 \
+              -o ServerAliveInterval=30 -o ServerAliveCountMax=6 \
+              "$DEPLOY_USER@$DEPLOY_HOST" "deploy $RELEASE_SHA"
