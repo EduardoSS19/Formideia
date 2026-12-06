@@ -1,6 +1,8 @@
 """Opt-in authenticated private media library. No original download or public URL."""
 import json
 import re
+from io import BytesIO
+from hashlib import sha256
 from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, RequestDataTooBig, ValidationError
@@ -11,9 +13,9 @@ from django.urls import reverse
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_http_methods
 from tenancy.image_bundles import TenantImageBundles
-from tenancy.image_pipeline import MAX_SOURCE_BYTES
+from tenancy.image_pipeline import MAX_SOURCE_BYTES, FULL_RECIPE, validate_recipe
 from portfolio.tenant_content import PortfolioContent
-from tenancy.models import TenantAsset, TenantWorkCover, TenantWorkGalleryImage
+from tenancy.models import TenantAsset, TenantWorkCover, TenantWorkGalleryImage, TenantImageEdit
 from tenancy.private_api import member_site
 from tenancy.publication import BUNDLE, VARIANT, TYPES
 
@@ -225,6 +227,73 @@ def media_library(request, profile, can_change):
     except Exception:
         return JsonResponse({"error":"storage_unavailable"},status=503)
     return JsonResponse(payload(profile,result["id"]),status=201)
+
+
+def original_row(profile, bundle):
+    if not BUNDLE.fullmatch(bundle):
+        return None
+    return TenantAsset.objects.filter(
+        portfolio=profile, storage_key__startswith=f"sites/{profile.pk}/bundles/{bundle}/original/",
+        state=TenantAsset.State.STORED,
+    ).first()
+
+
+@require_http_methods(["GET", "POST"])
+@ensure_csrf_cookie
+@csrf_protect
+@member_site
+def media_edit(request, profile, can_change, bundle):
+    if not enabled():
+        return JsonResponse({"error": "media_not_enabled"}, status=503)
+    selected = original_row(profile, bundle)
+    if selected is None or payload(profile, bundle) is None:
+        return JsonResponse({"error": "not_found"}, status=404)
+    edit = TenantImageEdit.objects.filter(original=selected).select_related("source").first()
+    source = edit.source if edit else selected
+    prefix = f"sites/{profile.pk}/bundles/"
+    source_bundle, _, path = source.storage_key.removeprefix(prefix).partition("/")
+    if (source.portfolio_id != profile.pk or source.state != TenantAsset.State.STORED
+            or not BUNDLE.fullmatch(source_bundle) or not path.startswith("original/")):
+        return JsonResponse({"error": "not_found"}, status=404)
+    item = payload(profile, source_bundle)
+    if not item:
+        return JsonResponse({"error": "not_found"}, status=404)
+    if request.method == "GET":
+        return JsonResponse({"source": item, "recipe": edit.recipe if edit else FULL_RECIPE})
+    try:
+        if request.content_type != "application/json" or len(request.body) > 1024:
+            raise ValueError
+        recipe = validate_recipe(json.loads(request.body))
+    except (ValueError, ValidationError, RequestDataTooBig):
+        return JsonResponse({"error": "invalid_recipe"}, status=400)
+    if recipe == FULL_RECIPE:
+        return JsonResponse(item)
+    if edit and recipe == edit.recipe:
+        return JsonResponse(payload(profile, bundle))
+    # Share the existing upload throttle with normal uploads.
+    try:
+        key = f"tenant-media-upload:{profile.account_id}"
+        cache.add(key, 0, 60)
+        count = cache.incr(key)
+    except Exception:
+        return JsonResponse({"error": "rate_limiter_unavailable"}, status=503)
+    if count > 6:
+        return JsonResponse({"error": "upload_rate_limit"}, status=429)
+    try:
+        with storages["tenant_private"].open(source.storage_key, "rb") as stream:
+            data = stream.read(MAX_SOURCE_BYTES+1)
+        if (len(data) > MAX_SOURCE_BYTES or len(data) != source.size_bytes
+                or sha256(data).hexdigest() != source.storage_key.rsplit("/",1)[-1].split(".")[0]):
+            raise ValidationError("Integridade do original não confere.")
+        result = TenantImageBundles(request.user, profile.pk).save_bundle(
+            BytesIO(data), require_quota=True, recipe=recipe, source=source)
+        return JsonResponse(payload(profile, result["id"]), status=201)
+    except PermissionDenied:
+        return JsonResponse({"error": "site_not_found"}, status=404)
+    except ValidationError as exc:
+        return JsonResponse({"error": exc.code or "invalid_image"}, status=400)
+    except Exception:
+        return JsonResponse({"error": "storage_unavailable"}, status=503)
 
 
 @require_GET
