@@ -7,6 +7,8 @@ from portfolio.tenant_content import PortfolioContent
 from tenancy.models import TenantAsset, TenantPublishedWorkCover, TenantWorkCover
 from tenancy.public_media import stored_cover_variants
 from tenancy.publication import BUNDLE
+from tenancy.work_publication import prepared_bundle
+from django.core.exceptions import ValidationError
 
 
 class Command(BaseCommand):
@@ -50,5 +52,9 @@ class Command(BaseCommand):
             raise CommandError("Informe em --bundle o ID conferido da seleção privada atual.")
         if not BUNDLE.fullmatch(bundle) or not path.startswith("original/") or not stored_cover_variants(site, {bundle}):
             raise CommandError("Publique as variantes deste conjunto antes de aplicar a capa.")
+        try:
+            prepared_bundle(site, bundle)
+        except ValidationError as exc:
+            raise CommandError("Conjunto público incompleto.") from exc
         TenantPublishedWorkCover.objects.update_or_create(work=work, defaults={"original": selection.original})
         return "Capa R2 aplicada à obra."
