@@ -131,8 +131,21 @@ class MediaIntegrationTests(TestCase):
         self.assertEqual(select(a["id"], other_url).status_code, 404)
         self.assertEqual(select("https://example.test").status_code, 400)
         self.assertEqual(select(a["id"]).json()["cover"]["id"], a["id"])
-        self.assertEqual(select(b["id"]).json()["cover"]["id"], b["id"])
+        selected = select(b["id"]).json()["cover"]
+        self.assertEqual(selected["id"], b["id"])
         self.assertEqual(TenantWorkCover.objects.get(work=work).original.storage_key, b["original_key"])
+        library_url = f"/api/cms/sites/{self.site.pk}/works/"
+        card = self.client.get(library_url).json()["results"][0]
+        self.assertIn(card["image"], [v["url"] for v in selected["variants"]])
+        self.assertEqual(card["media"]["images"], 1)
+        # Even an inconsistent selection in another site cannot disclose this preview.
+        TenantWorkCover.objects.create(work=other_work, original=TenantWorkCover.objects.get(work=work).original)
+        other_card = self.client.get(f"/api/cms/sites/{other.pk}/works/").json()["results"][0]
+        self.assertEqual(other_card["image"], "")
+        self.assertEqual(other_card["media"]["images"], 0)
+        self.client.force_login(self.outsider)
+        self.assertEqual(self.client.get(library_url).status_code, 404)
+        self.client.force_login(self.owner)
         self.client.force_login(self.viewer)
         self.assertEqual(self.client.get(url).json()["cover"]["id"], b["id"])
         self.assertEqual(select(None).status_code, 403)
@@ -140,6 +153,7 @@ class MediaIntegrationTests(TestCase):
         self.assertEqual(self.client.get(url).status_code, 404)
         self.client.force_login(self.owner)
         self.assertEqual(select(None).json(), {"cover": None})
+        self.assertEqual(self.client.get(library_url).json()["results"][0]["image"], legacy_url)
         self.assertEqual(select(None).status_code, 200)
         work.refresh_from_db()
         self.assertEqual(work.image_url, legacy_url)
