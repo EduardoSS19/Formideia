@@ -13,9 +13,9 @@ from django.db import transaction
 from django.db.models import Sum
 
 from portfolio.models import ArtistProfile
-from tenancy.image_pipeline import PIPELINE_VERSION, prepare_image
+from tenancy.image_pipeline import PIPELINE_VERSION, prepare_image, validate_recipe
 from tenancy.media_storage import TenantMediaStorage
-from tenancy.models import ArtistAccount, TenantAsset
+from tenancy.models import ArtistAccount, TenantAsset, TenantImageEdit
 
 
 def _verify_object(backend, key, expected):
@@ -37,10 +37,18 @@ def _verify_object(backend, key, expected):
 
 
 class TenantImageBundles(TenantMediaStorage):
-    def save_bundle(self, upload, *, require_quota=False):
+    def save_bundle(self, upload, *, require_quota=False, recipe=None, source=None):
         self._authorize(write=True)
         backend = self.storage
-        bundle = prepare_image(upload)
+        if (recipe is None) != (source is None):
+            raise ValidationError("Origem dos ajustes inválida.")
+        if recipe is not None:
+            recipe = validate_recipe(recipe)
+            if source.portfolio_id != self.site_id or source.state != TenantAsset.State.STORED:
+                raise PermissionDenied("Invalid source.")
+        bundle = prepare_image(upload, recipe=recipe)
+        if source is not None and (source.size_bytes != len(bundle.original) or source.storage_key.rsplit('/', 1)[-1].split('.')[0] != bundle.original_sha256):
+            raise ValidationError("Integridade do original não confere.")
         bundle_id = uuid4().hex
         root = f"sites/{self.site_id}/bundles/{bundle_id}/"
         ext = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}[bundle.source_format]
@@ -68,6 +76,9 @@ class TenantImageBundles(TenantMediaStorage):
                             storage_key=key, size_bytes=len(data))
                 for key, data in objects
             ])
+            if source is not None:
+                source = TenantAsset.objects.select_for_update().get(pk=source.pk, portfolio_id=self.site_id, state=TenantAsset.State.STORED)
+                TenantImageEdit.objects.create(original=TenantAsset.objects.get(storage_key=original_key), source=source, recipe=recipe)
         rows = TenantAsset.objects.filter(portfolio_id=self.site_id, storage_key__startswith=root)
         try:
             for key, data in objects:
