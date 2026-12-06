@@ -282,7 +282,9 @@ class MediaIntegrationTests(TestCase):
         def visible():
             request = RequestFactory().get("/api/portfolio/")
             request.tenant_portfolio = self.site
-            return json.loads(portfolio_data(request).content)["categorias"][0]["obras"]
+            return [item for category in json.loads(portfolio_data(request).content)["categorias"] for item in category["obras"]]
+        bulk_url = f"/api/cms/sites/{self.site.pk}/works/bulk-publish/"
+        self.assertEqual(self.client.post(bulk_url, {"ids": [work.pk], "published": True}, content_type="application/json").status_code, 409)
         self.assertEqual(publish().status_code,409)
         work.refresh_from_db()
         self.assertFalse(work.is_active)
