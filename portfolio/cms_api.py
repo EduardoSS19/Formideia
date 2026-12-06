@@ -295,7 +295,7 @@ def cms_works(request):
     return works_for_site(request, legacy_queryset)
 
 
-def works_for_site(request, queryset_for):
+def works_for_site(request, queryset_for, *, private_cover_urls=None):
     """Shared library serialization, using only the caller's explicit scope."""
     search = request.GET.get("q", "").strip()[:120]
     category_key = request.GET.get("category", "").strip()[:50]
@@ -349,10 +349,11 @@ def works_for_site(request, queryset_for):
     total = queryset.count()
     works = list(queryset[offset:offset + limit])
 
+    covers = private_cover_urls(works) if private_cover_urls else {}
     results = []
     for work in works:
-        image = ""
-        if work.image:
+        image = covers.get(work.pk, "")
+        if not image and work.image:
             try:
                 image = work.image.url
             except ValueError:
