@@ -199,6 +199,14 @@ class TenantAsset(models.Model):
 
 
 
+class TenantImageEdit(models.Model):
+    """A derived bundle with preserved source bytes and a reproducible recipe."""
+
+    original = models.OneToOneField(TenantAsset, on_delete=models.PROTECT, related_name="image_edit")
+    source = models.ForeignKey(TenantAsset, on_delete=models.PROTECT, related_name="image_derivatives")
+    recipe = models.JSONField()
+
+
 class TenantWorkCover(models.Model):
     """Private editorial selection. Public delivery requires a separate publication."""
 
