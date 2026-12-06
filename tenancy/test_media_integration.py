@@ -14,6 +14,8 @@ from portfolio.views import portfolio_data
 from tenancy.image_bundles import TenantImageBundles
 from tenancy.models import ArtistAccount, ArtistMembership, TenantAsset, TenantPublishedWorkCover, TenantWorkCover, TenantImageEdit, TenantWorkGalleryImage, TenantPublishedWorkGalleryImage
 from tenancy.image_pipeline import FULL_RECIPE
+from tenancy.models import TenantWorkPublicationJob
+from tenancy.publication_queue import process_next
 from tenancy.publication import PublicationService
 from tenancy.usage import usage_inventory
 
@@ -312,6 +314,53 @@ class MediaIntegrationTests(TestCase):
         self.assertFalse(TenantPublishedWorkGalleryImage.objects.filter(work=work).exists())
         self.assertFalse(visible())
         self.assertTrue(private.exists(a["original_key"]))
+
+    @override_settings(TENANT_WORK_PUBLICATION_ENABLED=True, TENANT_PUBLICATION_QUEUE_ENABLED=True,
+                       TENANT_PUBLIC_MEDIA_HOST="media.example.test", TENANT_PUBLIC_R2={"test": True}, STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+        "tenant_private": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+    })
+    def test_publication_queue_is_durable_scoped_and_rejects_changed_selection(self):
+        category = Category.objects.create(portfolio=self.site, title="Obras", key="obras")
+        work = Work.objects.create(category=category, title="Obra", is_active=False)
+        private, public = InMemoryStorage(), FakePublished()
+        a, b = [self.bundle(private) for _ in range(2)]
+        original_a, original_b = [TenantAsset.objects.get(storage_key=item["original_key"]) for item in (a,b)]
+        TenantWorkCover.objects.create(work=work, original=original_a)
+        TenantWorkGalleryImage.objects.create(work=work, original=original_b, position=0)
+        self.client.force_login(self.owner)
+        url = reverse("tenant-work-publish", kwargs={"site_id": self.site.pk, "work_id": work.pk})
+        def publish(value=True):
+            return self.client.post(url, {"published": value}, content_type="application/json")
+        response = publish()
+        self.assertEqual(response.status_code, 202, response.content)
+        self.assertEqual(response.json()["job"]["total"], 2)
+        self.assertFalse(response.json()["published"])
+        self.assertEqual(publish().status_code, 202)
+        self.assertEqual(TenantWorkPublicationJob.objects.count(), 1)
+        self.assertFalse(public.objects)
+        self.assertTrue(process_next(private=private, public=public))
+        status = self.client.get(url).json()
+        self.assertTrue(status["published"])
+        self.assertEqual(status["job"]["status"], "succeeded")
+        self.assertEqual(status["job"]["completed"], 2)
+        self.assertEqual(TenantPublishedWorkCover.objects.get(work=work).original, original_a)
+        self.assertEqual(TenantPublishedWorkGalleryImage.objects.get(work=work).original, original_b)
+        self.assertFalse(any("original/" in key for key in public.objects))
+        self.assertEqual(publish().status_code, 202)
+        TenantWorkGalleryImage.objects.filter(work=work).delete()
+        self.assertTrue(process_next(private=private, public=public))
+        self.assertEqual(self.client.get(url).json()["job"]["error"], "selection_changed")
+        self.assertTrue(TenantPublishedWorkGalleryImage.objects.filter(work=work).exists())
+        self.assertEqual(publish().status_code, 202)
+        self.assertEqual(publish(False).status_code, 200)
+        self.assertFalse(process_next(private=private, public=public))
+        self.assertFalse(self.client.get(url).json()["published"])
+        self.client.force_login(self.viewer)
+        self.assertEqual(publish().status_code, 403)
+        self.client.force_login(self.outsider)
+        self.assertEqual(self.client.get(url).status_code, 404)
 
     def test_publication_only_variants_and_quota_and_revocation(self):
         private=InMemoryStorage()
