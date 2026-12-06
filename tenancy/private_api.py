@@ -7,7 +7,7 @@ The existing legacy CMS is deliberately not redirected to these endpoints.
 import json
 from functools import wraps
 
-from django.core.exceptions import RequestDataTooBig
+from django.core.exceptions import RequestDataTooBig, ValidationError
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Max
@@ -211,8 +211,25 @@ def site_work_detail(request, profile, can_change, work_id):
 @csrf_protect
 @member_site
 def site_work_create(request, profile, can_change):
+    from tenancy.media_api import enabled, payload
+    from tenancy.models import TenantAsset, TenantWorkCover
+    from tenancy.publication import BUNDLE
+
+    def attach_cover(work, bundle):
+        if not enabled() or not isinstance(bundle, str) or not BUNDLE.fullmatch(bundle):
+            raise ValidationError("Capa indisponível.")
+        prefix = f"sites/{profile.pk}/bundles/{bundle}/original/"
+        original = TenantAsset.objects.select_for_update().filter(
+            portfolio=profile, storage_key__startswith=prefix, state=TenantAsset.State.STORED,
+        ).first()
+        if original is None or payload(profile, bundle) is None:
+            raise ValidationError("Capa indisponível.")
+        TenantWorkCover.objects.create(work=work, original=original)
+
     try:
-        return work_create_for_site(request, work_scope(profile))
+        return work_create_for_site(request, work_scope(profile), attach_cover=attach_cover)
+    except ValidationError:
+        return JsonResponse({"error": "invalid_cover", "message": "A capa não está disponível neste site. Selecione outra imagem."}, status=400)
     except RequestDataTooBig:
         return JsonResponse({"error": "payload_too_large"}, status=413)
 
