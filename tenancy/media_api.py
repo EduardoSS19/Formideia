@@ -13,7 +13,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from tenancy.image_bundles import TenantImageBundles
 from tenancy.image_pipeline import MAX_SOURCE_BYTES
 from portfolio.tenant_content import PortfolioContent
-from tenancy.models import TenantAsset, TenantWorkCover
+from tenancy.models import TenantAsset, TenantWorkCover, TenantWorkGalleryImage
 from tenancy.private_api import member_site
 from tenancy.publication import BUNDLE, VARIANT, TYPES
 
@@ -95,6 +95,81 @@ def payload(profile, bundle):
     if not result:
         return None
     return {"id":bundle,"totalBytes":sum(row.size_bytes for row in rows),"variants":result}
+
+
+MAX_GALLERY_IMAGES = 30
+
+
+def gallery_payload(profile, work):
+    prefix = f"sites/{profile.pk}/bundles/"
+    result = []
+    for row in TenantWorkGalleryImage.objects.filter(
+        work=work, original__portfolio=profile,
+        original__storage_key__startswith=prefix,
+        original__state=TenantAsset.State.STORED,
+    ).select_related("original"):
+        bundle, _, path = row.original.storage_key.removeprefix(prefix).partition("/")
+        item = payload(profile, bundle) if BUNDLE.fullmatch(bundle) and path.startswith("original/") else None
+        if item:
+            result.append(item)
+    return result
+
+
+def replace_work_gallery(profile, work, bundles):
+    """Call inside a transaction holding the work lock (or creating the work)."""
+    if not enabled() or not isinstance(bundles, list) or len(bundles) > MAX_GALLERY_IMAGES:
+        raise ValidationError("Galeria inválida.")
+    if any(not isinstance(bundle, str) or not BUNDLE.fullmatch(bundle) for bundle in bundles):
+        raise ValidationError("Galeria inválida.")
+    if len(set(bundles)) != len(bundles):
+        raise ValidationError("Imagem repetida.")
+    originals = []
+    items = []
+    for bundle in bundles:
+        prefix = f"sites/{profile.pk}/bundles/{bundle}/original/"
+        original = TenantAsset.objects.select_for_update().filter(
+            portfolio=profile, storage_key__startswith=prefix, state=TenantAsset.State.STORED,
+        ).first()
+        item = payload(profile, bundle) if original else None
+        if not item:
+            raise ValidationError("Imagem indisponível neste site.")
+        originals.append(original)
+        items.append(item)
+    TenantWorkGalleryImage.objects.filter(work=work).delete()
+    TenantWorkGalleryImage.objects.bulk_create([
+        TenantWorkGalleryImage(work=work, original=original, position=i)
+        for i, original in enumerate(originals)
+    ])
+    return items
+
+
+@require_http_methods(["GET", "PATCH"])
+@ensure_csrf_cookie
+@csrf_protect
+@member_site
+def work_gallery(request, profile, can_change, work_id):
+    if not enabled():
+        return JsonResponse({"error": "media_not_enabled"}, status=503)
+    works = PortfolioContent(profile.pk).works()
+    if request.method == "GET":
+        work = works.filter(pk=work_id).first()
+        if not work:
+            return JsonResponse({"error": "not_found"}, status=404)
+        return JsonResponse({"results": gallery_payload(profile, work)})
+    try:
+        if request.content_type != "application/json" or len(request.body) > 4096:
+            raise ValueError
+        data = json.loads(request.body)
+        if not isinstance(data, dict) or set(data) != {"bundles"}:
+            raise ValueError
+        with transaction.atomic():
+            work = works.select_for_update(of=("self",)).filter(pk=work_id).first()
+            if not work:
+                return JsonResponse({"error": "not_found"}, status=404)
+            items = replace_work_gallery(profile, work, data["bundles"])
+        return JsonResponse({"results": items})
+    except (ValueError, ValidationError, RequestDataTooBig):
+        return JsonResponse({"error": "invalid_gallery"}, status=400)
 
 
 @require_http_methods(["GET","POST"])
