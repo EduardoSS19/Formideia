@@ -295,7 +295,7 @@ def cms_works(request):
     return works_for_site(request, legacy_queryset)
 
 
-def works_for_site(request, queryset_for, *, private_cover_urls=None):
+def works_for_site(request, queryset_for, *, private_cover_urls=None, private_gallery_counts=None):
     """Shared library serialization, using only the caller's explicit scope."""
     search = request.GET.get("q", "").strip()[:120]
     category_key = request.GET.get("category", "").strip()[:50]
@@ -350,6 +350,7 @@ def works_for_site(request, queryset_for, *, private_cover_urls=None):
     works = list(queryset[offset:offset + limit])
 
     covers = private_cover_urls(works) if private_cover_urls else {}
+    private_counts = private_gallery_counts(works) if private_gallery_counts else {}
     results = []
     for work in works:
         image = covers.get(work.pk, "")
@@ -379,7 +380,7 @@ def works_for_site(request, queryset_for, *, private_cover_urls=None):
             "position": work.position,
             "media": {
                 "images": 1 if image else 0,
-                "gallery": work.gallery_count,
+                "gallery": work.gallery_count + private_counts.get(work.pk, 0),
                 "videos": work.video_count,
             },
             "updatedAt": None,
@@ -577,7 +578,7 @@ def cms_work_create(request):
     return work_create_for_site(request, legacy_queryset)
 
 
-def work_create_for_site(request, queryset_for, *, attach_cover=None):
+def work_create_for_site(request, queryset_for, *, attach_cover=None, attach_gallery=None):
     if request.content_type != "application/json":
         return JsonResponse({"error": "application_json_required"}, status=415)
     if len(request.body) > 65536:
@@ -592,6 +593,7 @@ def work_create_for_site(request, queryset_for, *, attach_cover=None):
         return JsonResponse({"error": "invalid_payload"}, status=400)
 
     cover_bundle = payload.pop("cover_bundle", None) if attach_cover else None
+    gallery_bundles = payload.pop("gallery_bundles", None) if attach_gallery else None
     allowed_fields = set(CmsWorkEditForm.Meta.fields)
     unknown_fields = sorted(set(payload) - allowed_fields)
     if unknown_fields:
@@ -613,6 +615,8 @@ def work_create_for_site(request, queryset_for, *, attach_cover=None):
         work.save()
         if cover_bundle is not None:
             attach_cover(work, cover_bundle)
+        if gallery_bundles is not None:
+            attach_gallery(work, gallery_bundles)
         if work.is_share_image:
             queryset_for(Work).exclude(pk=work.pk).filter(is_share_image=True).update(is_share_image=False)
 
