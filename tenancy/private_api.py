@@ -118,7 +118,27 @@ def site_works(request, profile, can_change):
                 urls[cover.work_id] = thumb["url"]
         return urls
 
-    return works_for_site(request, lambda model: queries[model](), private_cover_urls=private_cover_urls)
+    def private_gallery_counts(works):
+        from tenancy.models import TenantWorkGalleryImage
+        if not enabled():
+            return {}
+        prefix = f"sites/{profile.pk}/bundles/"
+        rows = TenantWorkGalleryImage.objects.filter(
+            work_id__in=[work.pk for work in works], original__portfolio=profile,
+            original__storage_key__startswith=prefix, original__state=TenantAsset.State.STORED,
+        ).select_related("original", "work__tenant_cover")
+        counts = {}
+        for row in rows:
+            cover = getattr(row.work, "tenant_cover", None)
+            if cover and cover.original_id == row.original_id:
+                continue
+            bundle, _, path = row.original.storage_key.removeprefix(prefix).partition("/")
+            if BUNDLE.fullmatch(bundle) and path.startswith("original/"):
+                counts[row.work_id] = counts.get(row.work_id, 0) + 1
+        return counts
+
+    return works_for_site(request, lambda model: queries[model](), private_cover_urls=private_cover_urls,
+                          private_gallery_counts=private_gallery_counts)
 
 
 def profile_payload(profile, can_change):
@@ -211,7 +231,7 @@ def site_work_detail(request, profile, can_change, work_id):
 @csrf_protect
 @member_site
 def site_work_create(request, profile, can_change):
-    from tenancy.media_api import enabled, payload
+    from tenancy.media_api import enabled, payload, replace_work_gallery
     from tenancy.models import TenantAsset, TenantWorkCover
     from tenancy.publication import BUNDLE
 
@@ -227,9 +247,10 @@ def site_work_create(request, profile, can_change):
         TenantWorkCover.objects.create(work=work, original=original)
 
     try:
-        return work_create_for_site(request, work_scope(profile), attach_cover=attach_cover)
+        return work_create_for_site(request, work_scope(profile), attach_cover=attach_cover,
+                                    attach_gallery=lambda work, bundles: replace_work_gallery(profile, work, bundles))
     except ValidationError:
-        return JsonResponse({"error": "invalid_cover", "message": "A capa não está disponível neste site. Selecione outra imagem."}, status=400)
+        return JsonResponse({"error": "invalid_cover", "message": "Uma imagem não está disponível neste site ou a galeria é inválida. Revise a seleção."}, status=400)
     except RequestDataTooBig:
         return JsonResponse({"error": "payload_too_large"}, status=413)
 
