@@ -6,6 +6,7 @@ const bytes = n => {
  return new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(n/(unit==='MiB'?1024*1024:unit==='KiB'?1024:1))+' '+unit
 }
 const errors = {
+ invalid_gallery:'Não foi possível salvar a galeria. Verifique as imagens e o limite de 30 arquivos.',
  media_not_enabled:'A biblioteca está temporariamente indisponível.',
  storage_quota_not_configured:'A cota ainda não foi configurada. Consulte a equipe.',
  storage_quota_exceeded:'Não há espaço suficiente para o original e todas as versões.',
@@ -80,9 +81,12 @@ function ImageQueueStatus({queue,onChoose,disabled=false}){
  </div>}</>
 }
 
-export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSavingChange, draftCover=null, onDraftCoverChange}){
+export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSavingChange, draftCover=null, onDraftCoverChange, galleryEndpoint=null, draftGallery=[], onDraftGalleryChange}){
  const queue=useImageQueue(libraryEndpoint)
  const [cover,setCover]=useState(null)
+ const [gallery,setGallery]=useState([]),[galleryReady,setGalleryReady]=useState(!galleryEndpoint),[galleryError,setGalleryError]=useState('')
+ const [dragged,setDragged]=useState(null)
+ const visibleGallery=galleryEndpoint?gallery:draftGallery
  const [library,setLibrary]=useState(null)
  const [busy,setBusy]=useState(false)
  const [ready,setReady]=useState(false)
@@ -98,6 +102,39 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
   }).catch(err=>{if(!controller.signal.aborted)setError(err.message)})
   return()=>controller.abort()
  },[endpoint])
+
+ useEffect(()=>{
+  if(!galleryEndpoint){setGalleryReady(true);return}
+  const controller=new AbortController()
+  setGalleryReady(false);setGalleryError('')
+  request(galleryEndpoint,{signal:controller.signal}).then(data=>{
+   if(!controller.signal.aborted){setGallery(data.results||[]);setGalleryReady(true)}
+  }).catch(err=>{if(!controller.signal.aborted)setGalleryError(err.message)})
+  return()=>controller.abort()
+ },[galleryEndpoint])
+
+ async function persistGallery(items){
+  if(items.length>30)throw new Error('A galeria aceita até 30 imagens.')
+  if(!galleryEndpoint){onDraftGalleryChange(items);return}
+  const data=await request(galleryEndpoint,{method:'PATCH',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify({bundles:items.map(item=>item.id)})})
+  setGallery(data.results)
+ }
+ async function changeGallery(items){
+  if(!galleryReady||busy||!canEdit)return
+  setBusy(true);onSavingChange(true);setGalleryError('')
+  try{await persistGallery(items)}
+  catch(err){setGalleryError(err.message)}
+  finally{setBusy(false);onSavingChange(false)}
+ }
+ function appendGallery(items){
+  const current=endpoint?cover:draftCover
+  return [...new Map([...visibleGallery,...items].filter(item=>item.id!==current?.id).map(item=>[item.id,item])).values()]
+ }
+ function moveGallery(from,to){
+  if(from===to||from<0||to<0||to>=visibleGallery.length)return
+  const items=[...visibleGallery], [item]=items.splice(from,1)
+  items.splice(to,0,item);changeGallery(items)
+ }
 
  async function loadLibrary(cursor=null){
   setBusy(true);setError('')
@@ -124,10 +161,11 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
   setBusy(true);onSavingChange(true);setError('');setMessage('')
   try{
    await queue.start(files,async(items,count)=>{
-    // A batch adds assets to the private library; only its first item can be
-    // linked as a cover. Preserve an existing cover for multi-file uploads.
-    if(count>1&&(endpoint?cover:draftCover)){
-     setMessage('Imagens enviadas à biblioteca. Escolha qual usar como capa.')
+    const current=endpoint?cover:draftCover
+    // Keep the existing cover for a batch; attach the remaining files.
+    if(count>1&&current){
+     try{if(!galleryReady)throw new Error('Galeria indisponível.');await persistGallery(appendGallery(items));setMessage('Imagens adicionadas à galeria.')}
+     catch(err){setGalleryError('Imagens salvas na biblioteca. '+err.message)}
      return
     }
     const item=items[0]
@@ -135,6 +173,10 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
      try{const data=await request(endpoint,{method:'PATCH',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify({bundle:item.id})});setCover(data.cover);setMessage('Capa privada salva.')}
      catch(err){setError('Imagem enviada, mas a capa não foi vinculada. '+err.message)}
     }else{onDraftCoverChange(item);setMessage('Capa preparada. Salve a obra para vinculá-la.')}
+    if(items.length>1){
+     try{if(!galleryReady)throw new Error('Galeria indisponível.');await persistGallery(appendGallery(items.slice(1)))}
+     catch(err){setGalleryError('Imagens salvas na biblioteca. '+err.message)}
+    }
     setLibrary(null)
    })
   }finally{setBusy(false);onSavingChange(false)}
@@ -151,17 +193,29 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
    <ImageQueueStatus queue={queue} disabled={busy} onChoose={canEdit?item=>save(item.id,item):undefined}/>
    {ready&&canEdit&&<div onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();if(!busy)upload(Array.from(event.dataTransfer.files||[]))}}>
     <label className={'cms-cover-upload'+(busy?' disabled':'')}>{busy?'Processando…':'＋ Enviar imagens'}<input type="file" multiple aria-label="Enviar capa privada" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value='';upload(files)}}/></label>
-    <small> ou arraste até 6 imagens. As demais ficam na biblioteca para uso posterior; escolha a capa abaixo. </small>
+    <small> ou arraste até 6 imagens. As imagens adicionais entram na galeria privada. </small>
     <button type="button" className="cms-cover-upload" disabled={busy} onClick={()=>library?setLibrary(null):loadLibrary()}>{library?'Fechar biblioteca':'Escolher na biblioteca'}</button>
     {visibleCover&&<button type="button" className="cms-cover-upload" disabled={busy} onClick={()=>save(null)}>Desvincular capa privada</button>}
    </div>}
    {library&&<><div className="cms-media-grid">{library.results.map((item,index)=><article key={item.id} className="cms-media-item">
     <Thumbnail item={item} alt={'Imagem '+(index+1)+' da biblioteca'}/>
     <button type="button" className="cms-cover-upload" disabled={busy||visibleCover?.id===item.id} onClick={()=>save(item.id)}>{visibleCover?.id===item.id?'Capa selecionada':'Usar como capa'}</button>
+    {canEdit&&<button type="button" className="cms-cover-upload" disabled={busy||!galleryReady||visibleCover?.id===item.id||visibleGallery.some(v=>v.id===item.id)} onClick={()=>changeGallery(appendGallery([item]))}>Adicionar à galeria</button>}
    </article>)}</div>
     {!library.results.length&&<p>A biblioteca está vazia. Envie uma imagem na área Mídias.</p>}
     {library.nextBefore&&<button type="button" className="cms-cover-upload" disabled={busy} onClick={()=>loadLibrary(library.nextBefore)}>Carregar mais</button>}
    </>}
+   <section aria-label="Galeria privada da obra" className="cms-editor-section">
+    <h3>Imagens adicionais</h3>
+    <small>Arraste para organizar ou use as setas. As alterações não publicam imagens automaticamente.</small>
+    {galleryError&&<p role="alert">{galleryError}</p>}
+    {!visibleGallery.length&&galleryReady&&<p>Nenhuma imagem adicional. Envie imagens ou escolha na biblioteca acima.</p>}
+    <div className="cms-media-grid">{visibleGallery.map((item,index)=><article key={item.id} className="cms-media-item" draggable={canEdit&&!busy} onDragStart={event=>{setDragged(index);event.dataTransfer.setData('text/plain',String(index))}} onDragOver={event=>{if(dragged!==null)event.preventDefault()}} onDrop={event=>{event.preventDefault();if(dragged!==null&&!busy)moveGallery(dragged,index);setDragged(null)}} onDragEnd={()=>setDragged(null)}>
+      <Thumbnail item={item} alt={'Imagem adicional '+(index+1)}/>
+      <small>Imagem {index+1}{visibleCover?.id===item.id?' · também usada como capa':''}</small>
+      {canEdit&&<div className="cms-gallery-item-actions"><button type="button" aria-label={'Mover imagem '+(index+1)+' para trás'} disabled={busy||index===0} onClick={()=>moveGallery(index,index-1)}>←</button><button type="button" aria-label={'Mover imagem '+(index+1)+' para frente'} disabled={busy||index===visibleGallery.length-1} onClick={()=>moveGallery(index,index+1)}>→</button><button type="button" disabled={busy} onClick={()=>changeGallery(visibleGallery.filter(v=>v.id!==item.id))}>Remover da galeria</button></div>}
+    </article>)}</div>
+   </section>
   </div>
  </details>
 }
