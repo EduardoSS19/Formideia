@@ -4,7 +4,8 @@ import logging
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import connection, transaction
+from contextlib import contextmanager
 from django.http import JsonResponse
 from django.utils import timezone
 from portfolio.tenant_content import PortfolioContent
@@ -125,6 +126,40 @@ class JobPublicationService(PublicationService):
 
     def revoke(self, bundle):
         raise PermissionDenied
+
+
+# Session advisory lock: one processor/maintenance command per database.
+# Never use a transaction-pooling connection for this command.
+WORKER_LOCK = 913470611
+
+
+@contextmanager
+def exclusive_worker():
+    if connection.vendor != "postgresql":
+        raise RuntimeError("Publication worker requires PostgreSQL.")
+    connection.ensure_connection()
+    session = connection.connection
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_try_advisory_lock(%s)", [WORKER_LOCK])
+        acquired = cursor.fetchone()[0]
+    if not acquired:
+        raise RuntimeError("Another publication worker or maintenance command is active.")
+    try:
+        yield
+    finally:
+        if connection.connection is session:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_advisory_unlock(%s)", [WORKER_LOCK])
+
+
+def recover_interrupted_jobs():
+    """Only run under exclusive_worker, before claiming new work.
+
+    Never replay uncertain R2 operations or release their reservations.
+    """
+    return TenantWorkPublicationJob.objects.filter(status="running").update(
+        status="failed", error="reconciliation_required", updated_at=timezone.now(),
+    )
 
 
 def claim_job():
