@@ -1932,3 +1932,32 @@ test('envio múltiplo de mídia é sequencial e mantém os arquivos na bibliotec
  await expect(page.getByText('Imagem privada',{exact:true})).toHaveCount(2)
  expect(maxActive).toBe(1)
 })
+
+test('nova obra recebe imagens adicionais e permite reordenar antes de salvar',async({page})=>{
+ const items=[{id:'a'.repeat(32),variants:[]},{id:'b'.repeat(32),variants:[]},{id:'c'.repeat(32),variants:[]}]
+ let submitted=false
+ await page.route('**/api/cms/sites/',route=>route.fulfill({json:{sites:[{id:21,name:'Site Alfa',account:'Conta A',role:'owner',domains:[]}]}}))
+ await page.route('**/api/cms/sites/21/overview/',route=>route.fulfill({json:{works:{total:0},categoryOptions:[{id:31,key:'arte',title:'Arte'}],permissions:{canCreateWork:true,canEditWork:true,mediaLibraryEnabled:true}}}))
+ await page.route('**/api/cms/sites/21/works/?*',route=>route.fulfill({json:{results:[],pagination:{total:0}}}))
+ await page.route('**/api/cms/sites/21/media/library/',route=>route.fulfill({json:{results:items,nextBefore:null}}))
+ await page.route('**/api/cms/sites/21/works/create/',route=>{
+  const data=route.request().postDataJSON()
+  expect(data.gallery_bundles).toEqual([items[1].id,items[0].id]);expect(data.cover_bundle).toBe(items[2].id)
+  submitted=true
+  return route.fulfill({status:201,json:{...data,id:41,category:{id:31,key:'arte',title:'Arte'},published:false}})
+ })
+ await page.route('**/api/cms/sites/21/works/41/videos/',route=>route.fulfill({json:{results:[]}}))
+ await page.route('**/api/cms/sites/21/works/41/cover/',route=>route.fulfill({json:{cover:items[2]}}))
+ await page.route('**/api/cms/sites/21/works/41/private-gallery/',route=>route.fulfill({json:{results:[items[1],items[0]]}}))
+ await page.goto('/painel/?workspace=sites&site=21&view=works')
+ await page.getByRole('button',{name:/Nova obra/}).click()
+ await page.getByLabel('Nome da obra').fill('Galeria')
+ await page.getByRole('button',{name:'Escolher na biblioteca'}).click()
+ await page.getByRole('button',{name:'Adicionar à galeria'}).nth(0).click()
+ await page.getByRole('button',{name:'Adicionar à galeria'}).nth(1).click()
+ await page.getByRole('button',{name:'Mover imagem 2 para trás'}).click()
+ await page.getByRole('button',{name:'Usar como capa'}).nth(2).click()
+ await page.getByRole('button',{name:'Salvar obra'}).click()
+ await expect(page.getByRole('heading',{name:'Galeria.'})).toBeVisible()
+ expect(submitted).toBeTruthy()
+})
