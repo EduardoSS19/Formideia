@@ -160,16 +160,22 @@ class PublicationService:
             raise
         return [public_root+name for _,name,_,_ in sources]
 
-    def revoke(self, bundle):
+    def revoke(self, bundle, *, only_unreferenced=False, reconcile_pending=False):
         require_operator(self.user)
+        if reconcile_pending and not only_unreferenced:
+            raise ValidationError("Conciliação exige checagem de referências.")
         with transaction.atomic():
             site = ArtistProfile.objects.get(pk=self.site_id)
             _, root = roots(site, bundle)
             ArtistAccount.objects.select_for_update().get(pk=site.account_id)
             rows = TenantAsset.objects.filter(portfolio=site, storage_key__startswith=root)
-            if rows.filter(state=TenantAsset.State.PENDING).exists():
+            locked = list(rows.select_for_update().order_by("pk"))
+            if only_unreferenced:
+                from tenancy.work_publication import assert_unreferenced
+                assert_unreferenced(site, bundle)
+            if any(row.state == TenantAsset.State.PENDING for row in locked) and not reconcile_pending:
                 raise ValidationError("Operação pendente; requer conciliação manual.")
-            keys = list(rows.values_list("storage_key",flat=True))
+            keys = [row.storage_key for row in locked]
             if any(not VARIANT.fullmatch(key.removeprefix(root)) for key in keys):
                 raise ValidationError("Chave pública inválida.")
             rows.update(state=TenantAsset.State.PENDING)
