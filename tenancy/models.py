@@ -251,6 +251,25 @@ class TenantPublishedWorkGalleryImage(models.Model):
         ]
 
 
+class TenantWorkPublicationJob(models.Model):
+    """Latest durable publication request for a work."""
+
+    work = models.OneToOneField("portfolio.Work", on_delete=models.CASCADE, related_name="publication_job")
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    snapshot = models.JSONField(default=dict)
+    status = models.CharField(max_length=12, default="queued", choices=[
+        ("queued", "Na fila"), ("running", "Processando"), ("succeeded", "Concluída"),
+        ("failed", "Falhou"), ("cancelled", "Cancelada"),
+    ])
+    total = models.PositiveIntegerField(default=0)
+    completed = models.PositiveIntegerField(default=0)
+    error = models.CharField(max_length=64, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [models.Index(fields=("status", "updated_at"), name="tenant_pub_job_status_idx")]
+
+
 class TenantDeliveryDay(models.Model):
     """Finalized UTC day from a trusted collector; never inferred from GA4."""
     class Channel(models.TextChoices):
