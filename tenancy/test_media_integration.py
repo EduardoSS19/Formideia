@@ -160,6 +160,28 @@ class MediaIntegrationTests(TestCase):
         self.assertTrue(storage.exists(a["original_key"]))
         self.assertTrue(storage.exists(b["original_key"]))
 
+    @override_settings(TENANT_MEDIA_UPLOADS_ENABLED=True, STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+        "tenant_private": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+    })
+    def test_create_work_with_private_cover_is_atomic_and_scoped(self):
+        category = Category.objects.create(portfolio=self.site, title="Obras", key="obras")
+        storage = InMemoryStorage()
+        bundle = self.bundle(storage)
+        url = reverse("tenant-work-create", kwargs={"site_id": self.site.pk})
+        self.client.force_login(self.owner)
+        data = {"title": "Nova obra", "category": category.pk, "position": 0, "dimension_unit": "cm", "currency": "BRL", "cover_bundle": "f" * 32}
+        self.assertEqual(self.client.post(url, data, content_type="application/json").status_code, 400)
+        self.assertFalse(Work.objects.filter(category=category).exists())
+        data["cover_bundle"] = bundle["id"]
+        response = self.client.post(url, data, content_type="application/json")
+        self.assertEqual(response.status_code, 201, response.content)
+        work = Work.objects.get(pk=response.json()["id"])
+        self.assertFalse(work.is_active)
+        self.assertEqual(work.tenant_cover.original.storage_key, bundle["original_key"])
+        self.assertFalse(TenantPublishedWorkCover.objects.filter(work=work).exists())
+
     def test_publication_only_variants_and_quota_and_revocation(self):
         private=InMemoryStorage()
         public=FakePublished()

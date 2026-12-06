@@ -117,12 +117,16 @@ function Field({ field, value, categories, onChange, readOnly = false }) {
   )
 }
 
-export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSave, onUploadCover, onLoadGallery, onUploadGalleryImage, onReplaceGalleryImage, onDeleteGalleryImage, onReorderGalleryImages, onLoadVideos, onAddVideo, onUpdateVideo, onDeleteVideo, onReorderVideos, onPreview, onPublish, onDelete, canDelete = false, mediaEnabled = true, coverEditor = null, coverSaving = false, readOnly = false }) {
+export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSave, onUploadCover, onLoadGallery, onUploadGalleryImage, onReplaceGalleryImage, onDeleteGalleryImage, onReorderGalleryImages, onLoadVideos, onAddVideo, onUpdateVideo, onDeleteVideo, onReorderVideos, onPreview, onPublish, onDelete, canDelete = false, mediaEnabled = true, coverEditor = null, coverSaving = false, draftCoverPending = false, onCreateCategory, readOnly = false }) {
   const { confirm, dialogNode } = useCmsConfirm()
   const [form, setForm] = useState(() => ({ ...work, category: String(work.category ?? '') }))
   const [saving, setSaving] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [dirty, setDirty] = useState(false)
+  const [categoryName,setCategoryName]=useState('')
+  const [categoryOpen,setCategoryOpen]=useState(false)
+  const [categoryBusy,setCategoryBusy]=useState(false)
+  const [categoryError,setCategoryError]=useState('')
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
   const [created, setCreated] = useState(false)
@@ -148,7 +152,7 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
   const [videoNotice, setVideoNotice] = useState('')
   const [draggingVideoId, setDraggingVideoId] = useState(null)
   const [dragOverVideoId, setDragOverVideoId] = useState(null)
-  useCmsDraftGuard(dirty || Boolean(videoUrl.trim()) || editingVideoId!==null, saving || publishing || uploadingCover || galleryUploading || videoAdding || galleryBusyId!==null || videoBusyId!==null)
+  useCmsDraftGuard(dirty || draftCoverPending || Boolean(categoryName.trim()) || Boolean(videoUrl.trim()) || editingVideoId!==null, saving || coverSaving || categoryBusy || publishing || uploadingCover || galleryUploading || videoAdding || galleryBusyId!==null || videoBusyId!==null)
 
   useEffect(() => {
     if (!work.id || !mediaEnabled) return
@@ -312,8 +316,17 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
     setDirty(true)
   }
 
+  const createCategoryInline = async () => {
+    if(!onCreateCategory||categoryBusy||!categoryName.trim())return
+    setCategoryBusy(true);setCategoryError('')
+    try{const item=await onCreateCategory(categoryName.trim());changeField('category',String(item.id));setCategoryName('');setCategoryOpen(false)}
+    catch(err){setCategoryError(err.message||'Não foi possível criar a categoria.')}
+    finally{setCategoryBusy(false)}
+  }
+
   const cancelEditing = async () => {
-    if (dirty && !(await confirm({ title: 'Descartar alterações?', message: 'As mudanças feitas nesta ficha ainda não foram salvas. Se sair agora, elas serão perdidas.', confirmLabel: 'Descartar alterações', variant: 'danger' }))) return
+    if (saving || coverSaving || categoryBusy) return
+    if ((dirty || draftCoverPending || categoryName.trim()) && !(await confirm({ title: 'Descartar alterações?', message: 'As mudanças feitas nesta ficha ainda não foram salvas. Se sair agora, elas serão perdidas.', confirmLabel: 'Descartar alterações', variant: 'danger' }))) return
     onCancel()
   }
 
@@ -423,7 +436,7 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
 
   const submit = async event => {
     event.preventDefault()
-    if(readOnly)return
+    if(readOnly||saving||coverSaving||categoryBusy)return
     setSaving(true)
     setError('')
     setSaved(false)
@@ -459,7 +472,7 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
 
   return (
     <section className="cms-editor">
-      <button className="cms-editor-back" type="button" onClick={cancelEditing} disabled={saving || coverSaving}>← Voltar para a biblioteca</button>
+      <button className="cms-editor-back" type="button" onClick={cancelEditing} disabled={saving || coverSaving || categoryBusy}>← Voltar para a biblioteca</button>
       <header className="cms-editor-heading">
         <div>
           <p className="cms-eyebrow">{isNew ? 'NOVA OBRA' : 'EDIÇÃO DE OBRA · #' + work.id}</p>
@@ -583,7 +596,18 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
               </summary>
             <div className="cms-editor-fields">
               {section.fields.map(field => (
-                <Field key={field.name} field={field} value={form[field.name]} categories={categories} onChange={changeField} readOnly={readOnly} />
+                field.name!=='category'||!onCreateCategory||readOnly
+                  ? <Field key={field.name} field={field} value={form[field.name]} categories={categories} onChange={changeField} readOnly={readOnly} />
+                  : <div key={field.name} className="cms-editor-field">
+                  <Field field={field} value={form[field.name]} categories={categories} onChange={changeField} readOnly={readOnly} />
+                  {field.name==='category'&&onCreateCategory&&!readOnly&&<div className="cms-cover-controls">
+                    {!categoryOpen&&<button type="button" className="cms-cover-upload" onClick={()=>setCategoryOpen(true)}>＋ Criar categoria aqui</button>}
+                    {categoryOpen&&<><label htmlFor="cms-inline-category">Nome da nova categoria</label><input id="cms-inline-category" value={categoryName} maxLength={100} disabled={categoryBusy} onChange={event=>setCategoryName(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();createCategoryInline()}}}/>
+                    <button type="button" className="cms-primary-button" disabled={categoryBusy||!categoryName.trim()} onClick={createCategoryInline}>{categoryBusy?'Criando…':'Criar e selecionar'}</button>
+                    <button type="button" className="cms-editor-cancel" disabled={categoryBusy} onClick={()=>{setCategoryOpen(false);setCategoryName('');setCategoryError('')}}>Cancelar</button>
+                    {categoryError&&<p role="alert">{categoryError}</p>}</>}
+                  </div>}
+                </div>
               ))}
             </div>
         </details>
@@ -591,10 +615,10 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
         {error && <div className="cms-editor-message error" role="alert">{error}</div>}
         {saved && <div className="cms-editor-message success" role="status">{created ? 'Rascunho criado. A obra ainda não está publicada.' : work.published ? 'Alterações salvas. A obra continua publicada no portfólio.' : 'Alterações salvas. A obra continua como rascunho e não aparece no portfólio público.'}</div>}
         <div className="cms-editor-actions">
-          <button className="cms-editor-cancel" type="button" onClick={cancelEditing} disabled={saving || coverSaving}>← Voltar para obras</button>
+          <button className="cms-editor-cancel" type="button" onClick={cancelEditing} disabled={saving || coverSaving || categoryBusy}>← Voltar para obras</button>
           <div className="cms-editor-save-actions">
-            {isNew && <button className="cms-editor-cancel" type="submit" value="add-another" disabled={readOnly || saving || !dirty}>{saving ? 'Salvando…' : 'Salvar e adicionar outra'}</button>}
-            <button className="cms-primary-button" type="submit" value="save" disabled={readOnly || saving || !dirty}>{saving ? 'Salvando…' : isNew ? 'Salvar obra' : 'Salvar e continuar editando'} <span>↗</span></button>
+            {isNew && <button className="cms-editor-cancel" type="submit" value="add-another" disabled={readOnly || saving || coverSaving || categoryBusy || !(dirty || draftCoverPending)}>{saving ? 'Salvando…' : 'Salvar e adicionar outra'}</button>}
+            <button className="cms-primary-button" type="submit" value="save" disabled={readOnly || saving || coverSaving || categoryBusy || !(dirty || draftCoverPending)}>{saving ? 'Salvando…' : isNew ? 'Salvar obra' : 'Salvar e continuar editando'} <span>↗</span></button>
           </div>
         </div>
       </form>

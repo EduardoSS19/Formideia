@@ -577,7 +577,7 @@ def cms_work_create(request):
     return work_create_for_site(request, legacy_queryset)
 
 
-def work_create_for_site(request, queryset_for):
+def work_create_for_site(request, queryset_for, *, attach_cover=None):
     if request.content_type != "application/json":
         return JsonResponse({"error": "application_json_required"}, status=415)
     if len(request.body) > 65536:
@@ -591,6 +591,7 @@ def work_create_for_site(request, queryset_for):
     if not isinstance(payload, dict) or not payload:
         return JsonResponse({"error": "invalid_payload"}, status=400)
 
+    cover_bundle = payload.pop("cover_bundle", None) if attach_cover else None
     allowed_fields = set(CmsWorkEditForm.Meta.fields)
     unknown_fields = sorted(set(payload) - allowed_fields)
     if unknown_fields:
@@ -610,6 +611,8 @@ def work_create_for_site(request, queryset_for):
         work = form.save(commit=False)
         work.is_active = False
         work.save()
+        if cover_bundle is not None:
+            attach_cover(work, cover_bundle)
         if work.is_share_image:
             queryset_for(Work).exclude(pk=work.pk).filter(is_share_image=True).update(is_share_image=False)
 

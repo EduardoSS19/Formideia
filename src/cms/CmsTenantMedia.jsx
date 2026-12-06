@@ -28,7 +28,7 @@ function Thumbnail({item,alt='Prévia privada da imagem'}){
  return <div className="cms-media-thumb">{fallback&&<picture>{modern&&<source srcSet={modern.url} type="image/webp"/>}<img src={fallback.url} alt={alt} loading="lazy" decoding="async"/></picture>}</div>
 }
 
-export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSavingChange}){
+export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSavingChange, draftCover=null, onDraftCoverChange}){
  const [cover,setCover]=useState(null)
  const [library,setLibrary]=useState(null)
  const [busy,setBusy]=useState(false)
@@ -38,6 +38,7 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
  useCmsDraftGuard(false,busy)
 
  useEffect(()=>{
+  if(!endpoint){setReady(true);return}
   const controller=new AbortController()
   request(endpoint,{signal:controller.signal}).then(data=>{
    if(!controller.signal.aborted){setCover(data.cover);setReady(true)}
@@ -54,6 +55,7 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
  }
 
  async function save(bundle){
+  if(!endpoint){onDraftCoverChange(bundle===null?null:library?.results.find(item=>item.id===bundle)||null);setLibrary(null);return}
   setBusy(true);setError('');setMessage('')
   onSavingChange(true)
   try{
@@ -64,21 +66,37 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
   }catch(err){setError(err.message)}finally{setBusy(false);onSavingChange(false)}
  }
 
- return <details className="cms-editor-section cms-cover-section cms-editor-collapsible">
+ async function upload(file){
+  if(!file||busy)return
+  if(file.size>10*1024*1024||file.size===0){setError(errors.image_size_invalid);return}
+  setBusy(true);onSavingChange(true);setError('');setMessage('')
+  try{
+   const form=new FormData();form.append('image',file)
+   const item=await request(libraryEndpoint,{method:'POST',headers:{'X-CSRFToken':csrf()},body:form})
+   if(endpoint){const data=await request(endpoint,{method:'PATCH',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify({bundle:item.id})});setCover(data.cover);setMessage('Capa privada salva.')}
+   else{onDraftCoverChange(item);setMessage('Capa preparada. Salve a obra para vinculá-la.')}
+   setLibrary(null)
+  }catch(err){setError(err.message+' Se a imagem já foi enviada, escolha-a na biblioteca antes de repetir.')}
+  finally{setBusy(false);onSavingChange(false)}
+ }
+ const visibleCover=endpoint?cover:draftCover
+ return <details open={endpoint?undefined:true} className="cms-editor-section cms-cover-section cms-editor-collapsible">
   <summary className="cms-editor-section-heading"><span><h2>Capa privada</h2><p>Selecione uma imagem da biblioteca para preparar a capa da obra.</p></span><span className="cms-editor-collapse-indicator" aria-hidden="true">⌄</span></summary>
   <div className="cms-cover-controls">
-   <small>A capa pública segue a publicação atual.</small>
-   {cover&&<Thumbnail item={cover} alt="Capa privada selecionada"/>}
-   {ready&&!cover&&<p>Nenhuma capa privada selecionada.</p>}
+   <small>{endpoint?'A capa pública segue a publicação atual.':'Envie ou escolha a capa antes de salvar a obra.'}</small>
+   {visibleCover&&<Thumbnail item={visibleCover} alt="Capa privada selecionada"/>}
+   {ready&&!visibleCover&&<p>Nenhuma capa privada selecionada.</p>}
    {error&&<p role="alert">{error}</p>}
    {message&&<p role="status">{message}</p>}
-   {ready&&canEdit&&<div>
+   {ready&&canEdit&&<div onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();if(!busy)upload(event.dataTransfer.files?.[0])}}>
+    <label className={'cms-cover-upload'+(busy?' disabled':'')}>{busy?'Processando…':'＋ Enviar capa'}<input type="file" aria-label="Enviar capa privada" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event=>{const file=event.target.files?.[0];event.target.value='';upload(file)}}/></label>
+    <small> ou arraste uma imagem aqui </small>
     <button type="button" className="cms-cover-upload" disabled={busy} onClick={()=>library?setLibrary(null):loadLibrary()}>{library?'Fechar biblioteca':'Escolher na biblioteca'}</button>
-    {cover&&<button type="button" className="cms-cover-upload" disabled={busy} onClick={()=>save(null)}>Desvincular capa privada</button>}
+    {visibleCover&&<button type="button" className="cms-cover-upload" disabled={busy} onClick={()=>save(null)}>Desvincular capa privada</button>}
    </div>}
    {library&&<><div className="cms-media-grid">{library.results.map((item,index)=><article key={item.id} className="cms-media-item">
     <Thumbnail item={item} alt={'Imagem '+(index+1)+' da biblioteca'}/>
-    <button type="button" className="cms-cover-upload" disabled={busy||cover?.id===item.id} onClick={()=>save(item.id)}>{cover?.id===item.id?'Capa selecionada':'Usar como capa'}</button>
+    <button type="button" className="cms-cover-upload" disabled={busy||visibleCover?.id===item.id} onClick={()=>save(item.id)}>{visibleCover?.id===item.id?'Capa selecionada':'Usar como capa'}</button>
    </article>)}</div>
     {!library.results.length&&<p>A biblioteca está vazia. Envie uma imagem na área Mídias.</p>}
     {library.nextBefore&&<button type="button" className="cms-cover-upload" disabled={busy} onClick={()=>loadLibrary(library.nextBefore)}>Carregar mais</button>}
