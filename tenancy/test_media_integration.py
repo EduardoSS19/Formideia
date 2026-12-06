@@ -255,6 +255,7 @@ class MediaIntegrationTests(TestCase):
         derived_url = reverse("tenant-media-edit", kwargs={"site_id": self.site.pk, "bundle": item["id"]})
         self.assertEqual(self.client.get(derived_url).json()["source"]["id"], source["id"])
         self.assertEqual(self.client.post(derived_url, recipe, content_type="application/json").json()["id"], item["id"])
+        self.assertEqual(self.client.post(url, recipe, content_type="application/json").json()["id"], item["id"])
         self.assertEqual(self.client.post(derived_url, FULL_RECIPE, content_type="application/json").json()["id"], source["id"])
         self.assertEqual(TenantAsset.objects.filter(portfolio=self.site).count(), 6)
         other = ArtistProfile.objects.create(account=self.account, name="Outro")
@@ -361,6 +362,41 @@ class MediaIntegrationTests(TestCase):
         self.assertEqual(publish().status_code, 403)
         self.client.force_login(self.outsider)
         self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_safe_revocation_preserves_shared_bindings_and_originals(self):
+        from tenancy.models import TenantWorkPublicationJob
+        from tenancy.publication_queue import recover_interrupted_jobs
+        category = Category.objects.create(portfolio=self.site, title="Obras", key="obras")
+        a = Work.objects.create(category=category, title="A", is_active=True)
+        b = Work.objects.create(category=category, title="B", is_active=True)
+        private, public = InMemoryStorage(), FakePublished()
+        bundle = self.bundle(private)
+        original = TenantAsset.objects.get(storage_key=bundle["original_key"])
+        service = PublicationService(self.admin, self.site.pk, private=private, public=public)
+        keys = service.publish(bundle["id"])
+        TenantPublishedWorkCover.objects.create(work=a, original=original)
+        TenantPublishedWorkGalleryImage.objects.create(work=b, original=original, position=0)
+        with self.assertRaises(ValidationError):
+            service.revoke(bundle["id"], only_unreferenced=True)
+        TenantPublishedWorkCover.objects.filter(work=a).delete()
+        with self.assertRaises(ValidationError):
+            service.revoke(bundle["id"], only_unreferenced=True)
+        TenantPublishedWorkGalleryImage.objects.filter(work=b).delete()
+        job = TenantWorkPublicationJob.objects.create(work=a, requested_by=self.owner,
+            status="running", snapshot={"site": self.site.pk, "category": category.pk, "cover": bundle["id"], "gallery": []})
+        with self.assertRaises(ValidationError):
+            service.revoke(bundle["id"], only_unreferenced=True)
+        # Test the state transition in isolation; production requires the session lock.
+        self.assertEqual(recover_interrupted_jobs(), 1)
+        job.refresh_from_db()
+        self.assertEqual(job.error, "reconciliation_required")
+        self.assertEqual(job.status, "failed")
+        self.assertTrue(public.active)
+        self.assertEqual(service.revoke(bundle["id"], only_unreferenced=True), len(keys))
+        self.assertFalse(public.active)
+        self.assertFalse(public.objects)
+        self.assertTrue(private.exists(bundle["original_key"]))
+        self.assertEqual(TenantAsset.objects.filter(portfolio=self.site).count(), 3)
 
     def test_publication_only_variants_and_quota_and_revocation(self):
         private=InMemoryStorage()
