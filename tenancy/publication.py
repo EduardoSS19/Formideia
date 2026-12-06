@@ -101,14 +101,17 @@ class PublishedR2:
 
 class PublicationService:
     def __init__(self, user, site_id, *, private=None, public=None):
-        require_operator(user)
         self.user = user
         self.site_id = site_id
+        self._authorize()
         self.private = private if private is not None else storages["tenant_private"]
         self.public = public if public is not None else PublishedR2()
 
-    def publish(self, bundle):
+    def _authorize(self):
         require_operator(self.user)
+
+    def publish(self, bundle):
+        self._authorize()
         with transaction.atomic():
             site = ArtistProfile.objects.get(pk=self.site_id)
             root, public_root = roots(site, bundle)
@@ -127,7 +130,7 @@ class PublicationService:
         activation_attempted = False
         try:
             for row, name, digest, ext in sources:
-                require_operator(self.user)
+                self._authorize()
                 with self.private.open(row.storage_key,"rb") as stream:
                     data = stream.read(row.size_bytes+1)
                 if len(data) != row.size_bytes or sha256(data).hexdigest() != digest:
@@ -136,6 +139,7 @@ class PublicationService:
                     "account_id":str(site.account_id),"site_id":str(site.pk),"sha256":digest}, TYPES[ext])
                 verified_keys.append(public_root+name)
             # The Worker ignores every rendition until the whole bundle is verified.
+            self._authorize()
             activation_attempted = True
             self.public.activate(public_root, site, [name for _, name, _, _ in sources])
             with transaction.atomic():
