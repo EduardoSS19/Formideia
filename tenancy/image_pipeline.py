@@ -101,7 +101,43 @@ def _encode(pixels, extension, **options):
     return Rendition(pixels.width, pixels.height, extension, output.getvalue())
 
 
-def prepare_image(upload):
+# Crop coordinates are integer basis points of the EXIF-oriented, rotated
+# and flipped source. A recipe never changes the original bytes.
+FULL_RECIPE = {"x": 0, "y": 0, "w": 10000, "h": 10000,
+               "rotation": 0, "flipX": False, "flipY": False}
+
+
+def validate_recipe(recipe):
+    if not isinstance(recipe, dict) or set(recipe) != set(FULL_RECIPE):
+        raise ValidationError("Ajustes de imagem inválidos.", code="invalid_recipe")
+    if any(type(recipe[k]) is not int for k in ("x", "y", "w", "h", "rotation")):
+        raise ValidationError("Ajustes de imagem inválidos.", code="invalid_recipe")
+    if any(type(recipe[k]) is not bool for k in ("flipX", "flipY")):
+        raise ValidationError("Ajustes de imagem inválidos.", code="invalid_recipe")
+    x, y, w, h = (recipe[k] for k in ("x", "y", "w", "h"))
+    if (x < 0 or y < 0 or w < 100 or h < 100 or x+w > 10000 or y+h > 10000
+            or recipe["rotation"] not in (0, 90, 180, 270)):
+        raise ValidationError("Recorte fora da imagem.", code="invalid_recipe")
+    return dict(recipe)
+
+
+def apply_recipe(pixels, recipe):
+    recipe = validate_recipe(recipe)
+    if recipe["rotation"]:
+        pixels = pixels.rotate(-recipe["rotation"], expand=True)
+    if recipe["flipX"]:
+        pixels = ImageOps.mirror(pixels)
+    if recipe["flipY"]:
+        pixels = ImageOps.flip(pixels)
+    width, height = pixels.size
+    left = min(width-1, recipe["x"]*width//10000)
+    top = min(height-1, recipe["y"]*height//10000)
+    right = max(left+1, ((recipe["x"]+recipe["w"])*width+9999)//10000)
+    bottom = max(top+1, ((recipe["y"]+recipe["h"])*height+9999)//10000)
+    return pixels.crop((left, top, min(width,right), min(height,bottom)))
+
+
+def prepare_image(upload, *, recipe=None):
     """Accept bounded still images, preserve original bytes and generate variants.
 
     PNG/transparent images use lossless codecs to protect illustration edges.
@@ -122,6 +158,8 @@ def prepare_image(upload):
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
         raise ValidationError("Arquivo de imagem inválido.") from exc
 
+    if recipe is not None:
+        pixels = apply_recipe(pixels, recipe)
     lossless = fmt == "PNG" or pixels.mode == "RGBA"
     renditions = []
     total = len(original)

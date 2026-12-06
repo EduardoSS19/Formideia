@@ -3,7 +3,7 @@ from io import BytesIO, StringIO
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.files.storage import InMemoryStorage
+from django.core.files.storage import InMemoryStorage, storages
 from django.core.management import call_command, CommandError
 from django.test import RequestFactory, TestCase, override_settings
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -12,7 +12,8 @@ from PIL import Image
 from portfolio.models import ArtistProfile, Category, Work
 from portfolio.views import portfolio_data
 from tenancy.image_bundles import TenantImageBundles
-from tenancy.models import ArtistAccount, ArtistMembership, TenantAsset, TenantPublishedWorkCover, TenantWorkCover
+from tenancy.models import ArtistAccount, ArtistMembership, TenantAsset, TenantPublishedWorkCover, TenantWorkCover, TenantImageEdit
+from tenancy.image_pipeline import FULL_RECIPE
 from tenancy.publication import PublicationService
 from tenancy.usage import usage_inventory
 
@@ -222,6 +223,44 @@ class MediaIntegrationTests(TestCase):
         self.assertEqual(ids(self.client.patch(url, {"bundles": []}, content_type="application/json")), [])
         self.assertTrue(storage.exists(b["original_key"]))
         self.assertFalse(TenantPublishedWorkCover.objects.filter(work=work).exists())
+
+    @override_settings(TENANT_MEDIA_UPLOADS_ENABLED=True, STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+        "tenant_private": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+    })
+    def test_crop_preserves_original_and_can_restore_without_new_storage(self):
+        cache.clear()
+        storage = storages["tenant_private"]
+        source = self.bundle(storage)
+        self.client.force_login(self.owner)
+        url = reverse("tenant-media-edit", kwargs={"site_id": self.site.pk, "bundle": source["id"]})
+        self.assertEqual(self.client.get(url).json()["recipe"], FULL_RECIPE)
+        invalid = dict(FULL_RECIPE, x=9999)
+        self.assertEqual(self.client.post(url, invalid, content_type="application/json").status_code, 400)
+        recipe = dict(FULL_RECIPE, rotation=90, w=5000, flipX=True)
+        response = self.client.post(url, recipe, content_type="application/json")
+        self.assertEqual(response.status_code, 201, response.content)
+        item = response.json()
+        self.assertNotEqual(item["id"], source["id"])
+        self.assertEqual({(v["width"], v["height"]) for v in item["variants"]}, {(6, 16)})
+        edit = TenantImageEdit.objects.get()
+        self.assertEqual(edit.source.storage_key, source["original_key"])
+        self.assertEqual(edit.recipe, recipe)
+        with storage.open(edit.original.storage_key, "rb") as derived, storage.open(source["original_key"], "rb") as original:
+            self.assertEqual(derived.read(), original.read())
+        self.assertEqual(TenantAsset.objects.filter(portfolio=self.site).count(), 6)
+        derived_url = reverse("tenant-media-edit", kwargs={"site_id": self.site.pk, "bundle": item["id"]})
+        self.assertEqual(self.client.get(derived_url).json()["source"]["id"], source["id"])
+        self.assertEqual(self.client.post(derived_url, recipe, content_type="application/json").json()["id"], item["id"])
+        self.assertEqual(self.client.post(derived_url, FULL_RECIPE, content_type="application/json").json()["id"], source["id"])
+        self.assertEqual(TenantAsset.objects.filter(portfolio=self.site).count(), 6)
+        other = ArtistProfile.objects.create(account=self.account, name="Outro")
+        self.assertEqual(self.client.get(reverse("tenant-media-edit", kwargs={"site_id": other.pk, "bundle": source["id"]})).status_code, 404)
+        self.client.force_login(self.viewer)
+        self.assertEqual(self.client.post(url, recipe, content_type="application/json").status_code, 403)
+        self.client.force_login(self.outsider)
+        self.assertEqual(self.client.get(url).status_code, 404)
 
     def test_publication_only_variants_and_quota_and_revocation(self):
         private=InMemoryStorage()

@@ -1,11 +1,13 @@
 import {useCallback,useEffect,useRef,useState} from 'react'
 import {useCmsDraftGuard} from './useCmsDraftGuard.js'
+import {CmsImageEditor} from './CmsImageEditor.jsx'
 
 const bytes = n => {
  const unit=n>=1024*1024?'MiB':n>=1024?'KiB':'B'
  return new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(n/(unit==='MiB'?1024*1024:unit==='KiB'?1024:1))+' '+unit
 }
 const errors = {
+ invalid_recipe:'Recorte inválido. Revise os ajustes da imagem.',
  invalid_gallery:'Não foi possível salvar a galeria. Verifique as imagens e o limite de 30 arquivos.',
  media_not_enabled:'A biblioteca está temporariamente indisponível.',
  storage_quota_not_configured:'A cota ainda não foi configurada. Consulte a equipe.',
@@ -86,6 +88,9 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
  const [cover,setCover]=useState(null)
  const [gallery,setGallery]=useState([]),[galleryReady,setGalleryReady]=useState(!galleryEndpoint),[galleryError,setGalleryError]=useState('')
  const [dragged,setDragged]=useState(null)
+ const [editTarget,setEditTarget]=useState(null)
+ const loadEdit=useCallback(id=>request(libraryEndpoint+encodeURIComponent(id)+'/edit/'),[libraryEndpoint])
+ const applyEdit=useCallback((id,recipe)=>request(libraryEndpoint+encodeURIComponent(id)+'/edit/',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(recipe)}),[libraryEndpoint])
  const visibleGallery=galleryEndpoint?gallery:draftGallery
  const [library,setLibrary]=useState(null)
  const [busy,setBusy]=useState(false)
@@ -182,11 +187,33 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
   }finally{setBusy(false);onSavingChange(false)}
  }
  const visibleCover=endpoint?cover:draftCover
+ function openEdit(item,kind){
+  if(busy||!canEdit||!item?.variants?.length)return
+  setError('');setGalleryError('');setEditTarget({item,kind});onSavingChange(true)
+ }
+ function closeEdit(){setEditTarget(null);onSavingChange(false)}
+ async function useEdited(item){
+  try{
+   if(editTarget.kind==='cover'){
+    if(endpoint){
+     const data=await request(endpoint,{method:'PATCH',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify({bundle:item.id})})
+     setCover(data.cover)
+    }else onDraftCoverChange(item)
+   }else{
+    const oldId=editTarget.item.id
+    const next=visibleGallery.map(v=>v.id===oldId?item:v)
+    await persistGallery([...new Map(next.map(v=>[v.id,v])).values()])
+   }
+   setMessage('Ajustes aplicados. O original foi preservado.')
+  }catch(err){setError('Imagem preparada, mas não vinculada. Selecione-a na biblioteca. '+err.message)}
+  finally{closeEdit()}
+ }
+ if(editTarget)return <CmsImageEditor item={editTarget.item} load={loadEdit} apply={applyEdit} onResult={useEdited} onClose={closeEdit}/>
  return <details open={endpoint?undefined:true} className="cms-editor-section cms-cover-section cms-editor-collapsible">
   <summary className="cms-editor-section-heading"><span><h2>Capa privada</h2><p>Selecione uma imagem da biblioteca para preparar a capa da obra.</p></span><span className="cms-editor-collapse-indicator" aria-hidden="true">⌄</span></summary>
   <div className="cms-cover-controls">
    <small>{endpoint?'A capa pública segue a publicação atual.':'Envie ou escolha a capa antes de salvar a obra.'}</small>
-   {visibleCover&&<Thumbnail item={visibleCover} alt="Capa privada selecionada"/>}
+   {visibleCover&&<><Thumbnail item={visibleCover} alt="Capa privada selecionada"/>{canEdit&&<button type="button" className="cms-cover-upload" disabled={busy||!visibleCover.variants?.length} onClick={()=>openEdit(visibleCover,'cover')}>Editar imagem da capa</button>}</>}
    {ready&&!visibleCover&&<p>Nenhuma capa privada selecionada.</p>}
    {error&&<p role="alert">{error}</p>}
    {message&&<p role="status">{message}</p>}
@@ -213,7 +240,7 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
     <div className="cms-media-grid">{visibleGallery.map((item,index)=><article key={item.id} className="cms-media-item" draggable={canEdit&&!busy} onDragStart={event=>{setDragged(index);event.dataTransfer.setData('text/plain',String(index))}} onDragOver={event=>{if(dragged!==null)event.preventDefault()}} onDrop={event=>{event.preventDefault();if(dragged!==null&&!busy)moveGallery(dragged,index);setDragged(null)}} onDragEnd={()=>setDragged(null)}>
       <Thumbnail item={item} alt={'Imagem adicional '+(index+1)}/>
       <small>Imagem {index+1}{visibleCover?.id===item.id?' · também usada como capa':''}</small>
-      {canEdit&&<div className="cms-gallery-item-actions"><button type="button" aria-label={'Mover imagem '+(index+1)+' para trás'} disabled={busy||index===0} onClick={()=>moveGallery(index,index-1)}>←</button><button type="button" aria-label={'Mover imagem '+(index+1)+' para frente'} disabled={busy||index===visibleGallery.length-1} onClick={()=>moveGallery(index,index+1)}>→</button><button type="button" disabled={busy} onClick={()=>changeGallery(visibleGallery.filter(v=>v.id!==item.id))}>Remover da galeria</button></div>}
+      {canEdit&&<div className="cms-gallery-item-actions"><button type="button" disabled={busy||!item.variants?.length} onClick={()=>openEdit(item,'gallery')}>Editar imagem</button><button type="button" aria-label={'Mover imagem '+(index+1)+' para trás'} disabled={busy||index===0} onClick={()=>moveGallery(index,index-1)}>←</button><button type="button" aria-label={'Mover imagem '+(index+1)+' para frente'} disabled={busy||index===visibleGallery.length-1} onClick={()=>moveGallery(index,index+1)}>→</button><button type="button" disabled={busy} onClick={()=>changeGallery(visibleGallery.filter(v=>v.id!==item.id))}>Remover da galeria</button></div>}
     </article>)}</div>
    </section>
   </div>

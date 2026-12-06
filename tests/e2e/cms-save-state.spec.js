@@ -1961,3 +1961,46 @@ test('nova obra recebe imagens adicionais e permite reordenar antes de salvar',a
  await expect(page.getByRole('heading',{name:'Galeria.'})).toBeVisible()
  expect(submitted).toBeTruthy()
 })
+
+test('editor recorta capa antes de salvar a primeira obra',async({page})=>{
+ const source={id:'a'.repeat(32),variants:[{width:80,height:40,format:'png',url:'/api/cms/sites/21/media/library/sample/preview.png'}]}
+ const edited={...source,id:'b'.repeat(32)}
+ const recipe={x:0,y:0,w:10000,h:10000,rotation:0,flipX:false,flipY:false}
+ let applied=false,submitted=false
+ await page.route('**/api/cms/sites/',route=>route.fulfill({json:{sites:[{id:21,name:'Site Alfa',account:'Conta A',role:'owner',domains:[]}]}}))
+ await page.route('**/api/cms/sites/21/overview/',route=>route.fulfill({json:{works:{total:0},categoryOptions:[{id:31,key:'arte',title:'Arte'}],permissions:{canCreateWork:true,canEditWork:true,mediaLibraryEnabled:true}}}))
+ await page.route('**/api/cms/sites/21/works/?*',route=>route.fulfill({json:{results:[],pagination:{total:0}}}))
+ await page.route('**/api/cms/sites/21/media/library/',route=>route.fulfill({json:{results:[source],nextBefore:null}}))
+ await page.route('**/api/cms/sites/21/media/library/sample/preview.png',route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40" fill="blue"/></svg>'}))
+ await page.route('**/api/cms/sites/21/media/library/'+source.id+'/edit/',route=>{
+  if(route.request().method()==='GET')return route.fulfill({json:{source,recipe}})
+  const data=route.request().postDataJSON()
+  expect(data.w).toBe(5000);expect(data.h).toBe(10000);expect(data.flipX).toBe(true)
+  applied=true
+  return route.fulfill({status:201,json:edited})
+ })
+ await page.route('**/api/cms/sites/21/works/create/',route=>{
+  const data=route.request().postDataJSON()
+  expect(data.cover_bundle).toBe(edited.id)
+  expect(data.title).toBe('Recorte')
+  submitted=true
+  return route.fulfill({status:201,json:{...data,id:41,category:{id:31,key:'arte',title:'Arte'},published:false}})
+ })
+ await page.route('**/api/cms/sites/21/works/41/videos/',route=>route.fulfill({json:{results:[]}}))
+ await page.route('**/api/cms/sites/21/works/41/cover/',route=>route.fulfill({json:{cover:edited}}))
+ await page.route('**/api/cms/sites/21/works/41/private-gallery/',route=>route.fulfill({json:{results:[]}}))
+ await page.goto('/painel/?workspace=sites&site=21&view=works')
+ await page.getByRole('button',{name:/Nova obra/}).click()
+ await page.getByLabel('Nome da obra').fill('Recorte')
+ await page.getByRole('button',{name:'Escolher na biblioteca'}).click()
+ await page.getByRole('button',{name:'Usar como capa'}).click()
+ await page.getByRole('button',{name:'Editar imagem da capa'}).click()
+ await page.getByRole('button',{name:'1:1',exact:true}).click()
+ await page.getByRole('button',{name:'Espelhar horizontal'}).click()
+ await page.getByRole('button',{name:'Aplicar ajustes'}).click()
+ await expect(page.getByText('Ajustes aplicados. O original foi preservado.')).toBeVisible()
+ await expect(page.getByLabel('Nome da obra')).toHaveValue('Recorte')
+ await page.getByRole('button',{name:'Salvar obra'}).click()
+ await expect(page.getByRole('heading',{name:'Recorte.'})).toBeVisible()
+ expect(applied&&submitted).toBeTruthy()
+})
