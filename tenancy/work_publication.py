@@ -140,3 +140,20 @@ def bulk_publish_prepared_guard(request, profile):
             TenantPublishedWorkCover.objects.filter(work_id__in=scoped).delete()
             TenantPublishedWorkGalleryImage.objects.filter(work_id__in=scoped).delete()
         return response
+
+
+def assert_unreferenced(profile, bundle):
+    """Conservative: protect even inactive works with published bindings."""
+    from tenancy.models import TenantWorkPublicationJob
+    private_root, _ = roots(profile, bundle)
+    originals = TenantAsset.objects.filter(portfolio=profile, storage_key__startswith=private_root+"original/")
+    if (TenantPublishedWorkCover.objects.filter(original__in=originals).exists()
+            or TenantPublishedWorkGalleryImage.objects.filter(original__in=originals).exists()):
+        raise ValidationError("Conjunto ainda referenciado por obra publicada.")
+    for data in TenantWorkPublicationJob.objects.filter(
+        work__category__portfolio=profile, status__in=("queued", "running"),
+    ).values_list("snapshot", flat=True):
+        if not isinstance(data, dict) or not isinstance(data.get("gallery"), list):
+            raise ValidationError("Solicitação de publicação inválida; revise antes de limpar.")
+        if bundle == data.get("cover") or bundle in data["gallery"]:
+            raise ValidationError("Conjunto reservado por publicação em andamento.")

@@ -13,3 +13,13 @@ Cada obra tem um registro de solicitação, com progresso em conjuntos, não em 
 Falhas e interrupções: não repetir automaticamente operações ambíguas. Uma morte abrupta pode deixar tarefa running e reservas pendentes. Antes de recuperar, confirmar que o processador parou e conciliar inventário, objetos e marcadores no R2. Não editar estados ou apagar reservas sem essa conferência. A recuperação de tarefas abandonadas e a revogação de bundles sem referências ainda precisam de implementação. O Worker pode servir versões de bundles já ativados mesmo se a obra não for publicada; não confundir remoção do portfólio com revogação de URL. Manter o recurso desativado em produção até completar essas garantias e testar.
 
 Nenhuma mudança no site legado quando flags estão desabilitadas.
+
+## Recuperação e limpeza controlada
+
+O processador exige PostgreSQL direto (sem pool em modo transaction) e adquire advisory lock de sessão. Ao iniciar, marca trabalhos abandonados como falhos para conciliação, sem repetir gravações nem liberar cotas. Uma sessão perdida exige reiniciar o processo. O comando de limpeza abaixo é manual, não um coletor automático.
+
+    python manage.py limpar_publicacao_r2 SITE_ID BUNDLE --operator USUARIO
+
+Sem --confirm, apenas verifica referências e informa os registros. Com --confirm, exige exclusividade do processador, não permite remover conjuntos referenciados por nenhuma obra publicada ou tarefa ativa e remove primeiro o marcador público, depois variantes. --reconcile-pending exige --confirm e manutenção: pare outros comandos de publicação e confira que não há escritores antigos ativos antes de usar. Não remove originais. A revogação de URL após despublicar não é automática nesta versão. Não habilitar em produção até validar a manutenção, automação de revogação, recuperação e staging real.
+
+Recortes repetidos com a mesma receita e fonte reaproveitam conjuntos completos no mesmo site. Isto não elimina cópias físicas de originais entre receitas distintas nem garante deduplicação de solicitações simultâneas.
