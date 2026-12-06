@@ -2004,3 +2004,32 @@ test('editor recorta capa antes de salvar a primeira obra',async({page})=>{
  await expect(page.getByRole('heading',{name:'Recorte.'})).toBeVisible()
  expect(applied&&submitted).toBeTruthy()
 })
+
+test('publicação R2 informa fila sem marcar a obra como publicada prematuramente',async({page})=>{
+ let state=null,published=false
+ await page.route('**/api/cms/sites/',route=>route.fulfill({json:{sites:[{id:21,name:'Site Alfa',account:'Conta A',role:'owner',domains:[]}]}}))
+ await page.route('**/api/cms/sites/21/overview/',route=>route.fulfill({json:{works:{total:1},categoryOptions:[{id:31,key:'arte',title:'Arte'}],permissions:{canEditWork:true,publicationQueueEnabled:true}}}))
+ await page.route('**/api/cms/sites/21/works/?*',route=>route.fulfill({json:{results:[{id:41,title:'Obra Alfa',category:{title:'Arte'},published,media:{images:1,gallery:1,videos:0}}],pagination:{total:1}}}))
+ await page.route('**/api/cms/sites/21/works/41/',route=>route.fulfill({json:{id:41,title:'Obra Alfa',category:31,published,position:0}}))
+ await page.route('**/api/cms/sites/21/works/41/videos/',route=>route.fulfill({json:{results:[]}}))
+ await page.route('**/api/cms/sites/21/works/41/publish/',route=>{
+  if(route.request().method()==='POST'){
+   expect(route.request().postDataJSON()).toEqual({published:true})
+   state={status:'queued',total:2,completed:0,error:''}
+   return route.fulfill({status:202,json:{id:41,published,job:state}})
+  }
+  return route.fulfill({json:{id:41,published,job:state}})
+ })
+ await page.goto('/painel/?workspace=sites&site=21&view=works')
+ await page.getByRole('button',{name:/Editar obra/}).click()
+ await page.getByRole('button',{name:'Publicar obra',exact:true}).click()
+ const confirmPublication=page.getByRole('alertdialog',{name:'Publicar obra?'})
+ await expect(confirmPublication).toBeVisible()
+ await confirmPublication.getByRole('button',{name:'Publicar obra',exact:true}).click()
+ await expect(page.getByText('Na fila de publicação')).toBeVisible()
+ await expect(page.getByText('Rascunho',{exact:true})).toBeVisible()
+ await expect(page.getByRole('button',{name:'Publicação em andamento…'})).toBeDisabled()
+ state={status:'succeeded',total:2,completed:2,error:''};published=true
+ await expect(page.getByText('Publicação concluída.')).toBeVisible({timeout:10000})
+ await expect(page.getByRole('button',{name:'Atualizar publicação'})).toBeVisible()
+})

@@ -26,6 +26,8 @@ export function CmsTenantWorks({overview,onChanged,categoriesHref}){
  const [selected,setSelected]=useState(null),[creating,setCreating]=useState(false),[opening,setOpening]=useState(false)
  const [checked,setChecked]=useState([]),[bulkBusy,setBulkBusy]=useState(false)
  const [coverSaving,setCoverSaving]=useState(false)
+ const queueEnabled=Boolean(overview.permissions?.publicationQueueEnabled)
+ const selectedId=selected?.id,jobStatus=selected?.publicationJob?.status
  const refresh=()=>{setVersion(v=>v+1);onChanged?.()}
  useEffect(()=>{const controller=new AbortController();setLoading(true);setError('');setChecked([])
   const timer=setTimeout(()=>api(base+'?'+new URLSearchParams({q:query,category,status,limit:PAGE_SIZE,offset}),'GET',undefined,controller.signal).then(data=>{if(!controller.signal.aborted){setResults(data.results||[]);setPagination(data.pagination||{})}}).catch(err=>{if(!controller.signal.aborted)setError(err.message)}).finally(()=>{if(!controller.signal.aborted)setLoading(false)}),150)
@@ -38,7 +40,23 @@ export function CmsTenantWorks({overview,onChanged,categoriesHref}){
   else{setSelected(current=>({...current,...result,category:result.category.id}));setCreating(false)}
   return result
  }
- const publish=async(id,published)=>{await api(base+id+'/publish/','POST',{published});setSelected(current=>current?.id===id?{...current,published}:current);refresh()}
+ const publish=async(id,published)=>{const result=await api(base+id+'/publish/','POST',{published});setSelected(current=>current?.id===id?{...current,published:result.published??published,publicationJob:result.job??null}:current);refresh()}
+ useEffect(()=>{
+  if(!queueEnabled||!selectedId)return
+  const controller=new AbortController()
+  let timer
+  async function poll(){
+   try{
+    const result=await api(base+selectedId+'/publish/','GET',undefined,controller.signal)
+    if(controller.signal.aborted)return
+    setSelected(current=>current?.id===selectedId?{...current,published:result.published,publicationJob:result.job}:current)
+    if(['queued','running'].includes(result.job?.status))timer=setTimeout(poll,3000)
+    else if(['queued','running'].includes(jobStatus)){setVersion(v=>v+1);onChanged?.()}
+   }catch(err){if(!controller.signal.aborted)timer=setTimeout(poll,6000)}
+  }
+  poll()
+  return()=>{controller.abort();clearTimeout(timer)}
+ },[base,queueEnabled,selectedId,jobStatus,onChanged])
  const loadVideos=useCallback(async id=>(await api(base+id+'/videos/')).results||[],[base])
  const addVideo=useCallback((id,youtubeUrl)=>api(base+id+'/videos/','POST',{youtubeUrl}),[base])
  const updateVideo=useCallback((id,videoId,youtubeUrl)=>api(base+id+'/videos/'+videoId+'/','PATCH',{youtubeUrl}),[base])
@@ -49,7 +67,7 @@ export function CmsTenantWorks({overview,onChanged,categoriesHref}){
   const coverEditor=overview.permissions?.mediaLibraryEnabled
    ? <CmsTenantWorkCover endpoint={selected.id?base+selected.id+'/cover/':null} libraryEndpoint={endpoint('media/library/')} canEdit={canEdit} onSavingChange={setCoverSaving} draftCover={draftCover} onDraftCoverChange={setDraftCover} galleryEndpoint={selected.id?base+selected.id+'/private-gallery/':null} draftGallery={draftGallery} onDraftGalleryChange={setDraftGallery}/>
    : null
-  return <CmsWorkEditor key={selected.id??'new'} work={selected} categories={categories} isNew={creating} readOnly={!canEdit} mediaEnabled={false} coverEditor={coverEditor} coverSaving={coverSaving} draftCoverPending={creating&&Boolean(draftCover||draftGallery.length)} onCreateCategory={canCreateCategory?createCategory:undefined} onCancel={()=>{setDraftCover(null);setDraftGallery([]);setSelected(null);setCreating(false);refresh()}} onSave={save} onPublish={publish} onLoadVideos={loadVideos} onAddVideo={addVideo} onUpdateVideo={updateVideo} onDeleteVideo={deleteVideo} onReorderVideos={reorderVideos}/>
+  return <CmsWorkEditor key={selected.id??'new'} work={selected} categories={categories} isNew={creating} readOnly={!canEdit} mediaEnabled={false} coverEditor={coverEditor} coverSaving={coverSaving} draftCoverPending={creating&&Boolean(draftCover||draftGallery.length)} onCreateCategory={canCreateCategory?createCategory:undefined} onCancel={()=>{setDraftCover(null);setDraftGallery([]);setSelected(null);setCreating(false);refresh()}} onSave={save} onPublish={publish} publicationQueueEnabled={queueEnabled} onLoadVideos={loadVideos} onAddVideo={addVideo} onUpdateVideo={updateVideo} onDeleteVideo={deleteVideo} onReorderVideos={reorderVideos}/>
  }
  return <><section className="cms-library-heading"><div><p className="cms-eyebrow">ACERVO DO SITE</p><h1>Biblioteca<span>.</span></h1><p>Organize as obras deste site, independentemente dos demais.</p></div><div className="cms-library-heading-actions"><span className="cms-total-pill">{pagination.total||0} obras</span>{canCreate&&<button className="cms-primary-button" disabled={(!categories.length&&!canCreateCategory)||opening} onClick={()=>{setDraftCover(null);setDraftGallery([]);setCreating(true);setSelected(blank(categories[0]))}}>+ Nova obra</button>}</div></section>
  {canCreate&&!categories.length&&<div className="cms-library-prerequisite"><p>{canCreateCategory?'Crie a primeira categoria dentro da nova obra.':'Peça a um editor para criar uma categoria.'}</p></div>}

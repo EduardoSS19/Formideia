@@ -117,11 +117,13 @@ function Field({ field, value, categories, onChange, readOnly = false }) {
   )
 }
 
-export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSave, onUploadCover, onLoadGallery, onUploadGalleryImage, onReplaceGalleryImage, onDeleteGalleryImage, onReorderGalleryImages, onLoadVideos, onAddVideo, onUpdateVideo, onDeleteVideo, onReorderVideos, onPreview, onPublish, onDelete, canDelete = false, mediaEnabled = true, coverEditor = null, coverSaving = false, draftCoverPending = false, onCreateCategory, readOnly = false }) {
+export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSave, onUploadCover, onLoadGallery, onUploadGalleryImage, onReplaceGalleryImage, onDeleteGalleryImage, onReorderGalleryImages, onLoadVideos, onAddVideo, onUpdateVideo, onDeleteVideo, onReorderVideos, onPreview, onPublish, onDelete, canDelete = false, mediaEnabled = true, coverEditor = null, coverSaving = false, draftCoverPending = false, onCreateCategory, publicationQueueEnabled = false, readOnly = false }) {
   const { confirm, dialogNode } = useCmsConfirm()
   const [form, setForm] = useState(() => ({ ...work, category: String(work.category ?? '') }))
   const [saving, setSaving] = useState(false)
   const [publishing, setPublishing] = useState(false)
+  const publicationJob=publicationQueueEnabled?work.publicationJob:null
+  const publicationPending=['queued','running'].includes(publicationJob?.status)
   const [dirty, setDirty] = useState(false)
   const [categoryName,setCategoryName]=useState('')
   const [categoryOpen,setCategoryOpen]=useState(false)
@@ -176,12 +178,13 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
     return () => { active = false }
   }, [work.id, onLoadVideos])
 
-  const togglePublication = async () => {
+  const togglePublication = async (forcePublish=false) => {
+    if (publishing || coverSaving || saving || categoryBusy || publicationPending) return
     if (dirty) {
       setError('Salve as alterações da ficha antes de alterar a publicação.')
       return
     }
-    const nextPublished = !work.published
+    const nextPublished = forcePublish===true || !work.published
     const message = nextPublished
       ? 'Publicar esta obra? Ela ficará visível para todas as pessoas no portfólio.'
       : 'Despublicar esta obra? Ela deixará de aparecer no portfólio público.'
@@ -482,12 +485,16 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
         <div className="cms-editor-heading-actions">
           {!isNew && work.id && (mediaEnabled || canDelete) && !readOnly && <button className="cms-editor-cancel" type="button" onClick={deleteWork} disabled={saving || !canDelete} title={!canDelete ? 'Sua conta não tem permissão para excluir obras. Solicite a permissão Excluir obra no Django Admin.' : 'Excluir definitivamente esta obra e seus arquivos vinculados.'}>Excluir obra</button>}
           {!isNew && work.id && onPreview && <button className="cms-cover-upload" type="button" onClick={previewWork} disabled={dirty} title={dirty ? 'Salve as alterações antes de abrir a prévia.' : 'Abrir uma prévia privada desta obra.'}>{dirty ? 'Salve para prévia' : 'Visualizar prévia ↗'}</button>}
-          {!isNew && work.id && !readOnly && <button className="cms-cover-upload" type="button" onClick={togglePublication} disabled={publishing || dirty}>{publishing ? 'Atualizando…' : work.published ? 'Despublicar obra' : 'Publicar obra'}</button>}
+          {!isNew && work.id && !readOnly && <button className="cms-cover-upload" type="button" onClick={()=>togglePublication()} disabled={publishing || dirty || coverSaving || saving || categoryBusy || publicationPending}>{publishing ? 'Atualizando…' : publicationPending ? 'Publicação em andamento…' : work.published ? 'Despublicar obra' : 'Publicar obra'}</button>}
+          {publicationQueueEnabled&&work.published&&!readOnly&&<button type="button" className="cms-cover-upload" disabled={publishing||dirty||coverSaving||saving||categoryBusy||publicationPending} onClick={()=>togglePublication(true)}>Atualizar publicação</button>}
           <div className={'cms-publication-state ' + (work.published ? 'published' : 'draft')} role="status" aria-live="polite"><span className="cms-publication-state-dot" /><span><strong>{work.published ? 'No ar' : 'Rascunho'}</strong><small>{work.published ? 'Esta obra está visível para visitantes no portfólio público.' : 'Esta obra não aparece no portfólio público até ser publicada.'}</small></span></div>
         </div>
       </header>
       {dirty && <div className="cms-save-state pending" role="status" aria-live="polite"><span className="cms-save-state-dot" />Alterações não salvas. Salve a ficha para atualizar a prévia e manter tudo no portfólio.</div>}
 
+      {publicationJob&&publicationPending&&<div className="cms-save-state pending" role="status" aria-live="polite"><strong>{publicationJob.status==='queued'?'Na fila de publicação':'Preparando imagens para publicação'}</strong> · {publicationJob.completed} de {publicationJob.total} imagens. Você pode continuar navegando; a versão anterior permanece no ar até a conclusão.</div>}
+      {publicationJob?.status==='failed'&&<p className="cms-editor-message error" role="alert">{publicationJob.error==='selection_changed'?'As imagens mudaram durante o processamento. Revise a seleção e publique novamente.':publicationJob.error==='storage_quota_exceeded'?'Cota de armazenamento insuficiente.':publicationJob.error==='reconciliation_required'?'Publicação não confirmada. Consulte a equipe antes de repetir.':'A publicação não foi concluída. Revise a seleção e os limites de armazenamento.'} A versão anterior foi mantida.</p>}
+      {publicationJob?.status==='succeeded'&&<p className="cms-editor-message success" role="status">Publicação concluída.</p>}
       {coverEditor}
       {!mediaEnabled && !coverEditor && <p className="cms-field-help">Envio de arquivos ainda indisponível neste espaço. A ficha aceita uma URL de imagem externa e vídeos do YouTube.</p>}
       {mediaEnabled && <><details className="cms-editor-section cms-cover-section cms-editor-collapsible">

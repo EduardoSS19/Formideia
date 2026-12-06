@@ -125,6 +125,9 @@ def bulk_publish_prepared_guard(request, profile):
         if len(works) != len(ids):
             return JsonResponse({"error": "work_selection_mismatch"}, status=400)
         scoped = [work.pk for work in works]
+        from tenancy.models import TenantWorkPublicationJob
+        if TenantWorkPublicationJob.objects.filter(work_id__in=scoped, status__in=("queued", "running")).exists():
+            return JsonResponse({"error": "publication_busy", "message": "Há uma publicação em andamento. Aguarde a conclusão."}, status=409)
         if data["published"] and (
             TenantWorkCover.objects.filter(work_id__in=scoped).exists()
             or TenantWorkGalleryImage.objects.filter(work_id__in=scoped).exists()
