@@ -76,6 +76,7 @@ def site_overview(request, profile, can_change):
             "canEditProfile": can_change, "canEditLayout": can_change,
             "canCreateWork": can_change, "canEditWork": can_change, "canDeleteWork": False,
             "mediaLibraryEnabled": bool(getattr(settings, "TENANT_MEDIA_UPLOADS_ENABLED", False) and "tenant_private" in settings.STORAGES),
+            "publicationQueueEnabled": bool(getattr(settings, "TENANT_PUBLICATION_QUEUE_ENABLED", False) and getattr(settings, "TENANT_WORK_PUBLICATION_ENABLED", False)),
             "canCreateCategory": can_change, "canEditCategory": can_change, "canDeleteCategory": False,
         },
     })
@@ -255,12 +256,17 @@ def site_work_create(request, profile, can_change):
         return JsonResponse({"error": "payload_too_large"}, status=413)
 
 
-@require_http_methods(["POST"])
+@require_http_methods(["GET", "POST"])
 @csrf_protect
 @member_site
 def site_work_publish(request, profile, can_change, work_id):
     from tenancy.work_publication import publication_enabled, publish_prepared_work
+    from tenancy.publication_queue import queue_enabled, publication_request
     try:
+        if queue_enabled():
+            return publication_request(request, profile, work_id)
+        if request.method == "GET":
+            return JsonResponse({"error": "queue_disabled"}, status=404)
         if publication_enabled():
             return publish_prepared_work(request, profile, work_id)
         return work_publish_for_site(request, work_id, work_scope(profile))
