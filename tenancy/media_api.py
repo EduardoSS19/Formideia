@@ -270,6 +270,18 @@ def media_edit(request, profile, can_change, bundle):
         return JsonResponse(item)
     if edit and recipe == edit.recipe:
         return JsonResponse(payload(profile, bundle))
+    # Reuse a verified prior edit of the exact same source and recipe.
+    # Never deduplicate across sites, or return pending/failed bundles.
+    for previous in TenantImageEdit.objects.filter(
+        source=source, recipe=recipe, original__portfolio=profile,
+        original__state=TenantAsset.State.STORED,
+        original__storage_key__startswith=prefix,
+    ).select_related("original").order_by("-pk")[:10]:
+        prior_bundle, _, prior_path = previous.original.storage_key.removeprefix(prefix).partition("/")
+        if BUNDLE.fullmatch(prior_bundle) and prior_path.startswith("original/"):
+            reusable = payload(profile, prior_bundle)
+            if reusable:
+                return JsonResponse(reusable)
     # Share the existing upload throttle with normal uploads.
     try:
         key = f"tenant-media-upload:{profile.account_id}"
