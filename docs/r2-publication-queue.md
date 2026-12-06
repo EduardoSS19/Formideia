@@ -1,0 +1,15 @@
+# Fila de publicação R2
+
+Desabilitada por padrão. Só ativar após migrar banco, configurar R2 privado e público, host Worker e Redis compartilhado para uploads, e validar o fluxo completo em staging. Flags: TENANT_WORK_PUBLICATION_ENABLED=true e TENANT_PUBLICATION_QUEUE_ENABLED=true.
+
+Executar um processo dedicado com o mesmo código e ambiente Django da aplicação:
+
+    python manage.py processar_publicacoes
+
+O processo consulta PostgreSQL a cada 3 segundos quando ocioso. Para teste controlado, usar --once. Não colocar o loop dentro do Gunicorn. Configurar reinício do container sem apagar volumes e acompanhar logs e consumo de recursos.
+
+Cada obra tem um registro de solicitação, com progresso em conjuntos, não em bytes. O pedido HTTP não copia arquivos. O processo revalida autorização e seleção; apenas variantes são copiadas. O estado público só muda após a transação final. Há limite de dez solicitações ativas por conta. Repetir o pedido enquanto ativo não cria nova tarefa.
+
+Falhas e interrupções: não repetir automaticamente operações ambíguas. Uma morte abrupta pode deixar tarefa running e reservas pendentes. Antes de recuperar, confirmar que o processador parou e conciliar inventário, objetos e marcadores no R2. Não editar estados ou apagar reservas sem essa conferência. A recuperação de tarefas abandonadas e a revogação de bundles sem referências ainda precisam de implementação. O Worker pode servir versões de bundles já ativados mesmo se a obra não for publicada; não confundir remoção do portfólio com revogação de URL. Manter o recurso desativado em produção até completar essas garantias e testar.
+
+Nenhuma mudança no site legado quando flags estão desabilitadas.
