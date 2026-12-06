@@ -182,6 +182,47 @@ class MediaIntegrationTests(TestCase):
         self.assertEqual(work.tenant_cover.original.storage_key, bundle["original_key"])
         self.assertFalse(TenantPublishedWorkCover.objects.filter(work=work).exists())
 
+    @override_settings(TENANT_MEDIA_UPLOADS_ENABLED=True, STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+        "tenant_private": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+    })
+    def test_private_gallery_create_reorder_isolation_and_rollback(self):
+        category = Category.objects.create(portfolio=self.site, title="Obras", key="obras")
+        storage = InMemoryStorage()
+        a, b, c = [self.bundle(storage) for _ in range(3)]
+        other = ArtistProfile.objects.create(account=self.account, name="Outro site")
+        foreign = TenantImageBundles(self.owner, other.pk, storage=storage).save_bundle(BytesIO(self.image()))
+        self.client.force_login(self.owner)
+        create = reverse("tenant-work-create", kwargs={"site_id": self.site.pk})
+        data = {"title": "Galeria", "category": category.pk, "position": 0, "dimension_unit": "cm", "currency": "BRL", "cover_bundle": a["id"], "gallery_bundles": [b["id"], foreign["id"]]}
+        self.assertEqual(self.client.post(create, data, content_type="application/json").status_code, 400)
+        self.assertFalse(Work.objects.filter(category=category).exists())
+        data["gallery_bundles"] = [b["id"], c["id"]]
+        response = self.client.post(create, data, content_type="application/json")
+        self.assertEqual(response.status_code, 201, response.content)
+        work = Work.objects.get(pk=response.json()["id"])
+        self.assertFalse(work.is_active)
+        url = reverse("tenant-work-private-gallery", kwargs={"site_id": self.site.pk, "work_id": work.pk})
+        def ids(response):
+            return [item["id"] for item in response.json()["results"]]
+        self.assertEqual(ids(self.client.get(url)), [b["id"], c["id"]])
+        self.assertEqual(ids(self.client.patch(url, {"bundles": [c["id"], b["id"]]}, content_type="application/json")), [c["id"], b["id"]])
+        for invalid in ([foreign["id"]], [b["id"], b["id"]], ["x" * 32], [b["id"]] * 31):
+            self.assertEqual(self.client.patch(url, {"bundles": invalid}, content_type="application/json").status_code, 400)
+        self.assertEqual(ids(self.client.get(url)), [c["id"], b["id"]])
+        self.client.force_login(self.viewer)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(self.client.patch(url, {"bundles": []}, content_type="application/json").status_code, 403)
+        self.client.force_login(self.outsider)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.client.force_login(self.owner)
+        card = self.client.get(f"/api/cms/sites/{self.site.pk}/works/").json()["results"][0]
+        self.assertEqual(card["media"]["gallery"], 2)
+        self.assertEqual(ids(self.client.patch(url, {"bundles": []}, content_type="application/json")), [])
+        self.assertTrue(storage.exists(b["original_key"]))
+        self.assertFalse(TenantPublishedWorkCover.objects.filter(work=work).exists())
+
     def test_publication_only_variants_and_quota_and_revocation(self):
         private=InMemoryStorage()
         public=FakePublished()
