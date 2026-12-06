@@ -1909,3 +1909,26 @@ test('primeira obra cria categoria e escolhe capa sem sair do editor',async({pag
  await expect(page.getByRole('heading',{name:'Primeira obra.'})).toBeVisible()
  expect(createdWork).toBeTruthy()
 })
+
+test('envio múltiplo de mídia é sequencial e mantém os arquivos na biblioteca',async({page})=>{
+ const items=[]
+ let active=0
+ let maxActive=0
+ await page.route('**/api/cms/sites/',route=>route.fulfill({json:{sites:[{id:21,name:'Site Alfa',account:'Conta A',role:'owner',domains:[]}]}}))
+ await page.route('**/api/cms/sites/21/overview/',route=>route.fulfill({json:{works:{total:0},categoryOptions:[],permissions:{canEditWork:true,mediaLibraryEnabled:true}}}))
+ await page.route('**/api/cms/sites/21/media/library/',async route=>{
+  if(route.request().method()==='GET')return route.fulfill({json:{results:items,nextBefore:null,canUpload:true}})
+  active++;maxActive=Math.max(maxActive,active)
+  const item={id:String(items.length+1).repeat(32),variants:[],totalBytes:1024}
+  items.push(item)
+  await route.fulfill({status:201,json:item})
+  active--
+ })
+ await page.goto('/painel/?workspace=sites&site=21&view=media')
+ const input=page.getByLabel('Enviar imagem privada')
+ await input.setInputFiles([{name:'primeira.png',mimeType:'image/png',buffer:Buffer.from('a')},{name:'segunda.png',mimeType:'image/png',buffer:Buffer.from('b')}])
+ await expect(page.getByText('2 de 2 imagens enviadas')).toBeVisible()
+ await expect(page.getByText('2 imagem(ns) armazenada(s).')).toBeVisible()
+ await expect(page.getByText('Imagem privada',{exact:true})).toHaveCount(2)
+ expect(maxActive).toBe(1)
+})
