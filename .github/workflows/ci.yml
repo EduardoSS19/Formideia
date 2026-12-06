@@ -33,6 +33,7 @@ jobs:
       gallery: ${{ steps.filter.outputs.gallery }}
       workflow: ${{ steps.filter.outputs.workflow }}
       media_edge: ${{ steps.filter.outputs.media_edge }}
+      kinghost: ${{ steps.filter.outputs.kinghost }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -102,6 +103,11 @@ jobs:
             workflow:
               - '.github/workflows/**'
               - 'infra/kinghost/**'
+            kinghost:
+              - 'infra/kinghost/**'
+              - '.github/workflows/kinghost-staging.yml'
+              - 'Dockerfile'
+              - '.dockerignore'
 
   workflow-validation:
     name: Validate GitHub Actions workflows
@@ -117,6 +123,23 @@ jobs:
 
       - name: Validate KingHost deployment shell syntax
         run: bash -n infra/kinghost/staging-deploy.sh && bash -n infra/kinghost/staging-ssh.sh
+
+  kinghost-image:
+    name: Build KingHost release image
+    needs: changes
+    if: needs.changes.outputs.kinghost == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the actual release image
+        run: |
+          docker build --progress=plain --label "org.opencontainers.image.revision=$GITHUB_SHA" --tag portfolio-ci:kinghost .
+      - name: Verify bundled application and Django configuration
+        run: |
+          docker run --rm --entrypoint sh -e DEBUG=true -e DJANGO_SECRET_KEY=ci-only-not-a-production-secret portfolio-ci:kinghost -ec 'test -s frontend/dist/index.html && test -d frontend/dist/model-previews && python manage.py check'
 
   media-edge:
     name: Media edge delivery tests
