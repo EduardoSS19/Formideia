@@ -86,7 +86,39 @@ def site_overview(request, profile, can_change):
 def site_works(request, profile, can_change):
     content = PortfolioContent(profile.pk)
     queries = {Work: content.works, WorkImage: content.work_images, WorkVideo: content.work_videos}
-    return works_for_site(request, lambda model: queries[model]())
+    # Import lazily: media_api uses member_site from this module.
+    from tenancy.media_api import enabled, payload
+    from tenancy.models import TenantAsset, TenantWorkCover
+    from tenancy.publication import BUNDLE
+
+    def private_cover_urls(works):
+        if not enabled():
+            return {}
+        prefix = f"sites/{profile.pk}/bundles/"
+        covers = TenantWorkCover.objects.filter(
+            work_id__in=[work.pk for work in works],
+            original__portfolio=profile,
+            original__state=TenantAsset.State.STORED,
+            original__storage_key__startswith=prefix,
+        ).select_related("original")
+        urls = {}
+        bundles = {}
+        for cover in covers:
+            bundle, _, path = cover.original.storage_key.removeprefix(prefix).partition("/")
+            if not BUNDLE.fullmatch(bundle) or not path.startswith("original/"):
+                continue
+            if bundle not in bundles:
+                bundles[bundle] = payload(profile, bundle)
+            item = bundles[bundle]
+            if not item:
+                continue
+            variants = [v for v in item["variants"] if v["format"] in ("jpg", "png", "webp")]
+            if variants:
+                thumb = min(variants, key=lambda v: (max(v["width"], v["height"]), v["format"] != "webp"))
+                urls[cover.work_id] = thumb["url"]
+        return urls
+
+    return works_for_site(request, lambda model: queries[model](), private_cover_urls=private_cover_urls)
 
 
 def profile_payload(profile, can_change):
