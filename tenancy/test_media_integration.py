@@ -12,7 +12,7 @@ from PIL import Image
 from portfolio.models import ArtistProfile, Category, Work
 from portfolio.views import portfolio_data
 from tenancy.image_bundles import TenantImageBundles
-from tenancy.models import ArtistAccount, ArtistMembership, TenantAsset, TenantPublishedWorkCover, TenantWorkCover, TenantImageEdit
+from tenancy.models import ArtistAccount, ArtistMembership, TenantAsset, TenantPublishedWorkCover, TenantWorkCover, TenantImageEdit, TenantWorkGalleryImage, TenantPublishedWorkGalleryImage
 from tenancy.image_pipeline import FULL_RECIPE
 from tenancy.publication import PublicationService
 from tenancy.usage import usage_inventory
@@ -30,7 +30,7 @@ class FakePublished:
         self.active.discard(key)
         self.objects.pop(key,None)
     def activate(self,root,site,names):
-        if {root+name for name in names} != set(self.objects):
+        if {root+name for name in names} != {key for key in self.objects if key.startswith(root)}:
             raise ValueError("incomplete publication")
         self.active.add(root+"_published")
 
@@ -261,6 +261,57 @@ class MediaIntegrationTests(TestCase):
         self.assertEqual(self.client.post(url, recipe, content_type="application/json").status_code, 403)
         self.client.force_login(self.outsider)
         self.assertEqual(self.client.get(url).status_code, 404)
+
+    @override_settings(TENANT_WORK_PUBLICATION_ENABLED=True, TENANT_PUBLIC_MEDIA_HOST="media.example.test")
+    def test_prepared_publication_commits_entire_snapshot_and_retains_old_version(self):
+        category = Category.objects.create(portfolio=self.site, title="Obras", key="obras")
+        work = Work.objects.create(category=category, title="Obra", is_active=False)
+        private, public = InMemoryStorage(), FakePublished()
+        a, b, c = [self.bundle(private) for _ in range(3)]
+        originals = [TenantAsset.objects.get(storage_key=item["original_key"]) for item in (a,b,c)]
+        TenantWorkCover.objects.create(work=work, original=originals[0])
+        TenantWorkGalleryImage.objects.create(work=work, original=originals[1], position=0)
+        TenantWorkGalleryImage.objects.create(work=work, original=originals[2], position=1)
+        service = PublicationService(self.admin,self.site.pk,private=private,public=public)
+        keys_a = service.publish(a["id"])
+        keys_b = service.publish(b["id"])
+        self.client.force_login(self.owner)
+        url = reverse("tenant-work-publish", kwargs={"site_id": self.site.pk, "work_id": work.pk})
+        def publish(value=True):
+            return self.client.post(url, {"published": value}, content_type="application/json")
+        def visible():
+            request = RequestFactory().get("/api/portfolio/")
+            request.tenant_portfolio = self.site
+            return [item for category in json.loads(portfolio_data(request).content)["categorias"] for item in category["obras"]]
+        bulk_url = f"/api/cms/sites/{self.site.pk}/works/bulk-publish/"
+        self.assertEqual(self.client.post(bulk_url, {"ids": [work.pk], "published": True}, content_type="application/json").status_code, 409)
+        self.assertEqual(publish().status_code,409)
+        work.refresh_from_db()
+        self.assertFalse(work.is_active)
+        self.assertFalse(TenantPublishedWorkCover.objects.filter(work=work).exists())
+        self.assertFalse(TenantPublishedWorkGalleryImage.objects.filter(work=work).exists())
+        keys_c = service.publish(c["id"])
+        self.assertEqual(publish().status_code,200)
+        expected = ["https://media.example.test/media/v1/"+next(key for key in keys if key.endswith(".png")) for keys in (keys_a,keys_b,keys_c)]
+        self.assertEqual(visible()[0]["imagens"],expected)
+        self.assertEqual([item["src"] for item in visible()[0]["midias"]],expected)
+        TenantWorkGalleryImage.objects.filter(work=work).delete()
+        self.assertEqual(visible()[0]["imagens"],expected)
+        other = ArtistProfile.objects.create(account=self.account,name="Outro")
+        foreign = TenantImageBundles(self.owner,other.pk,storage=private).save_bundle(BytesIO(self.image()))
+        TenantWorkGalleryImage.objects.create(work=work,original=TenantAsset.objects.get(storage_key=foreign["original_key"]),position=0)
+        self.assertEqual(publish().status_code,409)
+        self.assertEqual(visible()[0]["imagens"],expected)
+        self.client.force_login(self.viewer)
+        self.assertEqual(publish(False).status_code,403)
+        self.client.force_login(self.outsider)
+        self.assertEqual(publish(False).status_code,404)
+        self.client.force_login(self.owner)
+        self.assertEqual(publish(False).status_code,200)
+        self.assertFalse(TenantPublishedWorkCover.objects.filter(work=work).exists())
+        self.assertFalse(TenantPublishedWorkGalleryImage.objects.filter(work=work).exists())
+        self.assertFalse(visible())
+        self.assertTrue(private.exists(a["original_key"]))
 
     def test_publication_only_variants_and_quota_and_revocation(self):
         private=InMemoryStorage()

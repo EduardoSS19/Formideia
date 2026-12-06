@@ -236,6 +236,21 @@ class TenantPublishedWorkCover(models.Model):
     original = models.ForeignKey(TenantAsset, on_delete=models.PROTECT, related_name="published_work_covers")
 
 
+class TenantPublishedWorkGalleryImage(models.Model):
+    """Published snapshot; independent of later private editorial changes."""
+
+    work = models.ForeignKey("portfolio.Work", on_delete=models.CASCADE, related_name="tenant_published_gallery")
+    original = models.ForeignKey(TenantAsset, on_delete=models.PROTECT, related_name="published_work_gallery_images")
+    position = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ("position", "pk")
+        constraints = [
+            models.UniqueConstraint(fields=("work", "original"), name="uniq_tenant_pub_gallery_asset"),
+            models.UniqueConstraint(fields=("work", "position"), name="uniq_tenant_pub_gallery_position"),
+        ]
+
+
 class TenantDeliveryDay(models.Model):
     """Finalized UTC day from a trusted collector; never inferred from GA4."""
     class Channel(models.TextChoices):

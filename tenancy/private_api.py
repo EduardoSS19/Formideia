@@ -259,7 +259,10 @@ def site_work_create(request, profile, can_change):
 @csrf_protect
 @member_site
 def site_work_publish(request, profile, can_change, work_id):
+    from tenancy.work_publication import publication_enabled, publish_prepared_work
     try:
+        if publication_enabled():
+            return publish_prepared_work(request, profile, work_id)
         return work_publish_for_site(request, work_id, work_scope(profile))
     except RequestDataTooBig:
         return JsonResponse({"error": "payload_too_large"}, status=413)
@@ -269,7 +272,10 @@ def site_work_publish(request, profile, can_change, work_id):
 @csrf_protect
 @member_site
 def site_work_bulk_publish(request, profile, can_change):
+    from tenancy.work_publication import publication_enabled, bulk_publish_prepared_guard
     try:
+        if publication_enabled():
+            return bulk_publish_prepared_guard(request, profile)
         return work_bulk_publish_for_site(request, work_scope(profile))
     except RequestDataTooBig:
         return JsonResponse({"error": "payload_too_large"}, status=413)

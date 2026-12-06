@@ -3,7 +3,7 @@ from django.conf import settings
 from django.db.models.functions import Substr
 
 from tenancy.image_pipeline import MAX_RENDITION_BYTES
-from tenancy.models import TenantAsset, TenantPublishedWorkCover
+from tenancy.models import TenantAsset, TenantPublishedWorkCover, TenantPublishedWorkGalleryImage
 from tenancy.publication import BUNDLE, VARIANT
 
 
@@ -34,6 +34,30 @@ def work_cover_urls(profile, works):
     best = stored_cover_variants(profile, set(bundle_by_work.values()))
     return {work_id: f"https://{host}/media/v1/{best[bundle]}"
             for work_id, bundle in bundle_by_work.items() if bundle in best}
+
+
+def work_gallery_urls(profile, works):
+    host = settings.TENANT_PUBLIC_MEDIA_HOST
+    if not host or not profile or not profile.account_id:
+        return {}
+    work_ids = [work.pk for work in works if work.is_active]
+    prefix = f"sites/{profile.pk}/bundles/"
+    selections = TenantPublishedWorkGalleryImage.objects.filter(
+        work_id__in=work_ids, work__category__portfolio=profile,
+        original__portfolio=profile, original__state=TenantAsset.State.STORED,
+        original__storage_key__startswith=prefix,
+    ).values_list("work_id", "original__storage_key").order_by("work_id", "position", "pk")
+    pairs = []
+    for work_id, key in selections:
+        bundle, _, path = key.removeprefix(prefix).partition("/")
+        if BUNDLE.fullmatch(bundle) and path.startswith("original/"):
+            pairs.append((work_id, bundle))
+    best = stored_cover_variants(profile, {bundle for _, bundle in pairs})
+    result = {}
+    for work_id, bundle in pairs:
+        if bundle in best:
+            result.setdefault(work_id, []).append(f"https://{host}/media/v1/{best[bundle]}")
+    return result
 
 
 def stored_cover_variants(profile, bundles):
