@@ -206,6 +206,21 @@ class TenantWorkCover(models.Model):
     original = models.ForeignKey(TenantAsset, on_delete=models.PROTECT, related_name="work_covers")
 
 
+class TenantWorkGalleryImage(models.Model):
+    """Ordered private editorial gallery; never used in public serialization."""
+
+    work = models.ForeignKey("portfolio.Work", on_delete=models.CASCADE, related_name="tenant_gallery")
+    original = models.ForeignKey(TenantAsset, on_delete=models.PROTECT, related_name="work_gallery_images")
+    position = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ("position", "pk")
+        constraints = [
+            models.UniqueConstraint(fields=("work", "original"), name="uniq_tenant_work_gallery_asset"),
+            models.UniqueConstraint(fields=("work", "position"), name="uniq_tenant_work_gallery_position"),
+        ]
+
+
 class TenantPublishedWorkCover(models.Model):
     """Explicit public cover selection, independent of the CMS draft."""
 
