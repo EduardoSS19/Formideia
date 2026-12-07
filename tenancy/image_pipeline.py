@@ -5,9 +5,11 @@ and are generated once from the decoded source, never from another rendition.
 This is not wired to live uploads yet; quota accounting must reserve the entire
 bundle before writing it to R2.
 """
+from contextlib import contextmanager
 from dataclasses import dataclass
 from hashlib import sha256
 from io import BytesIO
+from time import perf_counter, process_time
 
 from django.core.exceptions import ValidationError
 from PIL import Image, ImageCms, ImageOps, UnidentifiedImageError
@@ -137,18 +139,36 @@ def apply_recipe(pixels, recipe):
     return pixels.crop((left, top, min(width,right), min(height,bottom)))
 
 
-def _decode_image(upload):
-    original = upload.read(MAX_SOURCE_BYTES + 1)
+@contextmanager
+def _phase(timings, name):
+    if timings is None:
+        yield
+        return
+    wall, cpu = perf_counter(), process_time()
+    try:
+        yield
+    finally:
+        previous_wall, previous_cpu = timings.get(name, (0.0, 0.0))
+        timings[name] = (previous_wall + perf_counter() - wall, previous_cpu + process_time() - cpu)
+
+
+def _decode_image(upload, *, timings=None):
+    with _phase(timings, "read_memory"):
+        original = upload.read(MAX_SOURCE_BYTES + 1)
     if not original or len(original) > MAX_SOURCE_BYTES:
         raise ValidationError("Imagem vazia ou muito grande.")
     try:
-        with Image.open(BytesIO(original)) as source:
-            fmt = source.format
-            if (fmt not in SOURCE_FORMATS or source.width * source.height > MAX_SOURCE_PIXELS
-                    or getattr(source, "n_frames", 1) != 1):
-                raise ValidationError("Formato, dimensões ou animação não permitidos.")
-            source.load()
-            pixels = _display_pixels(source)
+        with _phase(timings, "decode"):
+            source = Image.open(BytesIO(original))
+        with source:
+            with _phase(timings, "decode"):
+                fmt = source.format
+                if (fmt not in SOURCE_FORMATS or source.width * source.height > MAX_SOURCE_PIXELS
+                        or getattr(source, "n_frames", 1) != 1):
+                    raise ValidationError("Formato, dimensões ou animação não permitidos.")
+                source.load()
+            with _phase(timings, "orient_color"):
+                pixels = _display_pixels(source)
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
         raise ValidationError("Arquivo de imagem inválido.") from exc
 
@@ -162,19 +182,20 @@ def prepare_editor_preview(upload):
     return _encode(pixels, "webp", quality=85, method=4).content
 
 
-def prepare_image(upload, *, recipe=None, compact=False, fast_lossless=False):
+def prepare_image(upload, *, recipe=None, compact=False, fast_lossless=False, timings=None):
     """Accept bounded still images, preserve original bytes and generate variants.
 
     PNG/transparent images use lossless codecs to protect illustration edges.
     Photographic JPEG/WebP input uses high-quality WebP and a JPEG fallback
     without chroma subsampling. All widths are bounded by the source width.
     """
-    original, fmt, pixels = _decode_image(upload)
+    original, fmt, pixels = _decode_image(upload, timings=timings)
 
     if recipe is not None:
         recipe = validate_recipe(recipe)
         if recipe != FULL_RECIPE:
-            pixels = apply_recipe(pixels, recipe)
+            with _phase(timings, "edit"):
+                pixels = apply_recipe(pixels, recipe)
     lossless = fmt == "PNG" or pixels.mode == "RGBA"
     renditions = []
     total = len(original)
@@ -190,15 +211,18 @@ def prepare_image(upload, *, recipe=None, compact=False, fast_lossless=False):
         for edge in edges:
             scale = edge / max_edge
             size = (max(1, round(pixels.width * scale)), max(1, round(pixels.height * scale)))
-            resized = pixels if size == pixels.size else pixels.resize(size, Image.Resampling.LANCZOS)
+            with _phase(timings, "resize"):
+                resized = pixels if size == pixels.size else pixels.resize(size, Image.Resampling.LANCZOS)
             outputs = []
             quality = 92 if edge >= 1920 or edge == max_edge else 88
             if not compact or edge in modern_edges:
-                outputs.append(_encode(resized, "webp", lossless=True, method=2 if fast_lossless else 4) if lossless
-                               else _encode(resized, "webp", quality=quality, method=4))
+                with _phase(timings, "encode_webp"):
+                    outputs.append(_encode(resized, "webp", lossless=True, method=2 if fast_lossless else 4) if lossless
+                                   else _encode(resized, "webp", quality=quality, method=4))
             if not compact or edge == fallback_edge:
-                outputs.append(_encode(resized, "png", compress_level=3 if fast_lossless else 6) if lossless
-                               else _encode(resized, "jpg", quality=quality, subsampling=0, optimize=True))
+                with _phase(timings, "encode_png" if lossless else "encode_jpeg"):
+                    outputs.append(_encode(resized, "png", compress_level=3 if fast_lossless else 6) if lossless
+                                   else _encode(resized, "jpg", quality=quality, subsampling=0, optimize=True))
             for item in outputs:
                 total += item.size_bytes
                 if total > MAX_BUNDLE_BYTES:

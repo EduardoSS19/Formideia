@@ -1,11 +1,13 @@
 from hashlib import sha256
-from io import BytesIO
+from io import BytesIO, StringIO
+from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
+from django.core.management import call_command
 from django.test import SimpleTestCase
 from PIL import Image, PngImagePlugin
 
-from tenancy.image_pipeline import prepare_image
+from tenancy.image_pipeline import FULL_RECIPE, prepare_image
 
 
 class ImagePipelineTests(SimpleTestCase):
@@ -53,6 +55,29 @@ class ImagePipelineTests(SimpleTestCase):
         original = self.source(Image.new("CMYK", (8, 8)), "JPEG")
         with self.assertRaises(ValidationError):
             prepare_image(BytesIO(original))
+
+    def test_profile_preserves_output_and_records_pipeline_phases(self):
+        original = self.source(Image.new("RGBA", (32, 24), (13, 71, 195, 143)), "PNG")
+        recipe = {**FULL_RECIPE, "rotation": 90}
+        timings = {}
+        baseline = prepare_image(BytesIO(original), recipe=recipe)
+        observed = prepare_image(BytesIO(original), recipe=recipe, timings=timings)
+        self.assertEqual(observed, baseline)
+        self.assertEqual(set(timings), {"read_memory", "decode", "orient_color", "edit", "resize", "encode_webp", "encode_png"})
+        self.assertTrue(all(wall >= 0 and cpu >= 0 for wall, cpu in timings.values()))
+
+    def test_synthetic_benchmark_reads_no_db_and_reports_comparison(self):
+        original = self.source(Image.new("RGB", (32, 24), "blue"), "PNG")
+        output = StringIO()
+        with patch("tenancy.management.commands.benchmark_compressao.synthetic_images",
+                   return_value=[("small", original, FULL_RECIPE)]):
+            call_command("benchmark_compressao", synthetic=True, repeats=2, stdout=output)
+        report = output.getvalue()
+        self.assertIn("r2_read_wall_ms=0.0", report)
+        self.assertIn("standard generation_wall_median_ms=", report)
+        self.assertIn("fast generation_wall_median_ms=", report)
+        self.assertIn("encode_webp wall_median_ms=", report)
+        self.assertEqual(report.count("pixels_equal=True"), 2)
 
     def test_invalid_icc_does_not_silently_change_colors(self):
         original = self.source(Image.new("RGB", (8, 8)), "PNG", icc_profile=b"invalid")
