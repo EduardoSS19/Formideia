@@ -2080,3 +2080,28 @@ test('biblioteca privada só revela a galeria depois da resposta de dados',async
  expect(Math.abs(a.y-b.y)).toBeLessThan(4)
  expect(b.x).toBeGreaterThan(a.x)
 })
+
+test('CMS acessível: recupera a lista de sites sem recarregar a página',async({page})=>{
+ let requests=0
+ await page.route('**/api/cms/sites/',route=>{
+  requests++
+  if(requests===1)return route.fulfill({status:503,json:{}})
+  return route.fulfill({json:{sites:[{id:21,name:'Site Alfa',account:'Conta A',role:'owner',domains:[]}]}})
+ })
+ await page.goto('/painel/?workspace=sites')
+ await expect(page.getByRole('alert')).toContainText('Não foi possível acessar este espaço.')
+ await page.getByRole('button',{name:'Tentar novamente'}).click()
+ await expect(page.getByRole('link',{name:/Site Alfa/})).toBeVisible()
+ await expect(page.getByRole('alert')).toHaveCount(0)
+ expect(requests).toBe(2)
+})
+
+test('CMS acessível: link de mídia indisponível não abre a visão geral silenciosamente',async({page})=>{
+ await page.route('**/api/cms/sites/',route=>route.fulfill({json:{sites:[{id:21,name:'Site Alfa',account:'Conta A',role:'owner',domains:[]}]}}))
+ await page.route('**/api/cms/sites/21/overview/',route=>route.fulfill({json:{works:{total:0},permissions:{mediaLibraryEnabled:false}}}))
+ await page.goto('/painel/?workspace=sites&site=21&view=media')
+ await expect(page.getByRole('alert')).toContainText('A biblioteca de mídias não está disponível neste site.')
+ await expect(page.getByRole('heading',{name:'Site Alfa.'})).toHaveCount(0)
+ await page.getByRole('link',{name:'Voltar à visão geral'}).click()
+ await expect(page.getByRole('heading',{name:'Site Alfa.'})).toBeVisible()
+})
