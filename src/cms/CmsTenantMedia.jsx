@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react'
 import {useCmsDraftGuard} from './useCmsDraftGuard.js'
-import {CmsImageEditor} from './CmsImageEditor.jsx'
+import {CmsImageEditor,CmsUploadReview} from './CmsImageEditor.jsx'
 
 const bytes = n => {
  const unit=n>=1024*1024?'MiB':n>=1024?'KiB':'B'
@@ -37,6 +37,12 @@ function Thumbnail({item,alt='Prévia privada da imagem'}){
 // Keep uploads sequential: the existing API accepts one image per request and
 // enforces a shared account rate limit. Never automatically retry ambiguous writes.
 const MAX_BATCH=6
+function reviewFiles(files){
+ const list=Array.from(files||[])
+ if(list.length>MAX_BATCH)throw new Error('Selecione até '+MAX_BATCH+' imagens por vez.')
+ if(list.some(file=>!file.size||file.size>10*1024*1024))throw new Error(errors.image_size_invalid)
+ return list
+}
 function useImageQueue(endpoint){
  const [rows,setRows]=useState([])
  const [running,setRunning]=useState(false)
@@ -48,16 +54,16 @@ function useImageQueue(endpoint){
   const list=Array.from(files)
   if(list.length>MAX_BATCH){setNotice('Selecione até '+MAX_BATCH+' imagens por vez. Nenhum arquivo foi enviado.');return}
   locked.current=true;stop.current=false;setRunning(true);setNotice('')
-  setRows(list.map(file=>({name:file.name,status:'Aguardando'})))
+  setRows(list.map(({file})=>({name:file.name,status:'Aguardando'})))
   const uploaded=[]
   try{
    for(let i=0;i<list.length;i++){
     if(stop.current){change(i,{status:'Não enviado'});continue}
-    const file=list[i]
+    const {file,recipe}=list[i]
     if(!file.size||file.size>10*1024*1024){change(i,{status:'Falhou',error:errors.image_size_invalid});continue}
     change(i,{status:'Enviando e processando…'})
     try{
-     const form=new FormData();form.append('image',file)
+     const form=new FormData();form.append('image',file);form.append('recipe',JSON.stringify(recipe))
      const item=await request(endpoint,{method:'POST',headers:{'X-CSRFToken':csrf()},body:form})
      uploaded.push(item);change(i,{status:'Concluído',item})
     }catch(err){
@@ -65,7 +71,7 @@ function useImageQueue(endpoint){
      // Stop on rate limits, quota conflicts and uncertain writes.
      if(![400,413,415].includes(err.status)||err.code==='storage_quota_exceeded'){
       stop.current=true
-      setNotice('Fila interrompida. Confira a biblioteca antes de reenviar arquivos; um envio sem confirmação pode já ter sido armazenado.')
+      setNotice(err.code==='storage_quota_exceeded'?'Limite de armazenamento da conta atingido. Nenhuma versão deste arquivo foi armazenada.':'Fila interrompida. Confira a biblioteca antes de reenviar arquivos; um envio sem confirmação pode já ter sido armazenado.')
      }
     }
    }
@@ -88,7 +94,7 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
  const [cover,setCover]=useState(null)
  const [gallery,setGallery]=useState([]),[galleryReady,setGalleryReady]=useState(!galleryEndpoint),[galleryError,setGalleryError]=useState('')
  const [dragged,setDragged]=useState(null)
- const [editTarget,setEditTarget]=useState(null)
+ const [editTarget,setEditTarget]=useState(null),[staged,setStaged]=useState(null)
  const loadEdit=useCallback(id=>request(libraryEndpoint+encodeURIComponent(id)+'/edit/'),[libraryEndpoint])
  const applyEdit=useCallback((id,recipe)=>request(libraryEndpoint+encodeURIComponent(id)+'/edit/',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(recipe)}),[libraryEndpoint])
  const visibleGallery=galleryEndpoint?gallery:draftGallery
@@ -97,7 +103,7 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
  const [ready,setReady]=useState(false)
  const [error,setError]=useState('')
  const [message,setMessage]=useState('')
- useCmsDraftGuard(false,busy||queue.running)
+ useCmsDraftGuard(Boolean(staged),busy||queue.running)
 
  useEffect(()=>{
   if(!endpoint){setReady(true);return}
@@ -161,6 +167,11 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
   }catch(err){setError(err.message)}finally{setBusy(false);onSavingChange(false)}
  }
 
+ function prepareUpload(files){
+  if(busy||queue.running||staged||!canEdit)return
+  try{const list=reviewFiles(files);if(list.length){setStaged(list);setError('');onSavingChange(true)}}catch(err){setError(err.message)}
+ }
+ function cancelUpload(){setStaged(null);onSavingChange(false)}
  async function upload(files){
   if(busy||queue.running||!files?.length)return
   setBusy(true);onSavingChange(true);setError('');setMessage('')
@@ -208,6 +219,7 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
   }catch(err){setError('Imagem preparada, mas não vinculada. Selecione-a na biblioteca. '+err.message)}
   finally{closeEdit()}
  }
+ if(staged)return <CmsUploadReview files={staged} onClose={cancelUpload} onConfirm={files=>{setStaged(null);return upload(files)}}/>
  if(editTarget)return <CmsImageEditor item={editTarget.item} load={loadEdit} apply={applyEdit} onResult={useEdited} onClose={closeEdit}/>
  return <details open={endpoint?undefined:true} className="cms-editor-section cms-cover-section cms-editor-collapsible">
   <summary className="cms-editor-section-heading"><span><h2>Capa privada</h2><p>Selecione uma imagem da biblioteca para preparar a capa da obra.</p></span><span className="cms-editor-collapse-indicator" aria-hidden="true">⌄</span></summary>
@@ -218,8 +230,8 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
    {error&&<p role="alert">{error}</p>}
    {message&&<p role="status">{message}</p>}
    <ImageQueueStatus queue={queue} disabled={busy} onChoose={canEdit?item=>save(item.id,item):undefined}/>
-   {ready&&canEdit&&<div onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();if(!busy)upload(Array.from(event.dataTransfer.files||[]))}}>
-    <label className={'cms-cover-upload'+(busy?' disabled':'')}>{busy?'Processando…':'＋ Enviar imagens'}<input type="file" multiple aria-label="Enviar capa privada" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value='';upload(files)}}/></label>
+   {ready&&canEdit&&<div onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();if(!busy)prepareUpload(event.dataTransfer.files)}}>
+    <label className={'cms-cover-upload'+(busy?' disabled':'')}>{busy?'Processando…':'＋ Enviar imagens'}<input type="file" multiple aria-label="Enviar capa privada" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value='';prepareUpload(files)}}/></label>
     <small> ou arraste até 6 imagens. As imagens adicionais entram na galeria privada. </small>
     <button type="button" className="cms-cover-upload" disabled={busy} onClick={()=>library?setLibrary(null):loadLibrary()}>{library?'Fechar biblioteca':'Escolher na biblioteca'}</button>
     {visibleCover&&<button type="button" className="cms-cover-upload" disabled={busy} onClick={()=>save(null)}>Desvincular capa privada</button>}
@@ -250,14 +262,21 @@ export function CmsTenantMedia({site}){
  const endpoint='/api/cms/sites/'+encodeURIComponent(String(site.id))+'/media/library/'
  const queue=useImageQueue(endpoint)
  const [items,setItems]=useState([]),[cursor,setCursor]=useState(null),[canUpload,setCanUpload]=useState(false)
+ const [staged,setStaged]=useState(null),[editTarget,setEditTarget]=useState(null)
+ const loadEdit=useCallback(id=>request(endpoint+encodeURIComponent(id)+'/edit/'),[endpoint])
+ const applyEdit=useCallback((id,recipe)=>request(endpoint+encodeURIComponent(id)+'/edit/',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(recipe)}),[endpoint])
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('')
- useCmsDraftGuard(false,busy)
+ useCmsDraftGuard(Boolean(staged||editTarget),busy)
  const load=useCallback(async (before=null,signal)=>{setLoading(true);setError('');try{
   const data=await request(endpoint+(before?'?before='+encodeURIComponent(before):''),{signal})
   if(signal?.aborted)return
   setItems(current=>before?[...current,...data.results]:data.results);setCursor(data.nextBefore);setCanUpload(data.canUpload)
  }catch(err){if(!signal?.aborted)setError(err.message)}finally{if(!signal?.aborted)setLoading(false)}},[endpoint])
  useEffect(()=>{const controller=new AbortController();load(null,controller.signal);return()=>controller.abort()},[load])
+ function prepareUpload(files){
+  if(!canUpload||busy||loading||queue.running||staged)return
+  try{const list=reviewFiles(files);if(list.length){setError('');setStaged(list)}}catch(err){setError(err.message)}
+ }
  async function upload(files){
   if(!canUpload||busy||loading||queue.running||!files?.length)return
   setBusy(true);setError('');setMessage('')
@@ -266,10 +285,12 @@ export function CmsTenantMedia({site}){
    await load()
   })}finally{setBusy(false)}
  }
- return <section><header className="cms-media-heading" onDragOver={event=>{if(canUpload)event.preventDefault()}} onDrop={event=>{if(canUpload){event.preventDefault();upload(Array.from(event.dataTransfer.files||[]))}}}><div><p className="cms-eyebrow">ACERVO PRIVADO</p><h1>Mídias<span>.</span></h1><p>Originais preservados e versões otimizadas. Os arquivos desta biblioteca não são publicados automaticamente.</p></div>{canUpload&&<label className={'cms-cover-upload'+(busy?' disabled':'')}>{busy?'Processando…':'＋ Enviar imagens'}<input type="file" multiple aria-label="Enviar imagem privada" accept="image/jpeg,image/png,image/webp" onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value='';upload(files)}} disabled={busy||loading}/></label>}</header>
+ if(staged)return <CmsUploadReview files={staged} onClose={()=>setStaged(null)} onConfirm={files=>{setStaged(null);return upload(files)}}/>
+ if(editTarget)return <CmsImageEditor item={editTarget} load={loadEdit} apply={applyEdit} onClose={()=>setEditTarget(null)} onResult={async()=>{setEditTarget(null);setMessage('Versão privada preparada. O original foi preservado.');await load()}}/>
+ return <section><header className="cms-media-heading" onDragOver={event=>{if(canUpload)event.preventDefault()}} onDrop={event=>{if(canUpload){event.preventDefault();prepareUpload(event.dataTransfer.files)}}}><div><p className="cms-eyebrow">ACERVO PRIVADO</p><h1>Mídias<span>.</span></h1><p>Originais preservados e versões otimizadas. Os arquivos desta biblioteca não são publicados automaticamente.</p></div>{canUpload&&<label className={'cms-cover-upload'+(busy?' disabled':'')}>{busy?'Processando…':'＋ Enviar imagens'}<input type="file" multiple aria-label="Enviar imagem privada" accept="image/jpeg,image/png,image/webp" onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value='';prepareUpload(files)}} disabled={busy||loading}/></label>}</header>
  {error&&<p className="cms-media-message error" role="alert">{error}</p>}{message&&<p className="cms-media-message" role="status">{message}</p>}
  <ImageQueueStatus queue={queue}/>
  {loading&&<p role="status">Carregando biblioteca…</p>}{!loading&&!items.length&&!error&&<div className="cms-media-empty">Nenhuma mídia privada neste site.</div>}
- <div className="cms-media-grid">{items.map(item=><article key={item.id} className="cms-media-item"><Thumbnail item={item}/><div className="cms-media-info"><strong>Imagem privada</strong><small>{item.variants.length} versões · {bytes(item.totalBytes)} no total</small><span className="cms-media-kind">Original preservado</span></div><details><summary>Versões otimizadas</summary>{item.variants.map(v=><small key={v.url} style={{display:'block'}}>{v.width} × {v.height} · {v.format.toUpperCase()}</small>)}</details></article>)}</div>
+ <div className="cms-media-grid">{items.map(item=><article key={item.id} className="cms-media-item"><Thumbnail item={item}/><div className="cms-media-info"><strong>Imagem privada</strong><small>{item.variants.length} versões · {bytes(item.totalBytes)} no total</small><span className="cms-media-kind">Original preservado</span></div>{canUpload&&<button type="button" className="cms-cover-upload" disabled={busy||loading||!item.variants?.length} onClick={()=>setEditTarget(item)}>Editar imagem</button>}<details><summary>Versões otimizadas</summary>{item.variants.map(v=><small key={v.url} style={{display:'block'}}>{v.width} × {v.height} · {v.format.toUpperCase()}</small>)}</details></article>)}</div>
  {cursor&&<button className="cms-primary-button" disabled={loading||busy} onClick={()=>load(cursor)}>Carregar mais</button>}</section>
 }
