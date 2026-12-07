@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 
 import dj_database_url
+from config.client_ip import parse_trusted_proxy_ips
 from config.r2_settings import tenant_r2_storage, published_r2_config, public_media_host
 from django.core.exceptions import ImproperlyConfigured
 
@@ -165,6 +166,7 @@ if TENANT_MEDIA_UPLOADS_ENABLED and not DEBUG and not os.environ.get("REDIS_URL"
     raise ImproperlyConfigured("Shared Redis is required for production media upload limits.")
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+TRUSTED_CLIENT_IP_PROXIES = parse_trusted_proxy_ips(os.environ.get("TRUSTED_CLIENT_IP_PROXIES", ""))
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_SSL_REDIRECT = (
     not DEBUG and os.environ.get("SECURE_SSL_REDIRECT", "true").lower() == "true"
