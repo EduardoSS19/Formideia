@@ -2188,3 +2188,69 @@ test('CMS acessível: entrada direta em páginas preserva a intenção e oferece
  await expect(page.getByRole('dialog',{name:'Como você quer criar seu site?'})).toBeVisible()
  expect(writes).toEqual([])
 })
+
+async function mockCanvasInteractionEditor(page){
+ await mockDashboard(page)
+ let writes=0
+ const schema={version:1,engine:'modular',pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'intro',type:'rich-text',settings:{title:'Introdução',body:'Texto inicial'}},{id:'contato',type:'contact',settings:{title:'Contato'}},{id:'final',type:'rich-text',settings:{title:'Final',body:'Texto final'}}]}]}
+ await page.route('**/api/cms/layout/',route=>{
+  if(route.request().method()!=='GET')writes++
+  return route.fulfill({json:{settings:{page_schema:schema},permissions:{canChange:true}}})
+ })
+ await page.route('**/api/portfolio/',route=>route.fulfill({json:{categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Meu site'},layout:{page_schema:schema}}}))
+ await page.goto('/painel',{waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+ return {frame:page.frameLocator('iframe[title^="Prévia completa do portfólio"]'),writes:()=>writes}
+}
+
+test('CMS acessível: seleção e ações rápidas distinguem limites e Escape fecha apenas a ferramenta ativa',async({page})=>{
+ const {frame,writes}=await mockCanvasInteractionEditor(page)
+ const select=frame.getByLabel('Selecionar seção')
+ await select.selectOption('intro')
+ const outline=frame.locator('.visual-editor-outline.is-selected[data-section-id="intro"]')
+ await expect(outline).toBeVisible()
+ await expect(outline.locator('.visual-outline-label')).toHaveAttribute('aria-pressed','true')
+ await outline.getByRole('button',{name:'Ações rápidas',exact:true}).click()
+ const menu=frame.getByRole('group',{name:'Ações rápidas da seção'})
+ await expect(menu).toBeVisible()
+ await expect(menu.getByRole('button',{name:/Mover acima/})).toBeDisabled()
+ await expect(menu.getByRole('button',{name:/Mover abaixo/})).toBeEnabled()
+ await expect.poll(()=>menu.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1})).toBe(true)
+ await menu.getByRole('button',{name:/Mover abaixo/}).press('Escape')
+ await expect(menu).toHaveCount(0)
+ await expect(frame.getByRole('complementary',{name:'Design da seção'})).toBeVisible()
+ await select.selectOption('final')
+ await frame.locator('.visual-editor-outline.is-selected').getByRole('button',{name:'Ações rápidas',exact:true}).click()
+ await expect(menu.getByRole('button',{name:/Mover abaixo/})).toBeDisabled()
+ await menu.getByRole('button',{name:/Mover acima/}).press('Escape')
+ await frame.locator('.visual-editor-outline.is-selected').getByRole('button',{name:'Ações rápidas',exact:true}).press('Escape')
+ await expect(frame.getByRole('complementary',{name:'Design da seção'})).toHaveCount(0)
+ await expect(frame.locator('.visual-editor-outline.is-selected')).toHaveCount(0)
+ await expect(page.getByRole('dialog',{name:'Editor em foco'})).toBeVisible()
+ expect(writes()).toBe(0)
+})
+
+test('arraste visual usa o destino atual e ignora soltura fora das seções',async({page})=>{
+ const {frame,writes}=await mockCanvasInteractionEditor(page)
+ const select=frame.getByLabel('Selecionar seção')
+ await select.selectOption('intro')
+ const handle=frame.getByRole('button',{name:'Arrastar seção',exact:true})
+ await expect(handle).toBeVisible()
+ await handle.evaluate(el=>{
+  const transfer=new DataTransfer()
+  el.dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true,dataTransfer:transfer}))
+  const target=document.getElementById('contato'),r=target.getBoundingClientRect()
+  target.dispatchEvent(new DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer:transfer,clientY:r.bottom-1}))
+  document.body.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:transfer}))
+ })
+ await expect(frame.locator('#intro + #contato')).toHaveCount(1)
+ await expect(frame.locator('.visual-drop-line')).toHaveCount(0)
+ await handle.evaluate(el=>{
+  const transfer=new DataTransfer()
+  el.dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true,dataTransfer:transfer}))
+  const target=document.getElementById('final'),r=target.getBoundingClientRect()
+  target.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:transfer,clientY:r.bottom-1}))
+ })
+ await expect(frame.locator('#final + #intro')).toHaveCount(1)
+ expect(writes()).toBe(0)
+})
