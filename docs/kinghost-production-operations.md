@@ -21,3 +21,11 @@ A produção KingHost é separada do staging. A instalação manual de produçã
 6. Registrar SHA, backup e resultado. Manter aprovação separada da permissão de deploy de staging. Desativar o Railway somente depois de confirmar DNS, ausência de gravações divergentes e independência operacional.
 
 Este documento não ativa flags, não altera DNS e não instala scripts na VPS.
+
+## Primeira implementação: promoção manual na VPS
+
+O script `infra/kinghost/production-promote.sh` é uma fundação ainda não instalada. Instalar somente a versão revisada, root:root 0750, fora de checkout mutável. Executar como root com o SHA completo explicitamente aprovado. Usa lock compartilhado com o receiver de staging, exige a imagem exata em execução e saudável, rejeita migrações pendentes, volumes web e topologias inesperadas. Requer o serviço de backup externo já configurado e uma cópia verificada nova do banco ativo. Não chama setup_admin nem restaura dados automaticamente.
+
+O override de produção deve ser JSON e conter um comando Gunicorn explícito (não shell). Se o ambiente real divergir, não contornar o teste: revisar a composição sem imprimir segredos. O script mantém cópias root-only da configuração original e de rollback, registra a promoção e bloqueia novas execuções se houver interrupção. A verificação de saúde usa o Nginx e o HTTPS locais para evitar cache ou DNS antigo. Não inclui worker nem mudanças de schema; essas evoluções precisarão de procedimento próprio.
+
+Antes da primeira execução real: ensaiar em ambiente isolado com a mesma topologia, validar backup externo, falha de health e rollback. Verificar espaço em disco e capacidade. A execução recria web e pode causar uma breve interrupção; escolher janela aprovada. Para a futura integração GitHub Actions, usar identidade SSH separada de staging, forced command de allowlist (somente promoção de SHA), sem shell interativo, sem acesso Docker direto e sem encaminhamento, chaves em secrets de ambiente e verificação de host. Exigir aprovação explícita; não instalar a identidade ou conceder acesso root genérico. O script ainda não inclui esse receiver nem workflow.
