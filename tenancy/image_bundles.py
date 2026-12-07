@@ -5,6 +5,7 @@ whole reservation for reconciliation. Keys carry hashes and use explicit site
 namespaces; never share an object's storage quota across unrelated accounts.
 """
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from time import perf_counter
 from hashlib import sha256
 from uuid import uuid4
@@ -43,6 +44,14 @@ def _verify_object(backend, key, expected):
         raise ValidationError("Integridade do objeto não confere.")
 
 
+def _put_pair(backend, pair):
+    # No ORM access from threads. The caller checks membership before and
+    # after each bounded batch; any uncertain result fails the whole bundle.
+    key, data = pair
+    if backend.put_verified_bundle_object(key, data) != key:
+        raise ValidationError("O armazenamento alterou a chave reservada.")
+
+
 class TenantImageBundles(TenantMediaStorage):
     def save_bundle(self, upload, *, require_quota=False, recipe=None, source=None):
         self._authorize(write=True)
@@ -55,7 +64,8 @@ class TenantImageBundles(TenantMediaStorage):
                 raise PermissionDenied("Invalid source.")
         started = perf_counter()
         compact = getattr(settings, "TENANT_MEDIA_COMPACT_VARIANTS", False)
-        bundle = prepare_image(upload, recipe=recipe, compact=compact)
+        fast_lossless = getattr(settings, "TENANT_MEDIA_FAST_LOSSLESS", False)
+        bundle = prepare_image(upload, recipe=recipe, compact=compact, fast_lossless=fast_lossless)
         prepared = perf_counter()
         if source is not None and (source.size_bytes != len(bundle.original) or source.storage_key.rsplit('/', 1)[-1].split('.')[0] != bundle.original_sha256):
             raise ValidationError("Integridade do original não confere.")
@@ -98,19 +108,32 @@ class TenantImageBundles(TenantMediaStorage):
         reserved = perf_counter()
         write_seconds = verify_seconds = 0.0
         fast = getattr(settings, "TENANT_R2_VERIFIED_PUT", False) and isinstance(backend, PrivateR2Storage)
+        parallel = fast and getattr(settings, "TENANT_R2_PARALLEL_PUT", False)
         try:
-            for key, data in objects:
+            if parallel:
+                # At most two in-flight PUTs per active request. Initialize
+                # the shared boto3 client on the request thread first.
                 self._authorize(write=True)
-                before = perf_counter()
-                stored = (backend.put_verified_bundle_object(key, data) if fast
-                          else backend.save(key, ContentFile(data)))
-                write_seconds += perf_counter() - before
-                if stored != key:
-                    raise ValidationError("O armazenamento alterou a chave reservada.")
-                if not fast:
+                backend.verified_client
+                with ThreadPoolExecutor(max_workers=2) as executor:
+                    for offset in range(0, len(objects), 2):
+                        self._authorize(write=True)
+                        before = perf_counter()
+                        list(executor.map(lambda pair: _put_pair(backend, pair), objects[offset:offset+2]))
+                        write_seconds += perf_counter() - before
+            else:
+                for key, data in objects:
+                    self._authorize(write=True)
                     before = perf_counter()
-                    _verify_object(backend, key, data)
-                    verify_seconds += perf_counter() - before
+                    stored = (backend.put_verified_bundle_object(key, data) if fast
+                              else backend.save(key, ContentFile(data)))
+                    write_seconds += perf_counter() - before
+                    if stored != key:
+                        raise ValidationError("O armazenamento alterou a chave reservada.")
+                    if not fast:
+                        before = perf_counter()
+                        _verify_object(backend, key, data)
+                        verify_seconds += perf_counter() - before
             self._authorize(write=True)
             with transaction.atomic():
                 updated = rows.filter(state=TenantAsset.State.PENDING).update(state=TenantAsset.State.STORED)
@@ -119,10 +142,10 @@ class TenantImageBundles(TenantMediaStorage):
         except Exception:
             rows.update(state=TenantAsset.State.FAILED)
             raise
-        logger.info("media_bundle_complete objects=%d bytes=%d prepare_ms=%.0f reserve_ms=%.0f write_ms=%.0f verify_ms=%.0f total_ms=%.0f verified_put=%s compact=%s",
+        logger.info("media_bundle_complete objects=%d bytes=%d prepare_ms=%.0f reserve_ms=%.0f write_ms=%.0f verify_ms=%.0f total_ms=%.0f verified_put=%s compact=%s parallel_put=%s fast_lossless=%s",
                     len(objects), bundle.total_bytes, (prepared-started)*1000,
                     (reserved-prepared)*1000, write_seconds*1000, verify_seconds*1000,
-                    (perf_counter()-started)*1000, fast, compact)
+                    (perf_counter()-started)*1000, fast, compact, parallel, fast_lossless)
         # Internal metadata only. Never send original keys or signed URLs to
         # the public frontend. A separate delivery boundary is required.
         return {"id": bundle_id, "original_key": original_key,
