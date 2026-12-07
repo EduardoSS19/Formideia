@@ -102,6 +102,14 @@ def payload(profile, bundle):
 MAX_GALLERY_IMAGES = 30
 
 
+def cover_payload(profile, work):
+    prefix = f"sites/{profile.pk}/bundles/"
+    key = TenantWorkCover.objects.filter(work=work, original__portfolio=profile,
+        original__storage_key__startswith=prefix).values_list("original__storage_key", flat=True).first()
+    bundle = key.removeprefix(prefix).partition("/")[0] if key else ""
+    return payload(profile, bundle) if BUNDLE.fullmatch(bundle) else None
+
+
 def gallery_payload(profile, work):
     prefix = f"sites/{profile.pk}/bundles/"
     result = []
@@ -154,22 +162,38 @@ def work_gallery(request, profile, can_change, work_id):
         return JsonResponse({"error": "media_not_enabled"}, status=503)
     works = PortfolioContent(profile.pk).works()
     if request.method == "GET":
-        work = works.filter(pk=work_id).first()
-        if not work:
-            return JsonResponse({"error": "not_found"}, status=404)
-        return JsonResponse({"results": gallery_payload(profile, work)})
+        with transaction.atomic():
+            work = works.select_for_update(of=("self",)).filter(pk=work_id).first()
+            if not work:
+                return JsonResponse({"error": "not_found"}, status=404)
+            return JsonResponse({"results": gallery_payload(profile, work), "cover": cover_payload(profile, work)})
     try:
         if request.content_type != "application/json" or len(request.body) > 4096:
             raise ValueError
         data = json.loads(request.body)
-        if not isinstance(data, dict) or set(data) != {"bundles"}:
+        if not isinstance(data, dict) or set(data) not in ({"bundles"}, {"bundles", "primary"}):
+            raise ValueError
+        unified = "primary" in data
+        primary = data.get("primary")
+        if unified and (not isinstance(data["bundles"], list) or (primary is not None and
+                (not isinstance(primary, str) or not BUNDLE.fullmatch(primary) or primary in data["bundles"]))):
             raise ValueError
         with transaction.atomic():
             work = works.select_for_update(of=("self",)).filter(pk=work_id).first()
             if not work:
                 return JsonResponse({"error": "not_found"}, status=404)
             items = replace_work_gallery(profile, work, data["bundles"])
-        return JsonResponse({"results": items})
+            if unified:
+                if primary is None:
+                    TenantWorkCover.objects.filter(work=work).delete()
+                else:
+                    original = TenantAsset.objects.select_for_update().filter(
+                        portfolio=profile, storage_key__startswith=f"sites/{profile.pk}/bundles/{primary}/original/",
+                        state=TenantAsset.State.STORED).first()
+                    if not original or not payload(profile, primary):
+                        raise ValidationError("Imagem principal indisponível.")
+                    TenantWorkCover.objects.update_or_create(work=work, defaults={"original": original})
+            return JsonResponse({"results": items, "cover": cover_payload(profile, work)})
     except (ValueError, ValidationError, RequestDataTooBig):
         return JsonResponse({"error": "invalid_gallery"}, status=400)
 
