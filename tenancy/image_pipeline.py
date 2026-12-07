@@ -137,13 +137,7 @@ def apply_recipe(pixels, recipe):
     return pixels.crop((left, top, min(width,right), min(height,bottom)))
 
 
-def prepare_image(upload, *, recipe=None):
-    """Accept bounded still images, preserve original bytes and generate variants.
-
-    PNG/transparent images use lossless codecs to protect illustration edges.
-    Photographic JPEG/WebP input uses high-quality WebP and a JPEG fallback
-    without chroma subsampling. All widths are bounded by the source width.
-    """
+def _decode_image(upload):
     original = upload.read(MAX_SOURCE_BYTES + 1)
     if not original or len(original) > MAX_SOURCE_BYTES:
         raise ValidationError("Imagem vazia ou muito grande.")
@@ -157,6 +151,25 @@ def prepare_image(upload, *, recipe=None):
             pixels = _display_pixels(source)
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
         raise ValidationError("Arquivo de imagem inválido.") from exc
+
+    return original, fmt, pixels
+
+
+def prepare_editor_preview(upload):
+    """Bounded, metadata-free private preview, generated without storing a rendition."""
+    _, _, pixels = _decode_image(upload)
+    pixels.thumbnail((1280, 1280), Image.Resampling.LANCZOS)
+    return _encode(pixels, "webp", quality=85, method=4).content
+
+
+def prepare_image(upload, *, recipe=None):
+    """Accept bounded still images, preserve original bytes and generate variants.
+
+    PNG/transparent images use lossless codecs to protect illustration edges.
+    Photographic JPEG/WebP input uses high-quality WebP and a JPEG fallback
+    without chroma subsampling. All widths are bounded by the source width.
+    """
+    original, fmt, pixels = _decode_image(upload)
 
     if recipe is not None:
         pixels = apply_recipe(pixels, recipe)

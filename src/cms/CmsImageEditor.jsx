@@ -1,116 +1,136 @@
 import {useEffect,useRef,useState} from 'react'
 import {useCmsDraftGuard} from './useCmsDraftGuard.js'
+import './cms-image-editor.css'
 
-const full={x:0,y:0,w:10000,h:10000,rotation:0,flipX:false,flipY:false}
-const clamp=(value,min,max)=>Math.max(min,Math.min(max,value))
-const position=(recipe,w,h)=>({...recipe,w,h,x:clamp(Math.round(recipe.x+(recipe.w-w)/2),0,10000-w),y:clamp(Math.round(recipe.y+(recipe.h-h)/2),0,10000-h)})
+export const FULL_RECIPE={x:0,y:0,w:10000,h:10000,rotation:0,flipX:false,flipY:false}
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
+const position=(r,w,h)=>({...r,w,h,x:clamp(Math.round(r.x+(r.w-w)/2),0,10000-w),y:clamp(Math.round(r.y+(r.h-h)/2),0,10000-h)})
 const largest=item=>[...(item?.variants||[])].filter(v=>['jpg','png','webp'].includes(v.format)).sort((a,b)=>Math.max(b.width,b.height)-Math.max(a.width,a.height))[0]
+const presets=[['Livre',null],['1:1',1],['4:5',4/5],['3:2',3/2],['16:9',16/9],['9:16',9/16]]
+const corners=['nw','ne','sw','se']
+function hitCorner(x,y,r,b){
+ return corners.find(c=>Math.abs(x-(r.x+(c.endsWith('e')?r.w:0)))<=24*10000/b.width&&Math.abs(y-(r.y+(c.startsWith('s')?r.h:0)))<=24*10000/b.height)
+}
+function resized(r,corner,dx,dy,locked){
+ const west=corner.endsWith('w'),north=corner.startsWith('n')
+ const anchorX=west?r.x+r.w:r.x,anchorY=north?r.y+r.h:r.y
+ const maxW=west?anchorX:10000-anchorX,maxH=north?anchorY:10000-anchorY
+ let w=clamp(r.w+(west?-dx:dx),100,maxW),h=clamp(r.h+(north?-dy:dy),100,maxH)
+ if(locked){const scale=clamp(Math.abs(w/r.w-1)>Math.abs(h/r.h-1)?w/r.w:h/r.h,Math.max(100/r.w,100/r.h),Math.min(maxW/r.w,maxH/r.h));w=clamp(Math.round(r.w*scale),100,maxW);h=clamp(Math.round(r.h*scale),100,maxH)}
+ return {...r,x:west?anchorX-w:anchorX,y:north?anchorY-h:anchorY,w,h}
+}
 
-export function CmsImageEditor({item,load,apply,onResult,onClose}){
- const [recipe,setRecipe]=useState(full),[source,setSource]=useState(null),[image,setImage]=useState(null)
- const [busy,setBusy]=useState(false),[error,setError]=useState(''),[original,setOriginal]=useState(false)
- const canvas=useRef(null),drag=useRef(null),active=useRef(false)
+export function CmsImageEditor({item,load,apply,onResult,onClose,localFile,initialRecipe=FULL_RECIPE,step,total,onPrevious}){
+ const [recipe,setRecipe]=useState(initialRecipe),[url,setUrl]=useState(''),[image,setImage]=useState(null)
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[mode,setMode]=useState('crop'),[preset,setPreset]=useState('Livre')
+ const [bounds,setBounds]=useState({width:1,height:1})
+ const canvas=useRef(null),dialog=useRef(null),stage=useRef(null),drag=useRef(null),active=useRef(false)
  useCmsDraftGuard(true,busy)
  useEffect(()=>{
-  let live=true
-  load(item.id).then(data=>{if(live){setSource(data.source);setRecipe(data.recipe)}}).catch(err=>{if(live)setError(err.message)})
-  return()=>{live=false}
- },[item.id,load])
+  const node=dialog.current
+  node.showModal()
+  return()=>{if(node.open)node.close()}
+ },[])
  useEffect(()=>{
-  if(!source)return
-  const variant=largest(source)
-  if(!variant){setError('Prévia indisponível.');return}
+  const node=stage.current
+  const observer=new ResizeObserver(([entry])=>setBounds({width:entry.contentRect.width,height:entry.contentRect.height}))
+  observer.observe(node);return()=>observer.disconnect()
+ },[])
+ useEffect(()=>{
+  let live=true
+  if(localFile){const objectUrl=URL.createObjectURL(localFile);setUrl(objectUrl);return()=>URL.revokeObjectURL(objectUrl)}
+  load(item.id).then(data=>{if(live){setRecipe(data.recipe);const next=data.sourcePreviewUrl||largest(data.source)?.url;if(!next)throw new Error('Prévia indisponível.');setUrl(next)}}).catch(err=>{if(live)setError(err.message)})
+  return()=>{live=false}
+ },[item?.id,localFile,load])
+ useEffect(()=>{
+  if(!url)return
   let live=true
   const img=new Image()
-  img.onload=()=>{if(live)setImage(img)}
+  img.onload=()=>{if(live){if(img.naturalWidth*img.naturalHeight>20000000){setError('A imagem excede 20 megapixels.');return}setImage(img)}}
   img.onerror=()=>{if(live)setError('Não foi possível carregar a imagem.')}
-  img.src=variant.url
+  img.src=url
   return()=>{live=false}
- },[source])
- const current=original?full:recipe
+ },[url])
+ const current=mode==='original'?FULL_RECIPE:recipe
  const rotated=current.rotation%180!==0
  const naturalW=image?(rotated?image.naturalHeight:image.naturalWidth):1
  const naturalH=image?(rotated?image.naturalWidth:image.naturalHeight):1
+ const final=mode==='result'
+ const outputW=naturalW*(final?recipe.w/10000:1),outputH=naturalH*(final?recipe.h/10000:1)
+ const fit=Math.max(.01,Math.min(bounds.width/outputW,bounds.height/outputH))
+ const displayW=Math.max(1,Math.floor(outputW*fit)),displayH=Math.max(1,Math.floor(outputH*fit))
  useEffect(()=>{
   if(!image||!canvas.current)return
   const node=canvas.current,ctx=node.getContext('2d')
   if(!ctx)return
-  const scale=Math.min(1,800/Math.max(naturalW,naturalH))
-  node.width=Math.max(1,Math.round(naturalW*scale));node.height=Math.max(1,Math.round(naturalH*scale))
-  const w=node.width,h=node.height
-  ctx.clearRect(0,0,w,h)
-  ctx.save();ctx.translate(w/2,h/2);ctx.scale(current.flipX?-1:1,current.flipY?-1:1);ctx.rotate(current.rotation*Math.PI/180)
+  const scale=Math.min(1,1600/Math.max(naturalW,naturalH))
+  const w=Math.max(1,Math.round(naturalW*scale)),h=Math.max(1,Math.round(naturalH*scale))
+  const source=document.createElement('canvas');source.width=w;source.height=h
+  const draw=source.getContext('2d');draw.translate(w/2,h/2);draw.scale(current.flipX?-1:1,current.flipY?-1:1);draw.rotate(current.rotation*Math.PI/180)
   const drawW=rotated?h:w,drawH=rotated?w:h
-  ctx.drawImage(image,-drawW/2,-drawH/2,drawW,drawH);ctx.restore()
-  if(original)return
+  draw.drawImage(image,-drawW/2,-drawH/2,drawW,drawH)
   const x=current.x*w/10000,y=current.y*h/10000,cw=current.w*w/10000,ch=current.h*h/10000
-  ctx.fillStyle='rgba(0,0,0,.58)';ctx.fillRect(0,0,w,y);ctx.fillRect(0,y,x,ch);ctx.fillRect(x+cw,y,w-x-cw,ch);ctx.fillRect(0,y+ch,w,h-y-ch)
-  ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect(x,y,cw,ch)
-  ctx.lineWidth=1;ctx.beginPath()
-  for(const fraction of [1/3,2/3]){ctx.moveTo(x+cw*fraction,y);ctx.lineTo(x+cw*fraction,y+ch);ctx.moveTo(x,y+ch*fraction);ctx.lineTo(x+cw,y+ch*fraction)}
-  ctx.stroke()
- },[image,current,original,naturalW,naturalH,rotated])
- function patch(key,value){
-  setRecipe(r=>({...r,[key]:value}))
+  node.width=final?Math.max(1,Math.round(cw)):w;node.height=final?Math.max(1,Math.round(ch)):h
+  if(final){ctx.drawImage(source,x,y,cw,ch,0,0,node.width,node.height);return}
+  ctx.drawImage(source,0,0)
+  if(mode!=='crop')return
+  ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(0,0,w,y);ctx.fillRect(0,y,x,ch);ctx.fillRect(x+cw,y,w-x-cw,ch);ctx.fillRect(0,y+ch,w,h-y-ch)
+  const line=Math.max(w/displayW,h/displayH,1)
+  ctx.strokeStyle='#fff';ctx.lineWidth=2*line;ctx.strokeRect(x,y,cw,ch)
+  ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=line;ctx.beginPath()
+  for(const f of [1/3,2/3]){ctx.moveTo(x+cw*f,y);ctx.lineTo(x+cw*f,y+ch);ctx.moveTo(x,y+ch*f);ctx.lineTo(x+cw,y+ch*f)}ctx.stroke()
+  ctx.fillStyle='#fff';const handle=10*line
+  for(const [px,py] of [[x,y],[x+cw,y],[x,y+ch],[x+cw,y+ch]])ctx.fillRect(clamp(px-handle/2,0,w-handle),clamp(py-handle/2,0,h-handle),handle,handle)
+ },[image,current,mode,naturalW,naturalH,rotated,displayW,displayH,final])
+ function patch(key,value){setRecipe(r=>({...r,[key]:value}))}
+ function rotate(direction){setPreset('Livre');setRecipe(r=>({...r,rotation:(r.rotation+direction+360)%360,x:0,y:0,w:10000,h:10000}))}
+ function aspect(name,ratio){
+  setPreset(name)
+  if(!ratio){setRecipe(r=>({...r,x:0,y:0,w:10000,h:10000}));return}
+  setRecipe(r=>{const factor=ratio*naturalH/naturalW;return position(r,clamp(Math.round(10000*Math.min(1,factor)),100,10000),clamp(Math.round(10000*Math.min(1,1/factor)),100,10000))})
  }
- function rotate(){setRecipe(r=>({...r,rotation:(r.rotation+90)%360,x:0,y:0,w:10000,h:10000}))}
- function aspect(ratio){
-  setRecipe(r=>{
-   const width=image?(r.rotation%180?image.naturalHeight:image.naturalWidth):1
-   const height=image?(r.rotation%180?image.naturalWidth:image.naturalHeight):1
-   const factor=ratio*height/width
-   const w=clamp(Math.round(10000*Math.min(1,factor)),100,10000)
-   const h=clamp(Math.round(10000*Math.min(1,1/factor)),100,10000)
-   return position(r,w,h)
-  })
- }
- function zoom(value){
-  setRecipe(r=>{
-   const factor=100/value,ratio=r.w/r.h
-   const w=clamp(Math.round(10000*Math.min(1,ratio)*factor),100,10000)
-   const h=clamp(Math.round(10000*Math.min(1,1/ratio)*factor),100,10000)
-   return position(r,w,h)
-  })
- }
+ function zoom(value){setRecipe(r=>{const factor=100/value,ratio=r.w/r.h;return position(r,clamp(Math.round(10000*Math.min(1,ratio)*factor),100,10000),clamp(Math.round(10000*Math.min(1,1/ratio)*factor),100,10000))})}
  async function save(){
   if(active.current||!image)return
   active.current=true;setBusy(true);setError('')
-  try{const result=await apply(item.id,recipe);await onResult(result)}
+  try{if(localFile)await onResult(recipe);else await onResult(await apply(item.id,recipe))}
   catch(err){setError(err.message||'Não foi possível aplicar os ajustes. Confira a biblioteca antes de repetir.')}
   finally{active.current=false;setBusy(false)}
  }
- const slider=(label,key,min,max,change)=><label className="cms-editor-field">{label}<input aria-label={label} type="range" min={min} max={Math.max(min,max)} value={recipe[key]} disabled={busy||original} onChange={event=>change(Number(event.target.value))}/></label>
- return <section className="cms-editor-section" aria-label="Editor de imagem">
-  <header className="cms-editor-section-heading"><div><h2>Editar imagem</h2><p>Seu arquivo original será preservado.</p></div><button type="button" className="cms-editor-cancel" disabled={busy} onClick={onClose}>Cancelar ajustes</button></header>
-  {error&&<p role="alert">{error}</p>}
-  {!image&&!error&&<p role="status">Carregando prévia…</p>}
-  <div style={{display:'grid',justifyItems:'center',gap:12,padding:12,background:'rgba(127,127,127,.1)'}}>
-   <canvas ref={canvas} aria-label="Prévia com área de recorte" style={{display:image?'block':'none',maxWidth:'100%',maxHeight:'min(48vh,480px)',width:'auto',height:'auto',touchAction:'none',cursor:original?'default':'move'}}
-    onPointerDown={event=>{if(busy||original)return;drag.current={x:event.clientX,y:event.clientY,recipe:{...recipe}};event.currentTarget.setPointerCapture(event.pointerId)}}
-    onPointerMove={event=>{if(!drag.current||busy||original)return;const d=drag.current,b=event.currentTarget.getBoundingClientRect();setRecipe({...d.recipe,x:clamp(Math.round(d.recipe.x+(event.clientX-d.x)*10000/b.width),0,10000-d.recipe.w),y:clamp(Math.round(d.recipe.y+(event.clientY-d.y)*10000/b.height),0,10000-d.recipe.h)})}}
-    onPointerUp={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}}/>
-   <small>Arraste a área de recorte ou use os controles abaixo.</small>
+ const locked=busy||!image||mode!=='crop'
+ const tool=(name,icon,click,pressed)=> <button type="button" title={name} aria-label={name} aria-pressed={pressed} disabled={locked} onClick={click}><span aria-hidden="true">{icon}</span><small>{name}</small></button>
+ return <dialog ref={dialog} className="cms-crop-dialog" aria-label="Editor de imagem" onCancel={event=>{event.preventDefault();if(!busy)onClose()}}>
+  <header className="cms-crop-header"><div><h2>{localFile?'Preparar imagem':'Editar imagem'}</h2><p>{localFile?'Imagem '+step+' de '+total+' · '+localFile.name:'O original será preservado.'}</p></div><button type="button" className="cms-crop-icon" aria-label="Cancelar ajustes" disabled={busy} onClick={onClose}>×</button></header>
+  {error&&<p role="alert" className="cms-crop-error">{error}</p>}
+  <div className="cms-crop-body">
+   <div className="cms-crop-visual">
+    <div className="cms-crop-tabs" aria-label="Visualização">{[['crop','Recorte'],['result','Prévia final'],['original','Original']].map(([value,label])=><button key={value} type="button" aria-pressed={mode===value} disabled={!image||busy} onClick={()=>setMode(value)}>{label}</button>)}</div>
+    <div className="cms-crop-stage" ref={stage}>
+     {!image&&!error&&<p role="status">Carregando imagem…</p>}
+     <canvas ref={canvas} aria-label="Prévia com área de recorte" tabIndex={mode==='crop'?0:-1} style={{display:image?'block':'none',width:displayW,height:displayH,cursor:mode==='crop'?'move':'default'}}
+      onPointerDown={e=>{if(locked)return;const b=e.currentTarget.getBoundingClientRect(),x=(e.clientX-b.left)*10000/b.width,y=(e.clientY-b.top)*10000/b.height;const corner=hitCorner(x,y,recipe,b);if(!corner&&(x<recipe.x||x>recipe.x+recipe.w||y<recipe.y||y>recipe.y+recipe.h))return;drag.current={x:e.clientX,y:e.clientY,r:{...recipe},corner,b};e.currentTarget.setPointerCapture(e.pointerId)}}
+      onPointerMove={e=>{if(!drag.current||locked)return;const d=drag.current,dx=Math.round((e.clientX-d.x)*10000/d.b.width),dy=Math.round((e.clientY-d.y)*10000/d.b.height);setRecipe(d.corner?resized(d.r,d.corner,dx,dy,preset!=='Livre'):{...d.r,x:clamp(d.r.x+dx,0,10000-d.r.w),y:clamp(d.r.y+dy,0,10000-d.r.h)})}}
+      onPointerUp={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}} onLostPointerCapture={()=>{drag.current=null}}
+      onKeyDown={e=>{if(locked||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const dx=e.key==='ArrowLeft'?-100:e.key==='ArrowRight'?100:0,dy=e.key==='ArrowUp'?-100:e.key==='ArrowDown'?100:0;setRecipe(r=>({...r,x:clamp(r.x+dx,0,10000-r.w),y:clamp(r.y+dy,0,10000-r.h)}))}}/>
+    </div>
+    <p className="cms-crop-hint">{mode==='crop'?'Arraste o recorte ou os quatro cantos.':'Confira a imagem '+(mode==='result'?'que será usada.':'sem alterações.')}</p>
+   </div>
+   <aside className="cms-crop-controls">
+    <div><h3>Proporção</h3><div className="cms-crop-presets">{presets.map(([name,ratio])=><button type="button" key={name} disabled={locked} aria-pressed={preset===name} onClick={()=>aspect(name,ratio)}>{name}</button>)}</div></div>
+    <div><h3>Orientação</h3><div className="cms-crop-tools">{tool('Girar à esquerda','↶',()=>rotate(-90))}{tool('Girar 90°','↷',()=>rotate(90))}{tool('Espelhar horizontal','↔',()=>patch('flipX',!recipe.flipX),recipe.flipX)}{tool('Espelhar vertical','↕',()=>patch('flipY',!recipe.flipY),recipe.flipY)}</div></div>
+    <label className="cms-crop-zoom">Zoom <span>{clamp(Math.round(1000000/Math.max(recipe.w,recipe.h)),100,500)}%</span><input aria-label="Zoom do recorte" type="range" min="100" max="500" value={clamp(Math.round(1000000/Math.max(recipe.w,recipe.h)),100,500)} disabled={locked} onChange={e=>zoom(Number(e.target.value))}/></label>
+    <details><summary>Ajustes finos</summary>{[['Posição horizontal','x',0,10000-recipe.w],['Posição vertical','y',0,10000-recipe.h],['Largura do recorte','w',100,10000-recipe.x],['Altura do recorte','h',100,10000-recipe.y]].map(([label,key,min,max])=><label key={key} className="cms-crop-zoom">{label}<input aria-label={label} type="range" min={min} max={Math.max(min,max)} value={recipe[key]} disabled={locked} onChange={e=>{setPreset('Livre');patch(key,Number(e.target.value))}}/></label>)}</details>
+    <button type="button" disabled={busy} onClick={()=>{setRecipe({...FULL_RECIPE});setPreset('Livre');setMode('crop')}}>Restaurar original</button>
+    <p>{localFile?'Nada será enviado até confirmar o lote.':'Os ajustes criam uma versão privada, sem alterar a publicação.'}</p>
+   </aside>
   </div>
-  <div className="cms-cover-controls" style={{display:'flex',flexWrap:'wrap',gap:8}}>
-   <button type="button" className="cms-cover-upload" disabled={busy||!image} onClick={()=>setOriginal(v=>!v)}>{original?'Mostrar ajustes':'Comparar original'}</button>
-   <button type="button" className="cms-cover-upload" disabled={busy||original||!image} onClick={rotate}>Girar 90°</button>
-   <button type="button" className="cms-cover-upload" aria-pressed={recipe.flipX} disabled={busy||original||!image} onClick={()=>patch('flipX',!recipe.flipX)}>Espelhar horizontal</button>
-   <button type="button" className="cms-cover-upload" aria-pressed={recipe.flipY} disabled={busy||original||!image} onClick={()=>patch('flipY',!recipe.flipY)}>Espelhar vertical</button>
-  </div>
-  <div className="cms-cover-controls" style={{display:'flex',flexWrap:'wrap',gap:8}}>
-   <button type="button" disabled={busy||original||!image} className="cms-cover-upload" onClick={()=>setRecipe(r=>({...r,x:0,y:0,w:10000,h:10000}))}>Livre / imagem inteira</button>
-   {[['1:1',1],['4:5',4/5],['3:2',3/2],['16:9',16/9]].map(([name,ratio])=><button type="button" disabled={busy||original||!image} key={name} className="cms-cover-upload" onClick={()=>aspect(ratio)}>{name}</button>)}
-  </div>
-  {image&&<div className="cms-editor-fields">
-   {slider('Posição horizontal','x',0,10000-recipe.w,v=>patch('x',v))}
-   {slider('Posição vertical','y',0,10000-recipe.h,v=>patch('y',v))}
-   {slider('Largura do recorte','w',100,10000-recipe.x,v=>patch('w',v))}
-   {slider('Altura do recorte','h',100,10000-recipe.y,v=>patch('h',v))}
-   <label className="cms-editor-field">Zoom<input aria-label="Zoom do recorte" type="range" min="100" max="500" value={clamp(Math.round(1000000/Math.max(recipe.w,recipe.h)),100,500)} disabled={busy||original} onChange={event=>zoom(Number(event.target.value))}/></label>
-  </div>}
-  <div className="cms-editor-actions">
-   <button type="button" className="cms-editor-cancel" disabled={busy} onClick={()=>{setRecipe({...full});setOriginal(false)}}>Restaurar original</button>
-   <button type="button" className="cms-primary-button" disabled={busy||!image||original} onClick={save}>{busy?'Processando…':'Aplicar ajustes'}</button>
-  </div>
- </section>
+  <footer className="cms-crop-footer"><span>{localFile?'Original preservado · versões geradas após confirmação':'Edição não destrutiva'}</span><div>{onPrevious&&<button type="button" disabled={busy} onClick={()=>onPrevious(recipe)}>Voltar</button>}<button type="button" disabled={busy} onClick={onClose}>{localFile?'Cancelar lote':'Cancelar'}</button><button type="button" className="cms-crop-primary" disabled={busy||!image} onClick={save}>{busy?'Processando…':localFile?(step===total?'Enviar '+total+(total===1?' imagem':' imagens'):'Próxima imagem'):'Aplicar ajustes'}</button></div></footer>
+ </dialog>
+}
+
+export function CmsUploadReview({files,onConfirm,onClose}){
+ const [index,setIndex]=useState(0),[recipes,setRecipes]=useState(()=>files.map(()=>FULL_RECIPE))
+ function store(recipe){return recipes.map((value,i)=>i===index?recipe:value)}
+ function next(recipe){const updated=store(recipe);setRecipes(updated);if(index===files.length-1)onConfirm(files.map((file,i)=>({file,recipe:updated[i]})));else setIndex(i=>i+1)}
+ return <CmsImageEditor key={index} localFile={files[index]} initialRecipe={recipes[index]} step={index+1} total={files.length} onResult={next} onClose={onClose} onPrevious={index>0?recipe=>{setRecipes(store(recipe));setIndex(i=>i-1)}:undefined}/>
 }
