@@ -2134,3 +2134,57 @@ test('CMS acessível: dashboard orienta o próximo passo com dados e permissões
  await expect(next.getByRole('link',{name:/Revise a aparência do seu site/})).toHaveAttribute('href',/site=24&view=design$/)
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(2)
 })
+
+async function mockEmptyTenantEditor(page){
+ const writes=[]
+ await page.route('**/api/cms/sites/',route=>route.fulfill({json:{sites:[{id:21,name:'Site Alfa',account:'Conta A',role:'owner',domains:[]}]}}))
+ await page.route('**/api/cms/sites/21/overview/',route=>route.fulfill({json:{works:{total:0,published:0,drafts:0},permissions:{canEditLayout:true,canCreateWork:true,canEditWork:true}}}))
+ await page.route('**/api/cms/sites/21/layout/',route=>{
+  if(route.request().method()!=='GET')writes.push(route.request().method())
+  return route.fulfill({json:{settings:{},permissions:{canChange:true}}})
+ })
+ await page.route('**/api/cms/sites/21/preview/',route=>route.fulfill({json:{categorias:[],referencias:[],frames:[],redes:[],sobre:null,layout:{}}}))
+ return writes
+}
+
+test('CMS acessível: dashboard leva à criação real e permite retomar as respostas sem publicar',async({page})=>{
+ const writes=await mockEmptyTenantEditor(page)
+ await page.goto('/painel/?workspace=sites&site=21')
+ const next=page.getByRole('region',{name:'Próximo passo'})
+ await next.getByRole('link',{name:/Prefere começar pelo visual/}).click()
+ await expect(page.getByRole('dialog',{name:'Como você quer criar seu site?'})).toBeVisible()
+ await page.getByRole('button',{name:/Começar com um modelo/}).click()
+ const area=page.getByRole('dialog',{name:'O que você faz?'})
+ await area.getByRole('button',{name:'Artes e criação',exact:true}).click()
+ await area.getByRole('button',{name:'Pular criação guiada'}).click()
+ await expect(area).not.toBeVisible()
+ const editor=page.getByRole('dialog',{name:'Editor em foco'})
+ await editor.getByRole('button',{name:'Retomar criação guiada',exact:true}).click()
+ await expect(area).toBeVisible()
+ await expect(area.getByRole('button',{name:'Artes e criação',exact:true})).toHaveAttribute('aria-pressed','true')
+ await expect(area).not.toContainText('SIMULAÇÃO')
+ await area.getByRole('button',{name:'Continuar',exact:true}).click()
+ await page.getByRole('button',{name:'Apresentar meu trabalho',exact:true}).click()
+ await page.getByRole('button',{name:'Pular criação guiada'}).click()
+ await editor.getByRole('button',{name:'Retomar criação guiada',exact:true}).click()
+ await expect(page.getByRole('dialog',{name:'O que seu site precisa fazer?'})).toBeVisible()
+ await expect(page.getByRole('button',{name:'Apresentar meu trabalho',exact:true})).toHaveAttribute('aria-pressed','true')
+ await page.getByRole('button',{name:'Pular criação guiada'}).click()
+ await editor.getByRole('button',{name:'Voltar ao dashboard'}).click()
+ await page.getByRole('link',{name:'Visão geral do site',exact:true}).click()
+ await expect(page.getByRole('heading',{name:'Site Alfa.'})).toBeVisible()
+ expect(writes).toEqual([])
+})
+
+test('CMS acessível: entrada direta em páginas preserva a intenção e oferece criação guiada opcional',async({page})=>{
+ const writes=await mockEmptyTenantEditor(page)
+ await page.goto('/painel/?workspace=sites&site=21&view=pages')
+ const editor=page.getByRole('dialog',{name:'Editor em foco'})
+ await expect(editor.getByRole('button',{name:'Retomar criação guiada',exact:true})).toBeVisible()
+ await expect(page.getByRole('dialog',{name:'Como você quer criar seu site?'})).not.toBeVisible()
+ const nav=editor.getByRole('navigation',{name:'Seções de aparência'})
+ await expect(nav.getByRole('button',{name:'Páginas e seções',exact:true})).toHaveAttribute('aria-current','page')
+ await editor.getByRole('button',{name:'Retomar criação guiada',exact:true}).click()
+ await expect(page.getByRole('dialog',{name:'Como você quer criar seu site?'})).toBeVisible()
+ expect(writes).toEqual([])
+})
