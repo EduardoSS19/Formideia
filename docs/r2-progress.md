@@ -37,3 +37,12 @@ cota também passou a ocorrer sob bloqueio, e a consulta pede JSON explicitament
   byte e rollback. Comparar qualidade e desempenho com o legado em
   staging antes de pedir aprovação para a troca. Planejar a desativação do
   Cloudinary somente depois dessa validação e aprovação.
+
+## 7 de dezembro de 2026
+
+A leitura das configurações efetivas na KingHost confirmou uploads tenant,
+variantes compactas e PUT verificado ativos em staging. Compressão rápida,
+PUT paralelo e fila de ingestão estavam desativados. O benchmark sintético
+confirmou assinaturas de variantes e mediu CPU e memória em um contêiner sem
+acesso ao R2. A validação integrada do escritor e do Worker segue pendente.
+Consulte o [handoff técnico](../HANDOFF_CODEX.md).
