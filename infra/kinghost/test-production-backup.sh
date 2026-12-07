@@ -22,7 +22,7 @@ trap cleanup EXIT
 mkdir -m 0700 /opt/portfolio-production
 "$real_docker" run -d --name "$container" --network none -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=portfolio_cutover postgres:18 >/dev/null
 for i in {1..60}; do
-    if "$real_docker" exec "$container" pg_isready -U postgres -d portfolio_cutover >/dev/null 2>&1; then break; fi
+    if "$real_docker" exec "$container" pg_isready -h 127.0.0.1 -U postgres -d portfolio_cutover >/dev/null 2>&1; then break; fi
     sleep 1
 done
 "$real_docker" exec "$container" psql -U postgres -d portfolio_cutover -v ON_ERROR_STOP=1 -c "CREATE TABLE fixture (id integer PRIMARY KEY, title text); INSERT INTO fixture VALUES (1,'synthetic backup');"
