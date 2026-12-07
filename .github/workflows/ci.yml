@@ -125,6 +125,9 @@ jobs:
         run: |
           for script in infra/kinghost/*.sh; do bash -n "$script"; done
 
+      - name: Test guarded production promotion and rollback
+        run: sudo python3 infra/kinghost/test_production_promotion.py
+
       - name: Test production backup and restore on synthetic PostgreSQL
         run: |
           sudo apt-get update
