@@ -28,6 +28,26 @@ async function request(url,options={}){
  if(!response.ok){const error=new Error(errors[data.error]||'Não foi possível concluir a operação.');error.status=response.status;error.code=data.error;throw error}
  return data
 }
+// Browser transfer progress is distinct from server-side preparation.
+function uploadImage(endpoint, form, onProgress, onProcessing){
+ return new Promise((resolve,reject)=>{
+  const xhr=new XMLHttpRequest()
+  xhr.open('POST',endpoint)
+  xhr.setRequestHeader('Accept','application/json')
+  xhr.setRequestHeader('X-CSRFToken',csrf())
+  xhr.upload.onprogress=event=>{if(event.lengthComputable)onProgress(Math.min(100,Math.round(event.loaded/event.total*100)))}
+  xhr.upload.onload=()=>onProcessing()
+  xhr.onload=()=>{
+   let data={}
+   try{data=JSON.parse(xhr.responseText)}catch{}
+   if(xhr.status>=200&&xhr.status<300&&data?.id){resolve(data);return}
+   const error=new Error(errors[data?.error]||errors.storage_unavailable)
+   error.status=xhr.status;error.code=data?.error;reject(error)
+  }
+  xhr.onerror=xhr.ontimeout=xhr.onabort=()=>reject(new Error(errors.storage_unavailable))
+  xhr.send(form)
+ })
+}
 function Thumbnail({item,alt='Prévia privada da imagem'}){
  const fallback=item.variants.filter(v=>v.format==='jpg'||v.format==='png').sort((a,b)=>Math.max(a.width,a.height)-Math.max(b.width,b.height))[0]
  const modern=item.variants.filter(v=>v.format==='webp').sort((a,b)=>Math.max(a.width,a.height)-Math.max(b.width,b.height))[0]
@@ -54,18 +74,18 @@ function useImageQueue(endpoint){
   const list=Array.from(files)
   if(list.length>MAX_BATCH){setNotice('Selecione até '+MAX_BATCH+' imagens por vez. Nenhum arquivo foi enviado.');return}
   locked.current=true;stop.current=false;setRunning(true);setNotice('')
-  setRows(list.map(({file})=>({name:file.name,status:'Aguardando'})))
+  setRows(list.map(({file})=>({name:file.name,status:'Aguardando',progress:0})))
   const uploaded=[]
   try{
    for(let i=0;i<list.length;i++){
     if(stop.current){change(i,{status:'Não enviado'});continue}
     const {file,recipe}=list[i]
     if(!file.size||file.size>10*1024*1024){change(i,{status:'Falhou',error:errors.image_size_invalid});continue}
-    change(i,{status:'Enviando e processando…'})
+    change(i,{status:'Enviando…',progress:0})
     try{
      const form=new FormData();form.append('image',file);form.append('recipe',JSON.stringify(recipe))
-     const item=await request(endpoint,{method:'POST',headers:{'X-CSRFToken':csrf()},body:form})
-     uploaded.push(item);change(i,{status:'Concluído',item})
+     const item=await uploadImage(endpoint,form,progress=>change(i,{progress}),()=>change(i,{status:'Processando…',progress:100}))
+     uploaded.push(item);change(i,{status:'Concluído',progress:100,item})
     }catch(err){
      change(i,{status:'Falhou',error:err.message})
      // Stop on rate limits, quota conflicts and uncertain writes.
@@ -82,11 +102,11 @@ function useImageQueue(endpoint){
 }
 function ImageQueueStatus({queue,onChoose,disabled=false}){
  return <>{queue.notice&&<p role="status">{queue.notice}</p>}
- {queue.rows.length>0&&<div className="cms-media-item" aria-label="Progresso dos envios">
+ {queue.rows.length>0&&<section className="cms-upload-queue" aria-label="Progresso dos envios" aria-busy={queue.running}>
   <strong>{queue.rows.filter(row=>row.status==='Concluído').length} de {queue.rows.length} imagens enviadas</strong>
-  {queue.rows.map((row,i)=><div key={i} className="cms-media-info"><strong style={{overflowWrap:'anywhere'}}>{row.name}</strong><small>{row.status}</small>{row.error&&<small role="alert">{row.error}</small>}{row.item&&onChoose&&<><Thumbnail item={row.item} alt={'Imagem enviada '+row.name}/><button type="button" className="cms-cover-upload" disabled={queue.running||disabled} onClick={()=>onChoose(row.item)}>Usar imagem enviada como principal</button></>}</div>)}
+  {queue.rows.map((row,i)=><div key={i} className="cms-upload-queue-row"><div className="cms-upload-queue-caption"><strong>{row.name}</strong><small>{row.status}{row.status==='Enviando…'?' · '+row.progress+'%':''}</small></div>{row.status==='Processando…'?<progress aria-label={'Processando '+row.name}/>:<progress aria-label={'Transferência de '+row.name} value={row.progress??0} max={100}/>}{row.error&&<small role="alert">{row.error}</small>}{row.item&&onChoose&&<><Thumbnail item={row.item} alt={'Imagem enviada '+row.name}/><button type="button" className="cms-cover-upload" disabled={queue.running||disabled} onClick={()=>onChoose(row.item)}>Usar imagem enviada como principal</button></>}</div>)}
   {queue.running&&<button type="button" className="cms-editor-cancel" onClick={queue.cancel}>Cancelar próximos envios</button>}
- </div>}</>
+ </section>}</>
 }
 
 const uniqueImages=items=>[...new Map(items.filter(Boolean).map(item=>[item.id,item])).values()]
