@@ -71,3 +71,25 @@ class ImagePipelineTests(SimpleTestCase):
         a = prepare_image(BytesIO(original))
         b = prepare_image(BytesIO(original), recipe=FULL_RECIPE)
         self.assertEqual(a, b)
+
+    def test_compact_retains_byte_identical_selected_variants(self):
+        original = self.source(Image.new("RGBA", (2600, 500), (10, 20, 30, 128)), "PNG")
+        normal = prepare_image(BytesIO(original))
+        compact = prepare_image(BytesIO(original), compact=True)
+        self.assertEqual(compact.original, original)
+        self.assertEqual(len(normal.renditions), 10)
+        self.assertEqual(len(compact.renditions), 4)
+        self.assertEqual({max(r.width, r.height) for r in compact.renditions}, {320, 1280, 2560})
+        self.assertEqual([max(r.width, r.height) for r in compact.renditions if r.extension == "png"], [1280])
+        for rendition in compact.renditions:
+            self.assertIn(rendition, normal.renditions)
+        self.assertLess(compact.total_bytes, normal.total_bytes)
+
+    def test_compact_preserves_public_fallback_for_portrait(self):
+        original = self.source(Image.new("RGB", (400, 1350), "blue"), "JPEG")
+        normal = prepare_image(BytesIO(original))
+        compact = prepare_image(BytesIO(original), compact=True)
+        fallback = [r for r in compact.renditions if r.extension == "jpg"]
+        self.assertEqual([(r.width, r.height) for r in fallback], [(400, 1350)])
+        self.assertIn(fallback[0], normal.renditions)
+        self.assertTrue(all(r in normal.renditions for r in compact.renditions))
