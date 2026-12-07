@@ -11,7 +11,7 @@ const SECTIONS = [
       { name: 'title', label: 'Nome da obra', required: true, placeholder: 'Ex.: Entrelaços', help: 'Use o título pelo qual você identifica ou apresenta esta obra.' },
       { name: 'category', label: 'Categoria', type: 'category', required: true, help: 'Escolha em qual seção do portfólio esta obra deve aparecer.' },
       { name: 'year', label: 'Ano de criação', type: 'number', placeholder: 'Ex.: 2024', help: 'Informe o ano em que a obra foi concluída ou iniciada.' },
-      { name: 'image_alt', maxLength:250, label: 'Descrição alternativa da capa', help: 'Descreva o conteúdo visual para quem utiliza leitores de tela.', placeholder: 'Ex.: Formas geométricas em tons de azul' },
+      { name: 'image_alt', maxLength:250, label: 'Descrição alternativa da imagem principal', help: 'Descreva o conteúdo visual para quem utiliza leitores de tela.', placeholder: 'Ex.: Formas geométricas em tons de azul' },
       { name: 'description', label: 'Descrição', type: 'textarea', wide: true, placeholder: 'Conte um pouco sobre esta obra…', help: 'Texto de apresentação que ajuda o visitante a compreender a obra.' },
       { name: 'detail', label: 'Observações adicionais', type: 'textarea', wide: true, placeholder: 'Informações complementares, referências ou curiosidades…', help: 'Use para detalhes que não se encaixam nos demais campos.' },
     ],
@@ -342,7 +342,7 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
       return
     }
     if (!work.id) {
-      setCoverError('Salve os dados da obra antes de enviar a capa.')
+      setCoverError('Salve os dados da obra antes de enviar a imagem principal.')
       return
     }
     setUploadingCover(true)
@@ -498,27 +498,27 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
       {coverEditor}
       {!mediaEnabled && !coverEditor && <p className="cms-field-help">Envio de arquivos ainda indisponível neste espaço. A ficha aceita uma URL de imagem externa e vídeos do YouTube.</p>}
       {mediaEnabled && <><details className="cms-editor-section cms-cover-section cms-editor-collapsible">
-        <summary className="cms-editor-section-heading"><span><h2>Imagem de capa</h2><p>Esta é a imagem principal que representa a obra na grade do portfólio.</p></span><span className="cms-editor-collapse-indicator" aria-hidden="true">⌄</span></summary>
+        <summary className="cms-editor-section-heading"><span><h2>Imagem principal</h2><p>Esta é a imagem principal que representa a obra na grade do portfólio.</p></span><span className="cms-editor-collapse-indicator" aria-hidden="true">⌄</span></summary>
         <div className="cms-cover-layout">
           <div className="cms-cover-preview">
             {work.image ? <img src={work.image} alt={'Capa de ' + (work.title || 'obra')} /> : <div className="cms-cover-placeholder"><span>✳</span><small>SEM CAPA</small></div>}
           </div>
           <div className="cms-cover-controls">
-            <strong>{work.image ? 'Capa atual' : 'Ainda não há uma capa'}</strong>
+            <strong>{work.image ? 'Imagem principal atual' : 'Ainda não há imagem principal'}</strong>
             <p>JPG, PNG ou WebP · até 15 MB. A imagem anterior só é substituída quando o novo arquivo é validado e salvo.</p>
             <label className={'cms-cover-upload' + (uploadingCover || !work.id ? ' disabled' : '')}>
-              {uploadingCover ? 'Enviando imagem…' : work.image ? 'Substituir capa' : 'Escolher imagem'}
+              {uploadingCover ? 'Enviando imagem…' : work.image ? 'Substituir imagem principal' : 'Escolher imagem'}
               <input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadCover} disabled={uploadingCover || !work.id} />
             </label>
-            {!work.id && <small>Salve a obra primeiro para liberar o envio da capa.</small>}
+            {!work.id && <small>Salve a obra primeiro para liberar o envio da imagem principal.</small>}
             {coverError && <div className="cms-editor-message error" role="alert">{coverError}</div>}
-            {coverSaved && <div className="cms-editor-message success" role="status">Capa atualizada com sucesso.</div>}
+            {coverSaved && <div className="cms-editor-message success" role="status">Imagem principal atualizada com sucesso.</div>}
           </div>
         </div>
       </details>
 
       <details className="cms-editor-section cms-gallery-section cms-editor-collapsible">
-        <summary className="cms-editor-section-heading"><span><h2>Galeria de imagens</h2><p>Adicione detalhes, ângulos e registros do processo. A capa permanece separada.</p></span><span className="cms-editor-collapse-indicator" aria-hidden="true">⌄</span></summary>
+        <summary className="cms-editor-section-heading"><span><h2>Galeria de imagens</h2><p>Adicione detalhes, ângulos e registros do processo. A imagem principal permanece separada.</p></span><span className="cms-editor-collapse-indicator" aria-hidden="true">⌄</span></summary>
         {work.id && <label className={'cms-cover-upload cms-gallery-add-control' + (galleryUploading ? ' disabled' : '')}>{galleryUploading ? 'Enviando…' : '＋ Adicionar imagens'}<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={uploadGallery} disabled={galleryUploading} /></label>}
         {!work.id ? <div className="cms-gallery-empty">Salve a obra primeiro para começar a montar a galeria.</div> : galleryLoading ? <div className="cms-gallery-empty">Carregando imagens…</div> : gallery.length ? (
           <div className="cms-gallery-grid">

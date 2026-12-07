@@ -20,7 +20,7 @@ function resized(r,corner,dx,dy,locked){
  return {...r,x:west?anchorX-w:anchorX,y:north?anchorY-h:anchorY,w,h}
 }
 
-export function CmsImageEditor({item,load,apply,onResult,onClose,localFile,initialRecipe=FULL_RECIPE,step,total,onPrevious}){
+export function CmsImageEditor({item,load,apply,onResult,onClose,localFile,initialRecipe=FULL_RECIPE,step,total,onPrevious,onNext,onSelect,onRemove,batchEntries}){
  const [recipe,setRecipe]=useState(initialRecipe),[url,setUrl]=useState(''),[image,setImage]=useState(null)
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[mode,setMode]=useState('crop'),[preset,setPreset]=useState('Livre')
  const [bounds,setBounds]=useState({width:1,height:1})
@@ -113,6 +113,7 @@ export function CmsImageEditor({item,load,apply,onResult,onClose,localFile,initi
       onPointerUp={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}} onLostPointerCapture={()=>{drag.current=null}}
       onKeyDown={e=>{if(locked||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const dx=e.key==='ArrowLeft'?-100:e.key==='ArrowRight'?100:0,dy=e.key==='ArrowUp'?-100:e.key==='ArrowDown'?100:0;setRecipe(r=>({...r,x:clamp(r.x+dx,0,10000-r.w),y:clamp(r.y+dy,0,10000-r.h)}))}}/>
     </div>
+    {batchEntries&&batchEntries.length>1&&<div className="cms-crop-filmstrip" aria-label="Imagens selecionadas">{batchEntries.map((entry,i)=><UploadThumbnail key={entry.id} entry={entry} index={i} selected={step===i+1} disabled={busy} onSelect={()=>onSelect(i,recipe)} onRemove={()=>onRemove(i,recipe)}/>)}</div>}
     <p className="cms-crop-hint">{mode==='crop'?'Arraste o recorte ou os quatro cantos.':'Confira a imagem '+(mode==='result'?'que será usada.':'sem alterações.')}</p>
    </div>
    <aside className="cms-crop-controls">
@@ -124,13 +125,32 @@ export function CmsImageEditor({item,load,apply,onResult,onClose,localFile,initi
     <p>{localFile?'Nada será enviado até confirmar o lote.':'Os ajustes criam uma versão privada, sem alterar a publicação.'}</p>
    </aside>
   </div>
-  <footer className="cms-crop-footer"><span>{localFile?'Original preservado · versões geradas após confirmação':'Edição não destrutiva'}</span><div>{onPrevious&&<button type="button" disabled={busy} onClick={()=>onPrevious(recipe)}>Voltar</button>}<button type="button" disabled={busy} onClick={onClose}>{localFile?'Cancelar lote':'Cancelar'}</button><button type="button" className="cms-crop-primary" disabled={busy||!image} onClick={save}>{busy?'Processando…':localFile?(step===total?'Enviar '+total+(total===1?' imagem':' imagens'):'Próxima imagem'):'Aplicar ajustes'}</button></div></footer>
+  <footer className="cms-crop-footer"><span>{localFile?'Original preservado · versões geradas após confirmação':'Edição não destrutiva'}</span><div>{onPrevious&&<button type="button" disabled={busy} onClick={()=>onPrevious(recipe)}>Anterior</button>}{onNext&&<button type="button" disabled={busy} onClick={()=>onNext(recipe)}>Próxima imagem</button>}{localFile&&total===1&&<button type="button" disabled={busy} onClick={()=>onRemove(0,recipe)}>Remover imagem</button>}<button type="button" disabled={busy} onClick={onClose}>{localFile?'Cancelar lote':'Cancelar'}</button><button type="button" className="cms-crop-primary" disabled={busy||!image} onClick={save}>{busy?'Processando…':localFile?'Enviar '+total+(total===1?' imagem':' imagens'):'Aplicar ajustes'}</button></div></footer>
  </dialog>
 }
 
+function UploadThumbnail({entry,index,selected,disabled,onSelect,onRemove}){
+ const [url,setUrl]=useState('')
+ useEffect(()=>{const objectUrl=URL.createObjectURL(entry.file);setUrl(objectUrl);return()=>URL.revokeObjectURL(objectUrl)},[entry.file])
+ return <div className="cms-crop-thumb" data-selected={selected}>
+  <button type="button" className="cms-crop-thumb-select" aria-label={'Selecionar imagem '+(index+1)+': '+entry.file.name} aria-pressed={selected} disabled={disabled} onClick={onSelect}>
+   {url&&<img src={url} alt="" draggable={false}/>}<span>{index+1}</span>
+  </button>
+  <button type="button" className="cms-crop-thumb-remove" title="Remover do envio" aria-label={'Remover imagem '+(index+1)+' do envio'} disabled={disabled} onClick={onRemove}>×</button>
+ </div>
+}
+
 export function CmsUploadReview({files,onConfirm,onClose}){
- const [index,setIndex]=useState(0),[recipes,setRecipes]=useState(()=>files.map(()=>FULL_RECIPE))
- function store(recipe){return recipes.map((value,i)=>i===index?recipe:value)}
- function next(recipe){const updated=store(recipe);setRecipes(updated);if(index===files.length-1)onConfirm(files.map((file,i)=>({file,recipe:updated[i]})));else setIndex(i=>i+1)}
- return <CmsImageEditor key={index} localFile={files[index]} initialRecipe={recipes[index]} step={index+1} total={files.length} onResult={next} onClose={onClose} onPrevious={index>0?recipe=>{setRecipes(store(recipe));setIndex(i=>i-1)}:undefined}/>
+ const [entries,setEntries]=useState(()=>files.map((file,id)=>({file,id,recipe:FULL_RECIPE})))
+ const [index,setIndex]=useState(0)
+ const entry=entries[index]
+ function store(recipe){return entries.map((value,i)=>i===index?{...value,recipe}:value)}
+ function navigate(target,recipe){if(target===index||target<0||target>=entries.length)return;setEntries(store(recipe));setIndex(target)}
+ function remove(target,recipe){
+  const remaining=store(recipe).filter((_,i)=>i!==target)
+  if(!remaining.length){onClose();return}
+  setEntries(remaining);setIndex(target<index?index-1:Math.min(index,remaining.length-1))
+ }
+ function send(recipe){return onConfirm(store(recipe).map(({file,recipe})=>({file,recipe})))}
+ return <CmsImageEditor key={entry.id} localFile={entry.file} initialRecipe={entry.recipe} step={index+1} total={entries.length} batchEntries={entries} onResult={send} onClose={onClose} onSelect={navigate} onRemove={remove} onPrevious={index>0?recipe=>navigate(index-1,recipe):undefined} onNext={index<entries.length-1?recipe=>navigate(index+1,recipe):undefined}/>
 }
