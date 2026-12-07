@@ -64,3 +64,10 @@ class ImagePipelineTests(SimpleTestCase):
                                append_images=[Image.new("RGB", (8, 8), "blue")], duration=100)
         with self.assertRaises(ValidationError):
             prepare_image(BytesIO(original))
+
+    def test_identity_crop_produces_identical_renditions(self):
+        from tenancy.image_pipeline import FULL_RECIPE
+        original = self.source(Image.new("RGBA", (32, 24), (10, 20, 30, 128)), "PNG")
+        a = prepare_image(BytesIO(original))
+        b = prepare_image(BytesIO(original), recipe=FULL_RECIPE)
+        self.assertEqual(a, b)
