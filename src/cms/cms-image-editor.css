@@ -79,3 +79,11 @@
 .cms-shell .cms-gallery-loading{width:100%;min-height:100px;display:grid;place-items:center;color:var(--cms-muted);border:1px dashed var(--cms-line);border-radius:10px;padding:16px;text-align:center}
 @media(max-width:700px){.cms-shell .cms-work-gallery-controls{padding:0 12px 14px}.cms-shell .cms-image-card-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cms-shell .cms-image-card-grid>.cms-media-item{padding:6px}.cms-shell .cms-image-card-grid .cms-work-image-order{grid-template-columns:repeat(2,minmax(0,1fr))}.cms-shell .cms-image-card-grid .cms-work-image-order button:last-child{grid-column:1/-1}}
 @media(max-width:330px){.cms-shell .cms-image-card-grid{grid-template-columns:minmax(0,1fr)}}
+
+.cms-shell .cms-upload-queue{width:100%;min-width:0;display:grid;gap:12px;padding:14px;border:1px solid var(--cms-line);border-radius:10px;background:var(--cms-panel)}
+.cms-shell .cms-upload-queue-row{display:grid;gap:5px;min-width:0}
+.cms-shell .cms-upload-queue-caption{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;min-width:0}
+.cms-shell .cms-upload-queue-caption strong{font-size:12px;overflow-wrap:anywhere;min-width:0}
+.cms-shell .cms-upload-queue-caption small{font-size:11px;white-space:nowrap;color:var(--cms-muted)}
+.cms-shell .cms-upload-queue-row progress{width:100%;height:6px;accent-color:var(--cms-accent)}
+.cms-shell .cms-upload-queue-row [role=alert]{color:#e0a99a}
