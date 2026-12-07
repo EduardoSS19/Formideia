@@ -54,10 +54,10 @@ assert not web.get("entrypoint") and not web.get("command"), "Custom startup req
 ports = web.get("ports", [])
 assert len(ports) == 1 and ports[0].get("host_ip") == "127.0.0.1" and str(ports[0]["published"]) == "10001" and str(ports[0]["target"]) == "10000", "Unexpected staging bind"
 ' "$image"
-"${candidate[@]}" run --rm --no-deps --no-build web python manage.py check
-"${candidate[@]}" run --rm --no-deps --no-build web python manage.py migrate --plan
+"${candidate[@]}" run --rm --no-deps --pull never web python manage.py check
+"${candidate[@]}" run --rm --no-deps --pull never web python manage.py migrate --plan
 pending=1
-if "${candidate[@]}" run --rm --no-deps --no-build web python manage.py migrate --check; then pending=0; fi
+if "${candidate[@]}" run --rm --no-deps --pull never web python manage.py migrate --check; then pending=0; fi
 health() {
     local attempt
     for attempt in {1..30}; do
