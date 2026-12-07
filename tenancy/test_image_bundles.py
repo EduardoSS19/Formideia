@@ -133,3 +133,36 @@ class ImageBundleStorageTests(TestCase):
         backend.save.assert_not_called()
         backend.open.assert_not_called()
         self.assertEqual(TenantAsset.objects.filter(state=TenantAsset.State.FAILED).count(), 3)
+
+    def test_parallel_put_is_bounded_and_marks_complete_after_all_writes(self):
+        from threading import Barrier, Lock
+        from django.test import override_settings
+        from tenancy.r2_storage import PrivateR2Storage
+        backend = Mock(spec=PrivateR2Storage)
+        backend.verified_client = Mock()
+        barrier, lock = Barrier(2, timeout=5), Lock()
+        keys = []
+        def put(key, data):
+            with lock:
+                keys.append(key)
+                n = len(keys)
+            if n <= 2:
+                barrier.wait()
+            return key
+        backend.put_verified_bundle_object.side_effect = put
+        with override_settings(TENANT_R2_VERIFIED_PUT=True, TENANT_R2_PARALLEL_PUT=True):
+            TenantImageBundles(self.owner, self.site.pk, storage=backend).save_bundle(BytesIO(self.image()))
+        self.assertEqual(len(set(keys)), 3)
+        self.assertEqual(TenantAsset.objects.filter(state=TenantAsset.State.STORED).count(), 3)
+        backend.open.assert_not_called()
+
+    def test_parallel_put_failure_retains_all_reservations(self):
+        from django.test import override_settings
+        from tenancy.r2_storage import PrivateR2Storage
+        backend = Mock(spec=PrivateR2Storage)
+        backend.verified_client = Mock()
+        backend.put_verified_bundle_object.side_effect = OSError("uncertain")
+        with override_settings(TENANT_R2_VERIFIED_PUT=True, TENANT_R2_PARALLEL_PUT=True), self.assertRaises(OSError):
+            TenantImageBundles(self.owner, self.site.pk, storage=backend).save_bundle(BytesIO(self.image()))
+        self.assertEqual(TenantAsset.objects.filter(state=TenantAsset.State.FAILED).count(), 3)
+        backend.open.assert_not_called()

@@ -227,3 +227,7 @@ LOGGING = {
 # Enable independently after the live private-bucket probe and visual checks.
 TENANT_R2_VERIFIED_PUT = os.environ.get("TENANT_R2_VERIFIED_PUT", "false").lower() == "true"
 TENANT_MEDIA_COMPACT_VARIANTS = os.environ.get("TENANT_MEDIA_COMPACT_VARIANTS", "false").lower() == "true"
+
+# Independent staging-only performance experiments until measured and approved.
+TENANT_MEDIA_FAST_LOSSLESS = os.environ.get("TENANT_MEDIA_FAST_LOSSLESS", "false").lower() == "true"
+TENANT_R2_PARALLEL_PUT = os.environ.get("TENANT_R2_PARALLEL_PUT", "false").lower() == "true"
