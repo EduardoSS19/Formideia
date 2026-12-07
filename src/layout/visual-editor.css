@@ -116,3 +116,11 @@
  .visual-editor-ui .visual-editor-outline .visual-drag-handle{display:none}
  .visual-editor-ui .visual-editor-outline .visual-context-trigger{left:0;min-width:44px;min-height:44px}
 }
+
+/* The selected section's actions must remain available when the inspector
+   overlays the canvas. On narrow/touch viewports use the inspector exclusively. */
+.visual-editor-panel header .visual-inspector-header-actions{display:flex;align-items:center;gap:6px;flex:none}
+.visual-editor-panel header .visual-inspector-header-actions>button{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;font-size:18px;line-height:1;flex:none}
+@media(max-width:760px),(pointer:coarse){
+ .visual-editor-ui .visual-editor-outline .visual-context-trigger{display:none}
+}
