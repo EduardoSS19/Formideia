@@ -12,7 +12,7 @@ const TOOLS = [
 ]
 const normalize = value => value.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 
-export function CmsQuickHelp({ onNavigate, onClose }){
+export function CmsQuickHelp({ onNavigate, onClose, returnFocusRef }){
  const [query,setQuery]=useState('')
  const ref=useRef(null)
  const search=useRef(null)
@@ -24,7 +24,7 @@ export function CmsQuickHelp({ onNavigate, onClose }){
   // StrictMode replays effects. Do not close and immediately reopen a native
   // modal during that replay; WebKit may still be restoring its previous focus.
   if(dialog&&!dialog.open){
-   trigger.current=document.activeElement
+   trigger.current=returnFocusRef?.current||document.activeElement
    dialog.showModal()
    search.current?.focus({preventScroll:true})
   }
