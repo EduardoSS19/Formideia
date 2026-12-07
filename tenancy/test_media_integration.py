@@ -503,3 +503,37 @@ class MediaIntegrationTests(TestCase):
         self.client.force_login(self.outsider)
         self.assertEqual(self.client.get(preview).status_code,404)
         self.assertEqual(self.client.get(url).status_code,404)
+
+    @override_settings(TENANT_MEDIA_UPLOADS_ENABLED=True, STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+        "tenant_private": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+    })
+    def test_first_upload_crop_preserves_original_without_uncropped_bundle(self):
+        cache.clear()
+        self.client.force_login(self.owner)
+        url = reverse("tenant-media-library", kwargs={"site_id": self.site.pk})
+        recipe = dict(FULL_RECIPE, w=5000, rotation=90)
+        original = self.image()
+        response = self.client.post(url, {"image": SimpleUploadedFile("source.png", original), "recipe": json.dumps(recipe)})
+        self.assertEqual(response.status_code, 201, response.content)
+        item = response.json()
+        self.assertEqual({(v["width"], v["height"]) for v in item["variants"]}, {(6, 16)})
+        self.assertEqual(TenantAsset.objects.filter(portfolio=self.site).count(), 3)
+        edit = TenantImageEdit.objects.get(original__portfolio=self.site)
+        self.assertEqual(edit.original_id, edit.source_id)
+        with storages["tenant_private"].open(edit.original.storage_key, "rb") as stream:
+            self.assertEqual(stream.read(), original)
+        endpoint = reverse("tenant-media-edit", kwargs={"site_id": self.site.pk, "bundle": item["id"]})
+        data = self.client.get(endpoint).json()
+        self.assertEqual(data["recipe"], recipe)
+        preview = self.client.get(data["sourcePreviewUrl"])
+        self.assertEqual(preview.status_code, 200)
+        self.assertEqual(Image.open(BytesIO(b"".join(preview.streaming_content))).size, (16, 12))
+        self.client.force_login(self.outsider)
+        self.assertEqual(self.client.get(data["sourcePreviewUrl"]).status_code, 404)
+        self.client.force_login(self.owner)
+        restored = self.client.post(endpoint, json.dumps(FULL_RECIPE), content_type="application/json")
+        self.assertEqual(restored.status_code, 201, restored.content)
+        self.assertEqual({(v["width"], v["height"]) for v in restored.json()["variants"]}, {(16, 12)})
+        self.assertEqual(self.client.post(url, {"image": SimpleUploadedFile("bad.png", original), "recipe": "{}"}).status_code, 400)
