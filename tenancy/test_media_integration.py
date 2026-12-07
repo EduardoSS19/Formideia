@@ -226,6 +226,28 @@ class MediaIntegrationTests(TestCase):
         self.assertTrue(storage.exists(b["original_key"]))
         self.assertFalse(TenantPublishedWorkCover.objects.filter(work=work).exists())
 
+        # The unified editor changes the representative and order in one
+        # transaction, without deleting assets or touching public bindings.
+        count = TenantAsset.objects.filter(portfolio=self.site).count()
+        response = self.client.patch(url, {"primary": b["id"], "bundles": [a["id"], c["id"]]}, content_type="application/json")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["cover"]["id"], b["id"])
+        self.assertEqual(ids(response), [a["id"], c["id"]])
+        for invalid in (
+            {"primary": foreign["id"], "bundles": [c["id"]]},
+            {"primary": a["id"], "bundles": [a["id"]]},
+            {"primary": c["id"], "bundles": [foreign["id"]]},
+        ):
+            self.assertEqual(self.client.patch(url, invalid, content_type="application/json").status_code, 400)
+        response = self.client.get(url)
+        self.assertEqual(response.json()["cover"]["id"], b["id"])
+        self.assertEqual(ids(response), [a["id"], c["id"]])
+        self.assertEqual(TenantAsset.objects.filter(portfolio=self.site).count(), count)
+        self.assertFalse(TenantPublishedWorkCover.objects.filter(work=work).exists())
+        self.assertEqual(self.client.patch(url, {"primary": None, "bundles": []}, content_type="application/json").status_code, 200)
+        self.assertIsNone(self.client.get(url).json()["cover"])
+        self.assertEqual(TenantAsset.objects.filter(portfolio=self.site).count(), count)
+
     @override_settings(TENANT_MEDIA_UPLOADS_ENABLED=True, STORAGES={
         "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
         "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
