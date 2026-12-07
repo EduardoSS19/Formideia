@@ -162,7 +162,7 @@ def prepare_editor_preview(upload):
     return _encode(pixels, "webp", quality=85, method=4).content
 
 
-def prepare_image(upload, *, recipe=None, compact=False):
+def prepare_image(upload, *, recipe=None, compact=False, fast_lossless=False):
     """Accept bounded still images, preserve original bytes and generate variants.
 
     PNG/transparent images use lossless codecs to protect illustration edges.
@@ -194,10 +194,10 @@ def prepare_image(upload, *, recipe=None, compact=False):
             outputs = []
             quality = 92 if edge >= 1920 or edge == max_edge else 88
             if not compact or edge in modern_edges:
-                outputs.append(_encode(resized, "webp", lossless=True, method=4) if lossless
+                outputs.append(_encode(resized, "webp", lossless=True, method=2 if fast_lossless else 4) if lossless
                                else _encode(resized, "webp", quality=quality, method=4))
             if not compact or edge == fallback_edge:
-                outputs.append(_encode(resized, "png", compress_level=6) if lossless
+                outputs.append(_encode(resized, "png", compress_level=3 if fast_lossless else 6) if lossless
                                else _encode(resized, "jpg", quality=quality, subsampling=0, optimize=True))
             for item in outputs:
                 total += item.size_bytes
