@@ -172,7 +172,9 @@ def prepare_image(upload, *, recipe=None):
     original, fmt, pixels = _decode_image(upload)
 
     if recipe is not None:
-        pixels = apply_recipe(pixels, recipe)
+        recipe = validate_recipe(recipe)
+        if recipe != FULL_RECIPE:
+            pixels = apply_recipe(pixels, recipe)
     lossless = fmt == "PNG" or pixels.mode == "RGBA"
     renditions = []
     total = len(original)

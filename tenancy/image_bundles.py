@@ -4,6 +4,8 @@ All objects are reserved before any network write. Partial failures retain the
 whole reservation for reconciliation. Keys carry hashes and use explicit site
 namespaces; never share an object's storage quota across unrelated accounts.
 """
+import logging
+from time import perf_counter
 from hashlib import sha256
 from uuid import uuid4
 
@@ -18,9 +20,12 @@ from tenancy.media_storage import TenantMediaStorage
 from tenancy.models import ArtistAccount, TenantAsset, TenantImageEdit
 
 
+logger = logging.getLogger(__name__)
+
+
 def _verify_object(backend, key, expected):
-    if backend.size(key) != len(expected):
-        raise ValidationError("Tamanho do objeto não confere.")
+    # The streamed read already checks the exact byte count and SHA-256.
+    # A separate storage.size() is an extra HEAD per object, not extra integrity.
     digest = sha256()
     size = 0
     with backend.open(key, "rb") as stream:
@@ -46,7 +51,9 @@ class TenantImageBundles(TenantMediaStorage):
             recipe = validate_recipe(recipe)
             if source is not None and (source.portfolio_id != self.site_id or source.state != TenantAsset.State.STORED):
                 raise PermissionDenied("Invalid source.")
+        started = perf_counter()
         bundle = prepare_image(upload, recipe=recipe)
+        prepared = perf_counter()
         if source is not None and (source.size_bytes != len(bundle.original) or source.storage_key.rsplit('/', 1)[-1].split('.')[0] != bundle.original_sha256):
             raise ValidationError("Integridade do original não confere.")
         bundle_id = uuid4().hex
@@ -85,13 +92,19 @@ class TenantImageBundles(TenantMediaStorage):
                 original = TenantAsset.objects.get(storage_key=original_key)
                 TenantImageEdit.objects.create(original=original, source=original, recipe=recipe)
         rows = TenantAsset.objects.filter(portfolio_id=self.site_id, storage_key__startswith=root)
+        reserved = perf_counter()
+        write_seconds = verify_seconds = 0.0
         try:
             for key, data in objects:
                 self._authorize(write=True)
+                before = perf_counter()
                 stored = backend.save(key, ContentFile(data))
+                write_seconds += perf_counter() - before
                 if stored != key:
                     raise ValidationError("O armazenamento alterou a chave reservada.")
+                before = perf_counter()
                 _verify_object(backend, key, data)
+                verify_seconds += perf_counter() - before
             self._authorize(write=True)
             with transaction.atomic():
                 updated = rows.filter(state=TenantAsset.State.PENDING).update(state=TenantAsset.State.STORED)
@@ -100,6 +113,10 @@ class TenantImageBundles(TenantMediaStorage):
         except Exception:
             rows.update(state=TenantAsset.State.FAILED)
             raise
+        logger.info("media_bundle_complete objects=%d bytes=%d prepare_ms=%.0f reserve_ms=%.0f write_ms=%.0f verify_ms=%.0f total_ms=%.0f",
+                    len(objects), bundle.total_bytes, (prepared-started)*1000,
+                    (reserved-prepared)*1000, write_seconds*1000, verify_seconds*1000,
+                    (perf_counter()-started)*1000)
         # Internal metadata only. Never send original keys or signed URLs to
         # the public frontend. A separate delivery boundary is required.
         return {"id": bundle_id, "original_key": original_key,

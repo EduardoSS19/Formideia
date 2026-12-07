@@ -213,3 +213,13 @@ if EMAIL_USE_TLS and EMAIL_USE_SSL:
     raise ImproperlyConfigured("EMAIL_USE_TLS e EMAIL_USE_SSL não podem estar ativos juntos.")
 # Canonical origin of the installation; never take reset links from request headers.
 STUDIO_PASSWORD_RESET_ORIGIN = os.environ.get("STUDIO_PASSWORD_RESET_ORIGIN", "http://localhost:8000" if DEBUG else "https://www.lulibecker.com.br").strip()
+
+# Upload stage durations, without filenames, account IDs or credentials.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"media_timing": {"class": "logging.StreamHandler"}},
+    "loggers": {"tenancy.image_bundles": {
+        "handlers": ["media_timing"], "level": "INFO", "propagate": False,
+    }},
+}
