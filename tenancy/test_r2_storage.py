@@ -62,3 +62,38 @@ class PrivateR2ConfigurationTests(SimpleTestCase):
         self.assertEqual(backend.object_parameters["CacheControl"], "private, no-store")
         with self.assertRaises(PermissionDenied):
             backend.url("sites/1/images/example.jpg")
+
+    def test_verified_put_checks_digest_and_refuses_ambiguous_receipt(self):
+        from base64 import b64encode
+        from hashlib import md5
+        from unittest.mock import Mock
+        from django.core.exceptions import ValidationError
+        from tenancy.r2_storage import verified_put
+        data = b"private bytes"
+        digest = md5(data, usedforsecurity=False)
+        client = Mock()
+        client.put_object.return_value = {"ETag": '"' + digest.hexdigest() + '"',
+                                          "ResponseMetadata": {"HTTPStatusCode": 200}}
+        self.assertEqual(verified_put(client, "bucket", "key", data, "image/png"), "key")
+        client.put_object.assert_called_once_with(Bucket="bucket", Key="key", Body=data,
+            ContentLength=len(data), ContentMD5=b64encode(digest.digest()).decode("ascii"),
+            ContentType="image/png", CacheControl="private, no-store", IfNoneMatch="*")
+        client.get_object.assert_not_called()
+        for response in ({"ETag": "wrong", "ResponseMetadata": {"HTTPStatusCode": 200}},
+                         {"ETag": digest.hexdigest(), "ResponseMetadata": {"HTTPStatusCode": 500}}, {}):
+            client.put_object.return_value = response
+            with self.assertRaises(ValidationError):
+                verified_put(client, "bucket", "key", data, "image/png")
+
+    def test_verified_bundle_rejects_unregistered_key_shape_or_hash(self):
+        from unittest.mock import Mock
+        from hashlib import sha256
+        from django.core.exceptions import ValidationError
+        backend = StorageHandler({"tenant_private": tenant_r2_storage(self.environment())})["tenant_private"]
+        backend.verified_client = Mock()
+        data = b"private bytes"
+        key = "sites/1/bundles/" + "a"*32 + "/original/" + sha256(data).hexdigest() + ".png"
+        for bad in ("outside.png", key.replace("/original/", "/public/"), key):
+            with self.assertRaises(ValidationError):
+                backend.put_verified_bundle_object(bad, b"wrong bytes")
+        backend.verified_client.put_object.assert_not_called()
