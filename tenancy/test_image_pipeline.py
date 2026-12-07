@@ -93,3 +93,23 @@ class ImagePipelineTests(SimpleTestCase):
         self.assertEqual([(r.width, r.height) for r in fallback], [(400, 1350)])
         self.assertIn(fallback[0], normal.renditions)
         self.assertTrue(all(r in normal.renditions for r in compact.renditions))
+
+    def test_fast_lossless_keeps_decoded_pixels_dimensions_profile_and_original(self):
+        image = Image.new("RGBA", (640, 480))
+        image.putdata([(x % 256, y % 256, (x+y) % 256, 64+(x*y)%192)
+                       for y in range(480) for x in range(640)])
+        original = self.source(image, "PNG")
+        old = prepare_image(BytesIO(original), compact=True)
+        new = prepare_image(BytesIO(original), compact=True, fast_lossless=True)
+        self.assertEqual(old.original, new.original)
+        self.assertEqual(len(old.renditions), len(new.renditions))
+        for a, b in zip(old.renditions, new.renditions):
+            self.assertEqual((a.width,a.height,a.extension),(b.width,b.height,b.extension))
+            with Image.open(BytesIO(a.content)) as pa, Image.open(BytesIO(b.content)) as pb:
+                self.assertEqual(pa.convert("RGBA").tobytes(), pb.convert("RGBA").tobytes())
+                self.assertEqual(pa.info["icc_profile"], pb.info["icc_profile"])
+
+    def test_fast_lossless_does_not_change_jpeg_policy(self):
+        original = self.source(Image.new("RGB", (800, 400), "blue"), "JPEG")
+        self.assertEqual(prepare_image(BytesIO(original), compact=True),
+                         prepare_image(BytesIO(original), compact=True, fast_lossless=True))
