@@ -95,6 +95,8 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
  const [cover,setCover]=useState(null),[gallery,setGallery]=useState([])
  const [dragged,setDragged]=useState(null),[editTarget,setEditTarget]=useState(null),[staged,setStaged]=useState(null)
  const [library,setLibrary]=useState(null),[busy,setBusy]=useState(false),[ready,setReady]=useState(!galleryEndpoint),[error,setError]=useState(''),[message,setMessage]=useState('')
+ const [loadedEndpoint,setLoadedEndpoint]=useState(null),[reload,setReload]=useState(0),[libraryLoading,setLibraryLoading]=useState(false)
+ const galleryLoaded=!galleryEndpoint||(ready&&loadedEndpoint===galleryEndpoint)
  const loadEdit=useCallback(id=>request(libraryEndpoint+encodeURIComponent(id)+'/edit/'),[libraryEndpoint])
  const applyEdit=useCallback((id,recipe)=>request(libraryEndpoint+encodeURIComponent(id)+'/edit/',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(recipe)}),[libraryEndpoint])
  const visibleCover=galleryEndpoint?cover:draftCover
@@ -105,10 +107,10 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
   const controller=new AbortController()
   setReady(false);setError('')
   request(galleryEndpoint,{signal:controller.signal}).then(data=>{
-   if(!controller.signal.aborted){setCover(data.cover||null);setGallery(data.results||[]);setReady(true)}
+   if(!controller.signal.aborted){if(!Array.isArray(data.results))throw new Error('Resposta de galeria inválida.');setCover(data.cover||null);setGallery(data.results);setLoadedEndpoint(galleryEndpoint);setReady(true)}
   }).catch(err=>{if(!controller.signal.aborted)setError(err.message)})
   return()=>controller.abort()
- },[galleryEndpoint])
+ },[galleryEndpoint,reload])
  async function persist(items,primary=items[0]){
   const list=uniqueImages(items),main=primary||null,rest=list.filter(item=>item.id!==main?.id)
   if(rest.length>30)throw new Error('A obra aceita até 31 imagens, incluindo a principal.')
@@ -117,7 +119,7 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
   setCover(data.cover||null);setGallery(data.results||[])
  }
  async function change(items,primary=items[0],notice='Imagens da obra atualizadas.'){
-  if(!ready||busy||!canEdit)return
+  if(!galleryLoaded||busy||!canEdit)return
   setBusy(true);onSavingChange(true);setError('');setMessage('')
   try{await persist(items,primary);setMessage(notice)}
   catch(err){setError(err.message)}
@@ -137,12 +139,12 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
   return change(next,next[0])
  }
  async function loadLibrary(cursor=null){
-  setBusy(true);setError('')
+  setBusy(true);setLibraryLoading(true);setError('')
   try{const data=await request(libraryEndpoint+(cursor?'?before='+encodeURIComponent(cursor):''));setLibrary(current=>({...data,results:cursor?[...(current?.results||[]),...data.results]:data.results}))}
-  catch(err){setError(err.message)}finally{setBusy(false)}
+  catch(err){setError(err.message)}finally{setBusy(false);setLibraryLoading(false)}
  }
  function prepareUpload(files){
-  if(!ready||busy||queue.running||staged||!canEdit)return
+  if(!galleryLoaded||busy||queue.running||staged||!canEdit)return
   try{const list=reviewFiles(files);if(images.length+list.length>31)throw new Error('A obra aceita até 31 imagens.');if(list.length){setStaged(list);setError('');onSavingChange(true)}}catch(err){setError(err.message)}
  }
  function cancelUpload(){setStaged(null);onSavingChange(false)}
@@ -172,25 +174,27 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
  return <>
  <details open={endpoint?undefined:true} className="cms-editor-section cms-cover-section cms-editor-collapsible">
   <summary className="cms-editor-section-heading"><span><h2>Imagens da obra</h2><p>Organize todas as imagens em uma única galeria.</p></span><span className="cms-editor-collapse-indicator" aria-hidden="true">⌄</span></summary>
-  <div className="cms-cover-controls">
+  <div className="cms-cover-controls cms-work-gallery-controls" aria-busy={!galleryLoaded&&!error}>
    <small>A primeira imagem representa a obra na grade do portfólio. Arraste para ordenar ou defina outra como principal.</small>
    {endpoint&&<small>As alterações não são publicadas automaticamente.</small>}
    {error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
-   {!ready&&!error&&<p role="status">Carregando imagens…</p>}
+   {!galleryLoaded&&!error&&<p role="status" className="cms-gallery-loading">Carregando imagens…</p>}
+   {!galleryLoaded&&error&&<button type="button" className="cms-cover-upload" onClick={()=>{setError('');setReload(v=>v+1)}}>Tentar carregar imagens novamente</button>}
    <ImageQueueStatus queue={queue}/>
-   {ready&&canEdit&&<div className="cms-work-images-toolbar" onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();if(!busy)prepareUpload(event.dataTransfer.files)}}>
+   {galleryLoaded&&canEdit&&<div className="cms-work-images-toolbar" onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();if(!busy)prepareUpload(event.dataTransfer.files)}}>
     <label className={'cms-cover-upload'+(busy?' disabled':'')}>{busy?'Processando…':'＋ Enviar imagens'}<input type="file" multiple aria-label="Enviar imagens da obra" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value='';prepareUpload(files)}}/></label>
     <button type="button" className="cms-cover-upload" disabled={busy} onClick={()=>library?setLibrary(null):loadLibrary()}>{library?'Fechar biblioteca':'Escolher na biblioteca'}</button>
     <small>Até 6 arquivos por envio · {images.length}/31 imagens</small>
    </div>}
-   {library&&<section aria-label="Escolher imagens da biblioteca"><div className="cms-media-grid">{library.results.map((item,index)=>{
+   {libraryLoading&&!library&&<p role="status" className="cms-gallery-loading">Carregando biblioteca…</p>}
+   {galleryLoaded&&library&&<section className="cms-image-picker" aria-label="Escolher imagens da biblioteca"><div className="cms-media-grid cms-image-card-grid">{library.results.map((item,index)=>{
     const linked=images.some(v=>v.id===item.id)
     return <article key={item.id} className="cms-media-item"><Thumbnail item={item} alt={'Imagem '+(index+1)+' da biblioteca'}/>
      <button type="button" className="cms-cover-upload" disabled={busy||linked||!canEdit||!ready} onClick={()=>add(item)}>{linked?'Na obra':'Adicionar à obra'}</button>
     </article>
    })}</div>{!library.results.length&&<p>A biblioteca está vazia.</p>}{library.nextBefore&&<button type="button" className="cms-cover-upload" disabled={busy} onClick={()=>loadLibrary(library.nextBefore)}>Carregar mais</button>}</section>}
-   {ready&&!images.length&&<p>Nenhuma imagem na obra. Envie arquivos ou escolha na biblioteca.</p>}
-   <div className="cms-media-grid cms-work-images-grid" aria-label="Galeria de imagens da obra">{images.map((item,index)=>{
+   {galleryLoaded&&!images.length&&<p>Nenhuma imagem na obra. Envie arquivos ou escolha na biblioteca.</p>}
+   {galleryLoaded&&images.length>0&&<div className="cms-media-grid cms-image-card-grid cms-work-images-grid" aria-label="Galeria de imagens da obra">{images.map((item,index)=>{
     const primary=visibleCover?.id===item.id
     return <article key={item.id} className="cms-media-item cms-work-image-card" data-primary={primary} draggable={canEdit&&!busy} onDragStart={event=>{if(busy)return;setDragged(index);event.dataTransfer.setData('text/plain',String(index))}} onDragOver={event=>{if(dragged!==null)event.preventDefault()}} onDrop={event=>{if(dragged!==null){event.preventDefault();move(dragged,index);setDragged(null)}}} onDragEnd={()=>setDragged(null)}>
      <div className="cms-work-image-preview"><Thumbnail item={item} alt={'Imagem '+(index+1)+' da obra'}/><span className="cms-work-image-index">{index+1}</span>{primary&&<span className="cms-work-image-primary">★ Principal</span>}</div>
@@ -200,8 +204,8 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
       <div className="cms-work-image-order"><button type="button" aria-label={'Mover imagem '+(index+1)+' para trás'} disabled={busy||index===0} onClick={()=>move(index,index-1)}>←</button><button type="button" aria-label={'Mover imagem '+(index+1)+' para frente'} disabled={busy||index===images.length-1} onClick={()=>move(index,index+1)}>→</button><button type="button" aria-label={'Remover imagem '+(index+1)+' da obra'} disabled={busy} onClick={()=>remove(item)}>Remover</button></div>
      </div>}
     </article>
-   })}</div>
-   {images.length>0&&<small>Remover uma imagem da obra mantém o arquivo na biblioteca de mídias.</small>}
+   })}</div>}
+   {galleryLoaded&&images.length>0&&<small>Remover uma imagem da obra mantém o arquivo na biblioteca de mídias.</small>}
   </div>
  </details>
  {staged&&<CmsUploadReview files={staged} onClose={cancelUpload} onConfirm={files=>{setStaged(null);return upload(files)}}/>}
@@ -215,12 +219,14 @@ export function CmsTenantMedia({site}){
  const [staged,setStaged]=useState(null),[editTarget,setEditTarget]=useState(null)
  const loadEdit=useCallback(id=>request(endpoint+encodeURIComponent(id)+'/edit/'),[endpoint])
  const applyEdit=useCallback((id,recipe)=>request(endpoint+encodeURIComponent(id)+'/edit/',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(recipe)}),[endpoint])
- const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('')
+ const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState(''),[loadedSite,setLoadedSite]=useState(null)
+ const mediaReady=loadedSite===endpoint
  useCmsDraftGuard(Boolean(staged||editTarget),busy)
  const load=useCallback(async (before=null,signal)=>{setLoading(true);setError('');try{
   const data=await request(endpoint+(before?'?before='+encodeURIComponent(before):''),{signal})
   if(signal?.aborted)return
-  setItems(current=>before?[...current,...data.results]:data.results);setCursor(data.nextBefore);setCanUpload(data.canUpload)
+  if(!Array.isArray(data.results))throw new Error('Resposta da biblioteca inválida.')
+  setItems(current=>before?[...current,...data.results]:data.results);setCursor(data.nextBefore);setCanUpload(data.canUpload);setLoadedSite(endpoint)
  }catch(err){if(!signal?.aborted)setError(err.message)}finally{if(!signal?.aborted)setLoading(false)}},[endpoint])
  useEffect(()=>{const controller=new AbortController();load(null,controller.signal);return()=>controller.abort()},[load])
  function prepareUpload(files){
@@ -238,9 +244,9 @@ export function CmsTenantMedia({site}){
  if(staged)return <CmsUploadReview files={staged} onClose={()=>setStaged(null)} onConfirm={files=>{setStaged(null);return upload(files)}}/>
  if(editTarget)return <CmsImageEditor item={editTarget} load={loadEdit} apply={applyEdit} onClose={()=>setEditTarget(null)} onResult={async()=>{setEditTarget(null);setMessage('Versão privada preparada. O original foi preservado.');await load()}}/>
  return <section><header className="cms-media-heading" onDragOver={event=>{if(canUpload)event.preventDefault()}} onDrop={event=>{if(canUpload){event.preventDefault();prepareUpload(event.dataTransfer.files)}}}><div><p className="cms-eyebrow">ACERVO PRIVADO</p><h1>Mídias<span>.</span></h1><p>Originais preservados e versões otimizadas. Os arquivos desta biblioteca não são publicados automaticamente.</p></div>{canUpload&&<label className={'cms-cover-upload'+(busy?' disabled':'')}>{busy?'Processando…':'＋ Enviar imagens'}<input type="file" multiple aria-label="Enviar imagem privada" accept="image/jpeg,image/png,image/webp" onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value='';prepareUpload(files)}} disabled={busy||loading}/></label>}</header>
- {error&&<p className="cms-media-message error" role="alert">{error}</p>}{message&&<p className="cms-media-message" role="status">{message}</p>}
+ {error&&<p className="cms-media-message error" role="alert">{error} <button type="button" disabled={busy||loading} onClick={()=>load()}>Tentar novamente</button></p>}{message&&<p className="cms-media-message" role="status">{message}</p>}
  <ImageQueueStatus queue={queue}/>
- {loading&&<p role="status">Carregando biblioteca…</p>}{!loading&&!items.length&&!error&&<div className="cms-media-empty">Nenhuma mídia privada neste site.</div>}
- <div className="cms-media-grid">{items.map(item=><article key={item.id} className="cms-media-item"><Thumbnail item={item}/><div className="cms-media-info"><strong>Imagem privada</strong><small>{item.variants.length} versões · {bytes(item.totalBytes)} no total</small><span className="cms-media-kind">Original preservado</span></div>{canUpload&&<button type="button" className="cms-cover-upload" disabled={busy||loading||!item.variants?.length} onClick={()=>setEditTarget(item)}>Editar imagem</button>}<details><summary>Versões otimizadas</summary>{item.variants.map(v=><small key={v.url} style={{display:'block'}}>{v.width} × {v.height} · {v.format.toUpperCase()}</small>)}</details></article>)}</div>
- {cursor&&<button className="cms-primary-button" disabled={loading||busy} onClick={()=>load(cursor)}>Carregar mais</button>}</section>
+ {(loading||!mediaReady)&&!error&&<p role="status" className="cms-gallery-loading">Carregando biblioteca…</p>}{mediaReady&&!loading&&!items.length&&!error&&<div className="cms-media-empty">Nenhuma mídia privada neste site.</div>}
+ {mediaReady&&items.length>0&&<div className="cms-media-grid cms-image-card-grid cms-private-media-grid" aria-label="Imagens da biblioteca">{items.map(item=><article key={item.id} className="cms-media-item"><Thumbnail item={item}/><div className="cms-media-info"><strong>Imagem privada</strong><small>{item.variants.length} versões · {bytes(item.totalBytes)} no total</small><span className="cms-media-kind">Original preservado</span></div>{canUpload&&<button type="button" className="cms-cover-upload" disabled={busy||loading||!item.variants?.length} onClick={()=>setEditTarget(item)}>Editar imagem</button>}<details><summary>Versões otimizadas</summary>{item.variants.map(v=><small key={v.url} style={{display:'block'}}>{v.width} × {v.height} · {v.format.toUpperCase()}</small>)}</details></article>)}</div>}
+ {mediaReady&&cursor&&<button className="cms-primary-button" disabled={loading||busy} onClick={()=>load(cursor)}>Carregar mais</button>}</section>
 }

@@ -565,6 +565,7 @@ export default function App() {
   })
   const [carregando, setCarregando] = useState(true)
   const [tenantPreviewError,setTenantPreviewError]=useState(false)
+  const [portfolioLoadError,setPortfolioLoadError]=useState(false)
   const tenantPreviewId=new URLSearchParams(window.location.search).get('tenant_preview')
   const [previsualizacao, setPrevisualizacao] = useState(null)
   const layoutPreviewOriginalContentRef = useRef(null)
@@ -866,6 +867,7 @@ export default function App() {
       .catch(error => {
         if (error.name !== 'AbortError') {
           if(tenantPreviewId!==null)setTenantPreviewError(true)
+          else setPortfolioLoadError(true)
           console.warn('Não foi possível carregar o conteúdo do Django.', error)
         }
       })
@@ -981,6 +983,7 @@ export default function App() {
   }
 
   if (tenantPreviewError) return <main className="carregando" role="alert">Prévia indisponível. Confira seu acesso ao site.</main>
+  if (portfolioLoadError) return <main className="carregando" role="alert"><p>Não foi possível carregar o portfólio.</p><button type="button" onClick={()=>window.location.reload()}>Tentar novamente</button></main>
   if (carregando) {
     return (
       <div className="carregando" role="status" aria-live="polite">
