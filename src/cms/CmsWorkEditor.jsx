@@ -136,7 +136,7 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
   const [coverError, setCoverError] = useState('')
   const [coverSaved, setCoverSaved] = useState(false)
   const [gallery, setGallery] = useState([])
-  const [galleryLoading, setGalleryLoading] = useState(false)
+  const [galleryLoading, setGalleryLoading] = useState(Boolean(work.id && mediaEnabled))
   const [galleryUploading, setGalleryUploading] = useState(false)
   const [galleryError, setGalleryError] = useState('')
   const [galleryNotice, setGalleryNotice] = useState('')
@@ -160,6 +160,7 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
     if (!work.id || !mediaEnabled) return
     let active = true
     setGalleryLoading(true)
+    setGalleryError('')
     onLoadGallery(work.id)
       .then(items => { if (active) setGallery(items) })
       .catch(err => { if (active) setGalleryError(err.message || 'Não foi possível carregar a galeria.') })
@@ -520,7 +521,7 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
       <details className="cms-editor-section cms-gallery-section cms-editor-collapsible">
         <summary className="cms-editor-section-heading"><span><h2>Galeria de imagens</h2><p>Adicione detalhes, ângulos e registros do processo. A imagem principal permanece separada.</p></span><span className="cms-editor-collapse-indicator" aria-hidden="true">⌄</span></summary>
         {work.id && <label className={'cms-cover-upload cms-gallery-add-control' + (galleryUploading ? ' disabled' : '')}>{galleryUploading ? 'Enviando…' : '＋ Adicionar imagens'}<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={uploadGallery} disabled={galleryUploading} /></label>}
-        {!work.id ? <div className="cms-gallery-empty">Salve a obra primeiro para começar a montar a galeria.</div> : galleryLoading ? <div className="cms-gallery-empty">Carregando imagens…</div> : gallery.length ? (
+        {!work.id ? <div className="cms-gallery-empty">Salve a obra primeiro para começar a montar a galeria.</div> : galleryLoading ? <div className="cms-gallery-empty">Carregando imagens…</div> : galleryError && !gallery.length ? null : gallery.length ? (
           <div className="cms-gallery-grid">
             {gallery.map((item, index) => <article
               className={'cms-gallery-item cms-sortable-item' + (draggingGalleryId === item.id ? ' is-dragging' : '') + (dragOverGalleryId === item.id ? ' is-drop-target' : '')}
