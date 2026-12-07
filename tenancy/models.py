@@ -1,3 +1,4 @@
+from uuid import uuid4
 import re
 
 from django.conf import settings
@@ -297,3 +298,21 @@ class TenantDeliveryDay(models.Model):
             models.CheckConstraint(condition=models.Q(cache_hits__isnull=True) | models.Q(cache_hits__lte=models.F("requests")), name="tenant_hits_lte_requests"),
         ]
         indexes = [models.Index(fields=("day", "account"), name="tenant_delivery_day_acct_idx")]
+
+
+class TenantImageUploadJob(models.Model):
+    """Durable private upload intent; its original row reserves the bundle quota."""
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    original = models.OneToOneField(TenantAsset, on_delete=models.PROTECT, related_name="upload_job")
+    source_bytes = models.PositiveBigIntegerField()
+    recipe = models.JSONField(default=dict)
+    status = models.CharField(max_length=12, default="receiving", choices=[
+        ("receiving", "Recebendo"), ("queued", "Na fila"), ("running", "Processando"),
+        ("succeeded", "Concluída"), ("failed", "Falhou"),
+    ])
+    error = models.CharField(max_length=64, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [models.Index(fields=("status", "created_at"), name="tenant_img_job_status_idx")]
