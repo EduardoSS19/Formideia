@@ -1,0 +1,16 @@
+[Unit]
+Description=Encrypted external portfolio PostgreSQL backup
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+EnvironmentFile=/etc/portfolio-production-backup/restic.env
+ExecStart=/usr/local/sbin/portfolio-production-backup
+TimeoutStartSec=30min
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
