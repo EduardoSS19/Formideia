@@ -36,12 +36,14 @@ export function CmsQuickHelp({ onNavigate, onClose, returnFocusRef }){
   onClose()
  }
  return <dialog ref={ref} className="cms-quick-help" aria-labelledby="cms-help-title" onCancel={event=>{event.preventDefault();close()}} onPointerDown={event=>{backdropPress.current=event.target===event.currentTarget}} onPointerCancel={()=>{backdropPress.current=false}} onClick={event=>{const outside=backdropPress.current&&event.target===event.currentTarget;backdropPress.current=false;if(outside)close()}}>
-  <section>
+  <section className="cms-help-shell">
    <header><div><p className="cms-eyebrow">ENCONTRE O QUE PRECISA</p><h2 id="cms-help-title">O que você quer fazer?</h2></div><button type="button" aria-label="Fechar ajuda" onClick={close}>×</button></header>
+   <div className="cms-help-body">
    <label className="cms-help-search">Buscar ferramenta<input ref={search} value={query} onChange={event=>setQuery(event.target.value)} placeholder="Ex.: mudar fonte, adicionar fotos, contato"/></label>
    <div className="cms-help-results" aria-live="polite">{matches.length?matches.map(([id,title,desc])=><button key={id} type="button" onClick={()=>{close();onNavigate(id)}}><span><strong>{title}</strong><small>{desc}</small></span><span aria-hidden="true">→</span></button>):<p>Nenhuma ferramenta encontrada. Experimente buscar por uma palavra mais simples.</p>}</div>
    <details className="cms-help-faq"><summary>Como minhas alterações chegam ao site?</summary><p>O design e a estrutura das páginas só mudam no site quando você salva. Trabalhos em rascunho ficam ocultos até serem publicados. Alterações em conteúdo já publicado, como o perfil, podem aparecer imediatamente ao salvar. Sempre confira o site público após uma mudança.</p></details>
    <details className="cms-help-faq"><summary>Posso experimentar sem perder o design atual?</summary><p>Sim. Abra Design do site, escolha um modelo e use a prévia antes de salvar. O histórico de design permite recuperar versões substituídas. Ele não restaura arquivos ou obras excluídas.</p></details>
+   </div>
   </section>
  </dialog>
 }
