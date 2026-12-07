@@ -63,3 +63,19 @@
 .cms-work-image-order{display:grid;grid-template-columns:36px 36px minmax(0,1fr);gap:5px}
 @media(max-width:500px){.cms-work-images-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cms-work-image-order{grid-template-columns:30px 30px minmax(0,1fr)}.cms-work-image-actions button{font-size:11px;padding:6px 3px}.cms-work-image-primary{font-size:10px;padding:4px}.cms-work-image-index{left:4px;top:4px}}
 @media(max-width:340px){.cms-work-images-grid{grid-template-columns:1fr}}
+
+/* The generic media grid is a list. Image-only surfaces need full-width cards. */
+.cms-shell .cms-work-gallery-controls{align-items:stretch;width:auto;min-width:0;padding:0 20px 20px}
+.cms-shell .cms-image-picker{width:100%;min-width:0}
+.cms-shell .cms-image-card-grid{display:grid;width:100%;min-width:0;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:12px;align-items:stretch}
+.cms-shell .cms-image-card-grid>.cms-media-item{display:flex;flex-direction:column;align-items:stretch;min-width:0;width:100%;max-width:none;gap:8px;padding:9px}
+.cms-shell .cms-image-card-grid .cms-media-thumb{width:100%;height:auto;aspect-ratio:4/3;min-width:0;overflow:hidden}
+.cms-shell .cms-image-card-grid .cms-media-thumb picture{display:block;width:100%;height:100%;min-width:0}
+.cms-shell .cms-image-card-grid .cms-media-thumb img{display:block;width:100%;height:100%;object-fit:contain}
+.cms-shell .cms-image-card-grid .cms-media-kind{width:auto;max-width:100%;white-space:normal}
+.cms-shell .cms-image-card-grid .cms-media-info small{white-space:normal;overflow-wrap:anywhere}
+.cms-shell .cms-image-card-grid .cms-work-image-actions button{padding:6px 4px;min-height:34px;width:100%;white-space:normal}
+.cms-shell .cms-image-card-grid .cms-work-image-order{grid-template-columns:30px 30px minmax(0,1fr)}
+.cms-shell .cms-gallery-loading{width:100%;min-height:100px;display:grid;place-items:center;color:var(--cms-muted);border:1px dashed var(--cms-line);border-radius:10px;padding:16px;text-align:center}
+@media(max-width:700px){.cms-shell .cms-work-gallery-controls{padding:0 12px 14px}.cms-shell .cms-image-card-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cms-shell .cms-image-card-grid>.cms-media-item{padding:6px}.cms-shell .cms-image-card-grid .cms-work-image-order{grid-template-columns:repeat(2,minmax(0,1fr))}.cms-shell .cms-image-card-grid .cms-work-image-order button:last-child{grid-column:1/-1}}
+@media(max-width:330px){.cms-shell .cms-image-card-grid{grid-template-columns:minmax(0,1fr)}}
