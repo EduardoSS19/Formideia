@@ -98,3 +98,14 @@ class ImageBundleStorageTests(TestCase):
         with self.assertRaises(ValidationError):
             TenantImageBundles(self.owner, self.site.pk, storage=backend).save_bundle(BytesIO(self.image()))
         self.assertEqual(TenantAsset.objects.filter(state=TenantAsset.State.FAILED).count(), 3)
+
+    def test_stream_verification_checks_length_without_separate_head(self):
+        from tenancy.image_bundles import _verify_object
+        backend = Mock()
+        backend.open.side_effect = lambda *args: BytesIO(b"correct")
+        _verify_object(backend, "object", b"correct")
+        backend.size.assert_not_called()
+        for wrong in (b"short", b"correct-extra", b"CORRECT"):
+            backend.open.side_effect = lambda *args, wrong=wrong: BytesIO(wrong)
+            with self.assertRaises(ValidationError):
+                _verify_object(backend, "object", b"correct")
