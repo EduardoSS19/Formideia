@@ -1980,6 +1980,11 @@ test('nova obra recebe imagens adicionais e permite reordenar antes de salvar',a
  await page.getByRole('button',{name:'Adicionar à obra'}).click()
  await page.getByRole('button',{name:'Definir imagem 3 como principal'}).click()
  await expect(page.locator('.cms-work-image-card[data-primary=true]')).toHaveCount(1)
+ const cards=page.locator('.cms-work-image-card')
+ await expect(cards).toHaveCount(3)
+ const first=await cards.nth(0).boundingBox(),second=await cards.nth(1).boundingBox()
+ expect(Math.abs(first.y-second.y)).toBeLessThan(4)
+ expect(second.x).toBeGreaterThan(first.x)
  await page.getByRole('button',{name:'Salvar obra'}).click()
  await expect(page.getByRole('heading',{name:'Galeria.'})).toBeVisible()
  expect(submitted).toBeTruthy()
@@ -2054,4 +2059,23 @@ test('publicação R2 informa fila sem marcar a obra como publicada prematuramen
  state={status:'succeeded',total:2,completed:2,error:''};published=true
  await expect(page.getByText('Publicação concluída.')).toBeVisible({timeout:10000})
  await expect(page.getByRole('button',{name:'Atualizar publicação'})).toBeVisible()
+})
+
+
+test('biblioteca privada só revela a galeria depois da resposta de dados',async({page})=>{
+ let release
+ const pending=new Promise(resolve=>{release=resolve})
+ await page.route('**/api/cms/sites/',route=>route.fulfill({json:{sites:[{id:21,name:'Site Alfa',account:'Conta A',role:'owner',domains:[]}]}}))
+ await page.route('**/api/cms/sites/21/overview/',route=>route.fulfill({json:{works:{total:0},categoryOptions:[],permissions:{canEditWork:true,mediaLibraryEnabled:true}}}))
+ await page.route('**/api/cms/sites/21/media/library/',async route=>{await pending;return route.fulfill({json:{results:[{id:'a'.repeat(32),variants:[],totalBytes:10},{id:'b'.repeat(32),variants:[],totalBytes:20}],nextBefore:null,canUpload:true}})})
+ await page.goto('/painel/?workspace=sites&site=21&view=media',{waitUntil:'domcontentloaded'})
+ await expect(page.getByText('Carregando biblioteca…',{exact:true})).toBeVisible()
+ await expect(page.getByLabel('Imagens da biblioteca',{exact:true})).toHaveCount(0)
+ await expect(page.getByText('Nenhuma mídia privada neste site.')).toHaveCount(0)
+ release()
+ const grid=page.getByLabel('Imagens da biblioteca',{exact:true})
+ await expect(grid.locator('article')).toHaveCount(2)
+ const a=await grid.locator('article').nth(0).boundingBox(),b=await grid.locator('article').nth(1).boundingBox()
+ expect(Math.abs(a.y-b.y)).toBeLessThan(4)
+ expect(b.x).toBeGreaterThan(a.x)
 })
