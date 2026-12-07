@@ -231,3 +231,6 @@ TENANT_MEDIA_COMPACT_VARIANTS = os.environ.get("TENANT_MEDIA_COMPACT_VARIANTS", 
 # Independent staging-only performance experiments until measured and approved.
 TENANT_MEDIA_FAST_LOSSLESS = os.environ.get("TENANT_MEDIA_FAST_LOSSLESS", "false").lower() == "true"
 TENANT_R2_PARALLEL_PUT = os.environ.get("TENANT_R2_PARALLEL_PUT", "false").lower() == "true"
+
+# No HTTP route or automatic worker until staging topology and UX are ready.
+TENANT_MEDIA_QUEUE_ENABLED = os.environ.get("TENANT_MEDIA_QUEUE_ENABLED", "false").lower() == "true"
