@@ -109,3 +109,27 @@ class ImageBundleStorageTests(TestCase):
             backend.open.side_effect = lambda *args, wrong=wrong: BytesIO(wrong)
             with self.assertRaises(ValidationError):
                 _verify_object(backend, "object", b"correct")
+
+    def test_opt_in_verified_put_retains_ledger_and_no_readback(self):
+        from django.test import override_settings
+        from tenancy.r2_storage import PrivateR2Storage
+        backend = Mock(spec=PrivateR2Storage)
+        backend.put_verified_bundle_object.side_effect = lambda key, data: key
+        with override_settings(TENANT_R2_VERIFIED_PUT=True, TENANT_MEDIA_COMPACT_VARIANTS=True):
+            result = TenantImageBundles(self.owner, self.site.pk, storage=backend).save_bundle(BytesIO(self.image()))
+        self.assertEqual(backend.put_verified_bundle_object.call_count, 3)
+        backend.save.assert_not_called()
+        backend.open.assert_not_called()
+        self.assertEqual(TenantAsset.objects.filter(state=TenantAsset.State.STORED).count(), 3)
+        self.assertEqual(sum(a.size_bytes for a in TenantAsset.objects.all()), result["total_bytes"])
+
+    def test_opt_in_verified_put_does_not_fallback_on_uncertain_write(self):
+        from django.test import override_settings
+        from tenancy.r2_storage import PrivateR2Storage
+        backend = Mock(spec=PrivateR2Storage)
+        backend.put_verified_bundle_object.side_effect = OSError("ambiguous")
+        with override_settings(TENANT_R2_VERIFIED_PUT=True), self.assertRaises(OSError):
+            TenantImageBundles(self.owner, self.site.pk, storage=backend).save_bundle(BytesIO(self.image()))
+        backend.save.assert_not_called()
+        backend.open.assert_not_called()
+        self.assertEqual(TenantAsset.objects.filter(state=TenantAsset.State.FAILED).count(), 3)
