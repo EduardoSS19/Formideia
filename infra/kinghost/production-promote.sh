@@ -25,6 +25,12 @@ cd /opt/portfolio-production
 base=(docker compose -p portfolio-kinghost-production --project-directory /opt/portfolio-production -f compose.yml)
 current=("${base[@]}" -f compose.override.yaml)
 test "$("${current[@]}" config --services | sort | tr '\n' ' ')" = "db redis web "
+for directory in "$state" "$(docker info --format '{{.DockerRootDir}}')"; do
+    available="$(df -Pk "$directory" | awk 'END {print $4}')"
+    [[ "$available" =~ ^[0-9]+$ ]] && (( available >= 4 * 1024 * 1024 )) || {
+        echo "Insufficient free space (4 GiB minimum)." >&2; exit 1;
+    }
+done
 old_container="$("${current[@]}" ps -q web)"
 old_id="$(docker inspect -f '{{.Image}}' "$old_container")"
 test "$(docker inspect -f '{{.State.Health.Status}}' "$old_container")" = healthy
