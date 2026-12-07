@@ -26,7 +26,14 @@ export function CmsQuickHelp({ onNavigate, onClose, returnFocusRef }){
   if(dialog&&!dialog.open){
    trigger.current=returnFocusRef?.current||document.activeElement
    dialog.showModal()
-   search.current?.focus({preventScroll:true})
+   // On touch devices, opening the keyboard immediately can move the
+   // native dialog's visual viewport before its first interaction.
+   // Keep initial focus on the close control; search remains one tap away.
+   if(window.matchMedia('(pointer: coarse)').matches){
+    dialog.querySelector('button[aria-label="Fechar ajuda"]')?.focus({preventScroll:true})
+   }else{
+    search.current?.focus({preventScroll:true})
+   }
   }
  },[])
  const close=()=>{
