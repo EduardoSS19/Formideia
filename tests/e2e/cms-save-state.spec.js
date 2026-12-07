@@ -1950,6 +1950,7 @@ test('envio múltiplo de mídia é sequencial e mantém os arquivos na bibliotec
  expect(items).toHaveLength(0)
  await page.getByRole('button',{name:'Enviar 2 imagens'}).click()
  await expect(page.getByText('2 de 2 imagens enviadas')).toBeVisible()
+ await expect(page.getByLabel('Progresso dos envios').locator('progress[value="100"]')).toHaveCount(2)
  await expect(page.getByText('2 imagem(ns) armazenada(s).')).toBeVisible()
  await expect(page.getByText('Imagem privada',{exact:true})).toHaveCount(2)
  expect(maxActive).toBe(1)
