@@ -162,7 +162,7 @@ def prepare_editor_preview(upload):
     return _encode(pixels, "webp", quality=85, method=4).content
 
 
-def prepare_image(upload, *, recipe=None):
+def prepare_image(upload, *, recipe=None, compact=False):
     """Accept bounded still images, preserve original bytes and generate variants.
 
     PNG/transparent images use lossless codecs to protect illustration edges.
@@ -180,23 +180,25 @@ def prepare_image(upload, *, recipe=None):
     total = len(original)
     # Bound both dimensions (portrait photographs also need a max edge).
     max_edge = max(pixels.size)
-    edges = sorted({min(edge, max_edge) for edge in WIDTHS})
+    # The public renderer currently selects the closest compatible rendition
+    # at or below 1400px. Preserve that exact rendition; modern variants keep
+    # the maximum edge and existing quality/colour/alpha policy.
+    fallback_edge = max_edge if max_edge <= 1400 else 1280
+    modern_edges = {min(edge, max_edge) for edge in (320, 1280, 2560)}
+    edges = sorted(modern_edges | {fallback_edge}) if compact else sorted({min(edge, max_edge) for edge in WIDTHS})
     try:
         for edge in edges:
             scale = edge / max_edge
             size = (max(1, round(pixels.width * scale)), max(1, round(pixels.height * scale)))
             resized = pixels if size == pixels.size else pixels.resize(size, Image.Resampling.LANCZOS)
-            if lossless:
-                outputs = (
-                    _encode(resized, "webp", lossless=True, method=4),
-                    _encode(resized, "png", compress_level=6),
-                )
-            else:
-                quality = 92 if edge >= 1920 or edge == max_edge else 88
-                outputs = (
-                    _encode(resized, "webp", quality=quality, method=4),
-                    _encode(resized, "jpg", quality=quality, subsampling=0, optimize=True),
-                )
+            outputs = []
+            quality = 92 if edge >= 1920 or edge == max_edge else 88
+            if not compact or edge in modern_edges:
+                outputs.append(_encode(resized, "webp", lossless=True, method=4) if lossless
+                               else _encode(resized, "webp", quality=quality, method=4))
+            if not compact or edge == fallback_edge:
+                outputs.append(_encode(resized, "png", compress_level=6) if lossless
+                               else _encode(resized, "jpg", quality=quality, subsampling=0, optimize=True))
             for item in outputs:
                 total += item.size_bytes
                 if total > MAX_BUNDLE_BYTES:
