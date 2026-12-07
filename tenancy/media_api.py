@@ -13,7 +13,7 @@ from django.urls import reverse
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_http_methods
 from tenancy.image_bundles import TenantImageBundles
-from tenancy.image_pipeline import MAX_SOURCE_BYTES, FULL_RECIPE, validate_recipe
+from tenancy.image_pipeline import MAX_SOURCE_BYTES, FULL_RECIPE, validate_recipe, prepare_editor_preview
 from portfolio.tenant_content import PortfolioContent
 from tenancy.models import TenantAsset, TenantWorkCover, TenantWorkGalleryImage, TenantImageEdit
 from tenancy.private_api import member_site
@@ -204,6 +204,14 @@ def media_library(request, profile, can_change):
         return JsonResponse({"error":"storage_quota_not_configured"},status=409)
     if request.content_type != "multipart/form-data" or set(request.FILES)!={"image"} or len(request.FILES.getlist("image"))!=1:
         return JsonResponse({"error":"exactly_one_image_required"},status=400)
+    recipe = None
+    if request.POST:
+        try:
+            if set(request.POST) != {"recipe"} or len(request.POST.getlist("recipe")) != 1 or len(request.POST["recipe"]) > 1024:
+                raise ValueError
+            recipe = validate_recipe(json.loads(request.POST["recipe"]))
+        except (ValueError, ValidationError, RequestDataTooBig):
+            return JsonResponse({"error": "invalid_recipe"}, status=400)
     image=request.FILES["image"]
     if not 0 < image.size <= MAX_SOURCE_BYTES:
         return JsonResponse({"error":"image_size_invalid"},status=413)
@@ -218,7 +226,7 @@ def media_library(request, profile, can_change):
     if count>6:
         return JsonResponse({"error":"upload_rate_limit"},status=429)
     try:
-        result=TenantImageBundles(request.user,profile.pk).save_bundle(image,require_quota=True)
+        result=TenantImageBundles(request.user,profile.pk).save_bundle(image,require_quota=True,recipe=recipe)
     except PermissionDenied:
         return JsonResponse({"error":"site_not_found"},status=404)
     except ValidationError as exc:
@@ -236,6 +244,15 @@ def original_row(profile, bundle):
         portfolio=profile, storage_key__startswith=f"sites/{profile.pk}/bundles/{bundle}/original/",
         state=TenantAsset.State.STORED,
     ).first()
+
+
+def read_source(source):
+    with storages["tenant_private"].open(source.storage_key, "rb") as stream:
+        data = stream.read(MAX_SOURCE_BYTES+1)
+    if (len(data) > MAX_SOURCE_BYTES or len(data) != source.size_bytes
+            or sha256(data).hexdigest() != source.storage_key.rsplit("/",1)[-1].split(".")[0]):
+        raise ValidationError("Integridade do original não confere.")
+    return data
 
 
 @require_http_methods(["GET", "POST"])
@@ -258,15 +275,36 @@ def media_edit(request, profile, can_change, bundle):
     item = payload(profile, source_bundle)
     if not item:
         return JsonResponse({"error": "not_found"}, status=404)
+    # An initial crop stores only cropped renditions. Its root original remains
+    # private; generate a bounded preview on demand instead of storing a second bundle.
+    initial = TenantImageEdit.objects.filter(original=source, source=source).first()
     if request.method == "GET":
-        return JsonResponse({"source": item, "recipe": edit.recipe if edit else FULL_RECIPE})
+        if initial and request.GET.get("source_preview") == "1":
+            try:
+                key = f"tenant-editor-preview:{profile.account_id}"
+                cache.add(key, 0, 60)
+                if cache.incr(key) > 30:
+                    return JsonResponse({"error": "upload_rate_limit"}, status=429)
+                data = read_source(source)
+                preview = prepare_editor_preview(BytesIO(data))
+            except Exception:
+                return JsonResponse({"error": "storage_unavailable"}, status=503)
+            response = FileResponse(BytesIO(preview), content_type="image/webp")
+            response["Cache-Control"] = "private, no-store"
+            response["X-Content-Type-Options"] = "nosniff"
+            response["Cross-Origin-Resource-Policy"] = "same-origin"
+            return response
+        result = {"source": item, "recipe": edit.recipe if edit else FULL_RECIPE}
+        if initial:
+            result["sourcePreviewUrl"] = reverse("tenant-media-edit", kwargs={"site_id": profile.pk, "bundle": bundle}) + "?source_preview=1"
+        return JsonResponse(result)
     try:
         if request.content_type != "application/json" or len(request.body) > 1024:
             raise ValueError
         recipe = validate_recipe(json.loads(request.body))
     except (ValueError, ValidationError, RequestDataTooBig):
         return JsonResponse({"error": "invalid_recipe"}, status=400)
-    if recipe == FULL_RECIPE:
+    if recipe == FULL_RECIPE and not initial:
         return JsonResponse(item)
     if edit and recipe == edit.recipe:
         return JsonResponse(payload(profile, bundle))
@@ -292,11 +330,7 @@ def media_edit(request, profile, can_change, bundle):
     if count > 6:
         return JsonResponse({"error": "upload_rate_limit"}, status=429)
     try:
-        with storages["tenant_private"].open(source.storage_key, "rb") as stream:
-            data = stream.read(MAX_SOURCE_BYTES+1)
-        if (len(data) > MAX_SOURCE_BYTES or len(data) != source.size_bytes
-                or sha256(data).hexdigest() != source.storage_key.rsplit("/",1)[-1].split(".")[0]):
-            raise ValidationError("Integridade do original não confere.")
+        data = read_source(source)
         result = TenantImageBundles(request.user, profile.pk).save_bundle(
             BytesIO(data), require_quota=True, recipe=recipe, source=source)
         return JsonResponse(payload(profile, result["id"]), status=201)
