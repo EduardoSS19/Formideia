@@ -1971,3 +1971,11 @@
 .cms-tenant-metrics article{display:grid;padding:16px;background:var(--cms-panel);border:1px solid var(--cms-line);border-radius:10px}
 .cms-tenant-metrics strong{font-size:32px}
 @media(max-width:760px){.cms-tenant-shell{display:block}.cms-tenant-shell .cms-sidebar{position:static;height:auto;padding:16px;display:grid;gap:8px}.cms-tenant-shell .cms-brand{padding:0}.cms-tenant-nav{display:flex;flex-wrap:wrap;margin:0}.cms-tenant-shell .cms-topbar{position:static}.cms-tenant-metrics{grid-template-columns:1fr}}
+
+/* Keep native dialog's top layer stable while the mobile keyboard/focus changes.
+   Only the results and FAQ scroll; the close control stays outside that area. */
+.cms-quick-help[open]{position:fixed;inset:0;margin:auto;display:grid;grid-template-rows:minmax(0,1fr);height:min(660px,calc(100dvh - 28px));max-width:calc(100% - 28px);overflow:hidden}
+.cms-quick-help>.cms-help-shell{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;min-width:0;overflow:hidden}
+.cms-quick-help>.cms-help-shell>header{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:start;gap:12px;margin:0;padding:0 0 12px;background:#1b2018}
+.cms-quick-help>.cms-help-shell>header>button{position:relative;z-index:2;display:grid;place-items:center;box-sizing:border-box;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;line-height:1;touch-action:manipulation}
+.cms-quick-help .cms-help-body{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;padding:4px;scroll-padding:8px}
