@@ -405,7 +405,7 @@ def site_preview(request, profile, can_change):
     """Private preview of one site's published content, including empty sites."""
     from portfolio.views import portfolio_data
     request.tenant_portfolio = profile
-    return portfolio_data(request)
+    return portfolio_data(request, private_design_preview=True)
 
 
 @require_GET

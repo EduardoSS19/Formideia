@@ -102,3 +102,25 @@
 /* Leave space for canvas controls at the bottom of the embedded editor. */
 .visual-editor-ui .visual-editor-panel,.visual-editor-focused-canvas .visual-editor-panel{max-height:calc(100dvh - 132px)}
 @media(max-width:760px){.visual-editor-ui .visual-editor-panel,.visual-editor-focused-canvas .visual-editor-panel{bottom:76px;top:auto;max-height:min(55dvh,calc(100dvh - 144px))}}
+
+/* Distinguish a hover hint from an actively selected section. Editor only. */
+.visual-editor-ui .visual-editor-outline.is-hovered{border:1px dashed #b5d897;box-shadow:none}
+.visual-editor-ui .visual-editor-outline.is-hovered .visual-outline-label{background:#1b211c;color:#e0f2d4;border-color:#b5d897;font-weight:500}
+.visual-editor-ui .visual-editor-outline.is-selected{border:2px solid #b5d897;box-shadow:0 0 0 1px #1118}
+.visual-editor-ui .visual-editor-outline .visual-outline-label{max-width:min(240px,calc(100vw - 24px))}
+.visual-editor-ui .visual-quick-menu button:disabled{opacity:.45;cursor:default}
+@media(pointer:coarse){
+ .visual-editor-ui .visual-editor-toolbar button{width:44px;height:44px;min-width:44px;min-height:44px}
+ .visual-editor-ui .visual-quick-menu button{min-height:44px}
+ .visual-editor-ui .visual-insert-point{width:44px;height:44px}
+ .visual-editor-ui .visual-editor-outline .visual-drag-handle{display:none}
+ .visual-editor-ui .visual-editor-outline .visual-context-trigger{left:0;min-width:44px;min-height:44px}
+}
+
+/* The selected section's actions must remain available when the inspector
+   overlays the canvas. On narrow/touch viewports use the inspector exclusively. */
+.visual-editor-panel header .visual-inspector-header-actions{display:flex;align-items:center;gap:6px;flex:none}
+.visual-editor-panel header .visual-inspector-header-actions>button{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;font-size:18px;line-height:1;flex:none}
+@media(max-width:760px),(pointer:coarse){
+ .visual-editor-ui .visual-editor-outline .visual-context-trigger{display:none}
+}
