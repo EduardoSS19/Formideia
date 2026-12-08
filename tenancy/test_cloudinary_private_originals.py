@@ -80,3 +80,11 @@ class PrivateOriginalTests(SimpleTestCase):
         sign.assert_called_once_with("o-" + "a" * 32, "png", resource_type="image",
             type="authenticated", cloud_name="private-test", api_key="key",
             api_secret="secret", expires_at=1120, attachment=True)
+
+    @patch(MODULE + ".provider_request")
+    @patch(MODULE + "._connection")
+    def test_unsupported_format_does_not_contact_provider(self, connection, provider):
+        with self.assertRaises(CloudinaryConnectionError):
+            store_private_original(7, BytesIO(b"original"), "svg")
+        connection.assert_not_called()
+        provider.assert_not_called()
