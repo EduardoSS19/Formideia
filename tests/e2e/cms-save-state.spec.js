@@ -2399,3 +2399,23 @@ test('initial composition adapts the same visual model to explicit goals',async(
   expect(adaptInitialTemplate(original,[])).toBe(original)
  }
 })
+
+
+test('coleções privadas são criadas com ordem independente do acervo',async({page})=>{
+ let saved=null
+ await page.route('**/api/cms/sites/',route=>route.fulfill({json:{workspaceUserId:71,sites:[{id:21,name:'Alfa',account:'A',role:'owner',domains:[]}]}}))
+ await page.route('**/api/cms/sites/21/overview/',route=>route.fulfill({json:{works:{total:2},permissions:{canEditWork:true}}}))
+ await page.route('**/api/cms/sites/21/works/?*',route=>route.fulfill({json:{results:[{id:41,title:'Obra A',published:true},{id:42,title:'Obra B',published:false}],pagination:{hasMore:false}}}))
+ await page.route('**/api/cms/sites/21/collections/',route=>{if(route.request().method()==='POST'){saved=route.request().postDataJSON();return route.fulfill({status:201,json:{id:1,...saved}})}return route.fulfill({json:{results:saved?[{id:1,...saved}]:[],canChange:true}})})
+ await page.goto('/painel/?workspace=sites&site=21&view=collections')
+ await page.getByRole('button',{name:'Nova coleção'}).click()
+ await page.getByLabel('Título',{exact:true}).fill('Edital')
+ await page.getByRole('checkbox',{name:/Obra A/}).check()
+ await page.getByRole('checkbox',{name:/Obra B/}).check()
+ await page.getByRole('button',{name:'Subir Obra B'}).click()
+ await page.getByRole('button',{name:'Salvar coleção'}).click()
+ await expect(page.getByRole('button',{name:/Edital/})).toBeVisible()
+ expect(saved.workIds).toEqual([42,41])
+ await page.reload()
+ await expect(page.getByRole('button',{name:/Edital/})).toBeVisible()
+})
