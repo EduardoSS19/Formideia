@@ -2333,6 +2333,8 @@ test('fila R2 retoma o resultado após navegar sem reenviar o original',async({p
  await expect(page.getByAltText('Prévia local do envio')).toBeVisible()
  releaseUpload()
  await expect(page.getByText('Preparando versões…')).toBeVisible()
+ await expect(page.getByLabel('Tempo do envio de teste.png')).toContainText('Total:')
+ await expect(page.getByLabel('Tempo do envio de teste.png')).toContainText('Transferência:')
  await page.goto('/painel/?workspace=sites&site=21')
  done=true
  await expect(page.getByText('Uma imagem está pronta na biblioteca.')).toBeVisible({timeout:15000})

@@ -84,7 +84,7 @@ export function useImageQueue(endpoint,workspaceSite){
    setRows(current=>current.map(row=>{
     const job=results.get(row.job)
     if(!job)return row
-    return job.status==='succeeded'?{...row,status:'Concluído',file:null,item:job.item}:{...row,status:'Falhou',file:null,error:'Falha no processamento. Consulte a equipe antes de reenviar.'}
+    return job.status==='succeeded'?{...row,status:'Concluído',file:null,item:job.item,finishedAt:Date.now()}:{...row,status:'Falhou',file:null,finishedAt:Date.now(),error:'Falha no processamento. Consulte a equipe antes de reenviar.'}
    }))
   }
   window.addEventListener(imageReady,receive)
@@ -106,20 +106,21 @@ export function useImageQueue(endpoint,workspaceSite){
     if(stop.current){change(i,{status:'Não enviado'});continue}
     const {file,recipe}=list[i]
     if(!file.size||file.size>10*1024*1024){change(i,{status:'Falhou',error:errors.image_size_invalid});continue}
-    change(i,{status:'Enviando…',progress:0})
+    const startedAt=Date.now()
+    change(i,{status:'Enviando…',progress:0,startedAt})
     try{
      const form=new FormData();form.append('image',file);form.append('recipe',JSON.stringify(recipe))
      const destination=queued?'/api/cms/sites/'+site.id+'/media/uploads/':endpoint
-     const item=await uploadImage(destination,form,progress=>change(i,{progress}),()=>change(i,{status:'Processando…',progress:100}))
+     const item=await uploadImage(destination,form,progress=>change(i,{progress}),()=>change(i,{status:'Processando…',progress:100,transferredAt:Date.now()}))
      if(queued){
       if(!['queued','running','succeeded','failed'].includes(item.status))throw new Error(errors.storage_unavailable)
-      change(i,{job:item.id,status:'Preparando versões…',progress:100})
+      change(i,{job:item.id,status:'Preparando versões…',progress:100,acceptedAt:Date.now()})
       trackImage(site.id,item.id)
       continue
      }
-     uploaded.push(item);change(i,{status:'Concluído',progress:100,item})
+     uploaded.push(item);change(i,{status:'Concluído',progress:100,item,finishedAt:Date.now()})
     }catch(err){
-     change(i,{status:'Falhou',error:err.message})
+     change(i,{status:'Falhou',error:err.message,finishedAt:Date.now()})
      // Stop on rate limits, quota conflicts and uncertain writes.
      if(![400,413,415].includes(err.status)||err.code==='storage_quota_exceeded'){
       stop.current=true
@@ -142,11 +143,23 @@ function LocalThumbnail({file}){
  useEffect(()=>{const objectUrl=URL.createObjectURL(file);setUrl(objectUrl);return()=>URL.revokeObjectURL(objectUrl)},[file])
  return url?<img width="64" height="64" style={{objectFit:'contain'}} src={url} decoding="async" alt="Prévia local do envio"/>:null
 }
+function UploadTiming({row}){
+ const [now,setNow]=useState(Date.now)
+ useEffect(()=>{
+  if(!row.startedAt||row.finishedAt)return
+  setNow(Date.now());const timer=setInterval(()=>setNow(Date.now()),250)
+  return()=>clearInterval(timer)
+ },[row.startedAt,row.finishedAt])
+ if(!row.startedAt)return null
+ const elapsed=(start,end)=>new Intl.NumberFormat('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1}).format(Math.max(0,end-start)/1000)+' s'
+ const end=row.finishedAt||Math.max(now,row.startedAt)
+ return <small className="cms-upload-timing" aria-label={'Tempo do envio de '+row.name}>Total: {elapsed(row.startedAt,end)}{row.transferredAt&&<> · Transferência: {elapsed(row.startedAt,row.transferredAt)} · Preparação{row.acceptedAt?' / fila':''}: {elapsed(row.transferredAt,Math.max(end,row.transferredAt))}</>}{row.job&&row.finishedAt&&' (inclui consulta de status)'}</small>
+}
 export function ImageQueueStatus({queue,onChoose,disabled=false}){
  return <>{queue.notice&&<p role="status">{queue.notice}</p>}
  {queue.rows.length>0&&<section className="cms-upload-queue" aria-label="Progresso dos envios" aria-busy={queue.running}>
   <strong>{queue.rows.filter(row=>row.status==='Concluído').length} de {queue.rows.length} imagens enviadas</strong>
-  {queue.rows.map((row,i)=><div key={i} className="cms-upload-queue-row">{row.file&&<LocalThumbnail file={row.file}/>}<div className="cms-upload-queue-caption"><strong>{row.name}</strong><small>{row.status}{row.status==='Enviando…'?' · '+row.progress+'%':''}</small></div>{['Processando…','Preparando versões…'].includes(row.status)?<progress aria-label={'Processando '+row.name}/>:<progress aria-label={'Transferência de '+row.name} value={row.progress??0} max={100}/>}{row.error&&<small role="alert">{row.error}</small>}{row.item&&onChoose&&<><Thumbnail item={row.item} alt={'Imagem enviada '+row.name}/><button type="button" className="cms-cover-upload" disabled={queue.running||disabled} onClick={()=>onChoose(row.item)}>Adicionar à obra</button></>}</div>)}
+  {queue.rows.map((row,i)=><div key={i} className="cms-upload-queue-row">{row.file&&<LocalThumbnail file={row.file}/>}<div className="cms-upload-queue-caption"><strong>{row.name}</strong><small>{row.status}{row.status==='Enviando…'?' · '+row.progress+'%':''}</small><UploadTiming row={row}/></div>{['Processando…','Preparando versões…'].includes(row.status)?<progress aria-label={'Processando '+row.name}/>:<progress aria-label={'Transferência de '+row.name} value={row.progress??0} max={100}/>}{row.error&&<small role="alert">{row.error}</small>}{row.item&&onChoose&&<><Thumbnail item={row.item} alt={'Imagem enviada '+row.name}/><button type="button" className="cms-cover-upload" disabled={queue.running||disabled} onClick={()=>onChoose(row.item)}>Adicionar à obra</button></>}</div>)}
   {queue.running&&<button type="button" className="cms-editor-cancel" onClick={queue.cancel}>Cancelar próximos envios</button>}
  </section>}</>
 }
