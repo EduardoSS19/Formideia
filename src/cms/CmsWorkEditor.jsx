@@ -1,3 +1,5 @@
+import {CmsWorkCertificate} from './CmsWorkCertificate.jsx'
+import {useCmsSite} from './CmsSiteContext.js'
 import { CmsGalleryAlt } from './CmsGalleryAlt.jsx'
 import { useCmsDraftGuard } from './useCmsDraftGuard.js'
 import { useEffect, useState } from 'react'
@@ -119,6 +121,8 @@ function Field({ field, value, categories, onChange, readOnly = false }) {
 
 export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSave, onUploadCover, onLoadGallery, onUploadGalleryImage, onReplaceGalleryImage, onDeleteGalleryImage, onReorderGalleryImages, onLoadVideos, onAddVideo, onUpdateVideo, onDeleteVideo, onReorderVideos, onPreview, onPublish, onDelete, canDelete = false, mediaEnabled = true, mediaMaxBytes = 15 * 1024 * 1024, galleryBase = '/api/cms/works/', coverEditor = null, coverSaving = false, draftCoverPending = false, onCreateCategory, publicationQueueEnabled = false, readOnly = false }) {
   const { confirm, dialogNode } = useCmsConfirm()
+  const {site}=useCmsSite()
+  const [certificateOpen,setCertificateOpen]=useState(false)
   const [form, setForm] = useState(() => ({ ...work, category: String(work.category ?? '') }))
   const [saving, setSaving] = useState(false)
   const [publishing, setPublishing] = useState(false)
@@ -625,11 +629,13 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
         <div className="cms-editor-actions">
           <button className="cms-editor-cancel" type="button" onClick={cancelEditing} disabled={saving || coverSaving || categoryBusy}>← Voltar para obras</button>
           <div className="cms-editor-save-actions">
+            {site&&work.id&&!readOnly&&<button type="button" className="cms-editor-cancel" disabled={dirty||saving||coverSaving||draftCoverPending} onClick={()=>setCertificateOpen(true)}>Certificado de autenticidade</button>}
             {isNew && <button className="cms-editor-cancel" type="submit" value="add-another" disabled={readOnly || saving || coverSaving || categoryBusy || !(dirty || draftCoverPending)}>{saving ? 'Salvando…' : 'Salvar e adicionar outra'}</button>}
             <button className="cms-primary-button" type="submit" value="save" disabled={readOnly || saving || coverSaving || categoryBusy || !(dirty || draftCoverPending)}>{saving ? 'Salvando…' : isNew ? 'Salvar obra' : 'Salvar e continuar editando'} <span>↗</span></button>
           </div>
         </div>
       </form>
+      {certificateOpen&&<CmsWorkCertificate work={work} site={site} onClose={()=>setCertificateOpen(false)}/>}
       {dialogNode}
     </section>
   )
