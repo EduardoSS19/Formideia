@@ -138,3 +138,27 @@ class ImagePipelineTests(SimpleTestCase):
         original = self.source(Image.new("RGB", (800, 400), "blue"), "JPEG")
         self.assertEqual(prepare_image(BytesIO(original), compact=True),
                          prepare_image(BytesIO(original), compact=True, fast_lossless=True))
+
+    def test_experimental_hybrid_matches_compact_bytes_for_every_variant(self):
+        for mode, fmt in (("RGB", "JPEG"), ("RGBA", "PNG")):
+            with self.subTest(fmt=fmt):
+                color = (40, 80, 160, 120) if mode == "RGBA" else (40, 80, 160)
+                original = self.source(Image.new(mode, (1600, 900), color), fmt)
+                recipe = {**FULL_RECIPE, "rotation": 90}
+                baseline = prepare_image(BytesIO(original), compact=True, recipe=recipe)
+                initial = prepare_image(BytesIO(original), compact=True, recipe=recipe, rendition_stage="initial")
+                detail = prepare_image(BytesIO(original), compact=True, recipe=recipe, rendition_stage="detail")
+                self.assertEqual(initial.original, original)
+                self.assertEqual(detail.original, original)
+                self.assertEqual(len(initial.renditions), 2)
+                self.assertEqual(set(initial.renditions + detail.renditions), set(baseline.renditions))
+                self.assertLess(initial.total_bytes, baseline.total_bytes)
+
+    def test_experimental_hybrid_small_image_has_no_duplicate_detail(self):
+        original = self.source(Image.new("RGB", (32, 24), "blue"), "PNG")
+        initial = prepare_image(BytesIO(original), compact=True, rendition_stage="initial")
+        detail = prepare_image(BytesIO(original), compact=True, rendition_stage="detail")
+        self.assertEqual(initial, prepare_image(BytesIO(original), compact=True))
+        self.assertEqual(detail.renditions, ())
+        with self.assertRaises(ValueError):
+            prepare_image(BytesIO(original), rendition_stage="initial")
