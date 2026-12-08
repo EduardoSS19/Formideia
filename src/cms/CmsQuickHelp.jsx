@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 const TOOLS = [
  ['profile','Minha apresentação','Nome, descrição, foto, marca, e-mail e redes','perfil biografia identidade logo contato whatsapp instagram'],
@@ -35,6 +36,27 @@ export function CmsQuickHelp({ onNavigate, onClose, returnFocusRef }){
     search.current?.focus({preventScroll:true})
    }
   }
+  // Mobile focus/scroll can move the visual viewport relative to the layout
+  // viewport. Keep the modal and its close control inside the visible area.
+  if(!dialog)return
+  const viewport=window.visualViewport
+  const syncViewport=()=>{
+   const width=viewport?.width||window.innerWidth
+   const height=viewport?.height||window.innerHeight
+   dialog.style.setProperty('--help-vw',width+'px')
+   dialog.style.setProperty('--help-vh',height+'px')
+   dialog.style.setProperty('--help-vx',(viewport?.offsetLeft||0)+'px')
+   dialog.style.setProperty('--help-vy',(viewport?.offsetTop||0)+'px')
+  }
+  syncViewport()
+  viewport?.addEventListener('resize',syncViewport)
+  viewport?.addEventListener('scroll',syncViewport)
+  window.addEventListener('resize',syncViewport)
+  return ()=>{
+   viewport?.removeEventListener('resize',syncViewport)
+   viewport?.removeEventListener('scroll',syncViewport)
+   window.removeEventListener('resize',syncViewport)
+  }
  },[])
  const close=()=>{
   backdropPress.current=false
@@ -42,7 +64,7 @@ export function CmsQuickHelp({ onNavigate, onClose, returnFocusRef }){
   if(trigger.current?.isConnected)trigger.current.focus({preventScroll:true})
   onClose()
  }
- return <dialog ref={ref} className="cms-quick-help" aria-labelledby="cms-help-title" onCancel={event=>{event.preventDefault();close()}} onPointerDown={event=>{backdropPress.current=event.target===event.currentTarget}} onPointerCancel={()=>{backdropPress.current=false}} onClick={event=>{const outside=backdropPress.current&&event.target===event.currentTarget;backdropPress.current=false;if(outside)close()}}>
+ return createPortal(<dialog ref={ref} className="cms-quick-help" aria-labelledby="cms-help-title" onCancel={event=>{event.preventDefault();close()}} onPointerDown={event=>{backdropPress.current=event.target===event.currentTarget}} onPointerCancel={()=>{backdropPress.current=false}} onClick={event=>{const outside=backdropPress.current&&event.target===event.currentTarget;backdropPress.current=false;if(outside)close()}}>
   <section className="cms-help-shell">
    <header><div><p className="cms-eyebrow">ENCONTRE O QUE PRECISA</p><h2 id="cms-help-title">O que você quer fazer?</h2></div><button type="button" aria-label="Fechar ajuda" onClick={close}>×</button></header>
    <div className="cms-help-body">
@@ -52,5 +74,5 @@ export function CmsQuickHelp({ onNavigate, onClose, returnFocusRef }){
    <details className="cms-help-faq"><summary>Posso experimentar sem perder o design atual?</summary><p>Sim. Abra Design do site, escolha um modelo e use a prévia antes de salvar. O histórico de design permite recuperar versões substituídas. Ele não restaura arquivos ou obras excluídas.</p></details>
    </div>
   </section>
- </dialog>
+ </dialog>,document.body)
 }
