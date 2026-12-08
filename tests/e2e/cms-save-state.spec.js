@@ -2278,6 +2278,21 @@ test('CMS acessível: seleção e ações rápidas distinguem limites e Escape f
  expect(writes()).toBe(0)
 })
 
+test('editor visual seleciona o texto interno sem exigir o menu genérico',async({page})=>{
+ const {frame,writes}=await mockCanvasInteractionEditor(page)
+ await frame.getByLabel('Selecionar seção').selectOption('intro')
+ const field=frame.locator('#intro [data-visual-field="title"]')
+ await field.click()
+ await expect(field).toHaveAttribute('data-visual-selected-element','true')
+ const panel=frame.getByRole('complementary',{name:'Design da seção'})
+ await expect(panel.getByText('Editar conteúdo',{exact:true})).toBeVisible()
+ const title=panel.getByLabel('Título',{exact:true})
+ await title.fill('Introdução revisada')
+ await title.press('Tab')
+ await expect(frame.locator('#intro h2')).toHaveText('Introdução revisada')
+ expect(writes()).toBe(0)
+})
+
 test('arraste visual usa o destino atual e ignora soltura fora das seções',async({page})=>{
  const {frame,writes}=await mockCanvasInteractionEditor(page)
  const select=frame.getByLabel('Selecionar seção')
