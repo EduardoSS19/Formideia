@@ -46,3 +46,7 @@ PUT paralelo e fila de ingestão estavam desativados. O benchmark sintético
 confirmou assinaturas de variantes e mediu CPU e memória em um contêiner sem
 acesso ao R2. A validação integrada do escritor e do Worker segue pendente.
 Consulte o [handoff técnico](../HANDOFF_CODEX.md).
+
+## 8 de dezembro de 2026
+
+Validação em namespace sintético no R2 de staging, com 30 originais e 120 variantes relidas. Para JPEG, PNG e WebP, o endpoint privado do CMS devolveu os bytes esperados com HTTP 200 ao proprietário, 404 a um usuário de outra conta e 401 a uma requisição anônima. A resposta incluiu as diretivas de cache privado e no-store. Os sete testes locais de entrega pública do Worker passaram. A publicação integrada na borda segue pendente. As medidas fotográficas por tamanho e formato constam no [handoff](../HANDOFF_CODEX.md).
