@@ -5,6 +5,7 @@ from functools import wraps
 from .tenant_content import legacy_cms_allowed
 from tenancy.views import site_registry
 from studio_agenda.views import appointments, appointment_detail
+from studio_proposals.views import proposals, proposal_detail
 from tenancy.collections_api import collections, collection_detail
 from tenancy.workspace_preview import published_preview
 from tenancy.image_queue_api import image_intake, image_status
@@ -35,6 +36,8 @@ urlpatterns = [
     path("cms/sites/<int:site_id>/published-preview/", published_preview, name="tenant-published-preview"),
     path("cms/sites/<int:site_id>/collections/", collections, name="tenant-collections"),
     path("cms/sites/<int:site_id>/collections/<int:collection_id>/", collection_detail, name="tenant-collection-detail"),
+    path("cms/sites/<int:site_id>/proposals/", proposals, name="tenant-proposals"),
+    path("cms/sites/<int:site_id>/proposals/<int:proposal_id>/", proposal_detail, name="tenant-proposal-detail"),
     path("cms/sites/<int:site_id>/appointments/", appointments, name="tenant-appointments"),
     path("cms/sites/<int:site_id>/appointments/<int:appointment_id>/", appointment_detail, name="tenant-appointment-detail"),
     path("cms/sites/<int:site_id>/overview/", site_overview, name="tenant-overview"),
