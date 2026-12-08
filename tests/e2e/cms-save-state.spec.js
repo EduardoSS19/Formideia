@@ -2194,15 +2194,17 @@ test('CMS acessível: entrada direta em páginas preserva a intenção e oferece
 
 test('fila R2 retoma o resultado após navegar sem reenviar o original',async({page})=>{
  const id='11111111-1111-4111-8111-111111111111'
- let submitted=0,done=false
+ let submitted=0,done=false,releaseUpload
+ const pendingUpload=new Promise(resolve=>{releaseUpload=resolve})
  await page.route('**/api/cms/sites/',route=>route.fulfill({json:{sites:[{id:21,name:'Site Alfa',account:'Conta A',role:'owner',domains:[],queuedMediaUploads:true}]}}))
  await page.route('**/api/cms/sites/21/overview/',route=>route.fulfill({json:{works:{total:0},categoryOptions:[],permissions:{canEditWork:true,mediaLibraryEnabled:true}}}))
  await page.route('**/api/cms/sites/21/media/library/',route=>{
   expect(route.request().method()).toBe('GET')
   return route.fulfill({json:{results:[],canUpload:true}})
  })
- await page.route('**/api/cms/sites/21/media/uploads/',route=>{
+ await page.route('**/api/cms/sites/21/media/uploads/',async route=>{
   submitted++
+  await pendingUpload
   return route.fulfill({status:202,json:{id,status:'queued'}})
  })
  await page.route('**/api/cms/sites/21/media/uploads/'+id+'/',route=>route.fulfill({json:done?{id,status:'succeeded',item:{id:id.replaceAll('-',''),variants:[]}}:{id,status:'running'}}))
@@ -2210,8 +2212,16 @@ test('fila R2 retoma o resultado após navegar sem reenviar o original',async({p
  const png=Buffer.from(await page.evaluate(()=>document.createElement('canvas').toDataURL().split(',')[1]),'base64')
  await page.getByLabel('Enviar imagem privada').setInputFiles({name:'teste.png',mimeType:'image/png',buffer:png})
  await page.getByRole('button',{name:/^Enviar (1 imagem|imagem)$/}).click()
- await expect(page.getByText('Preparando versões…')).toBeVisible()
  await expect(page.getByAltText('Prévia local do envio')).toBeVisible()
+ await expect.poll(()=>submitted).toBe(1)
+ const menu=page.getByRole('button',{name:'Menu do espaço'}); if(await menu.isVisible()&&await menu.getAttribute('aria-expanded')==='false')await menu.click()
+ await page.locator('nav a[href*="view=overview"]:visible').first().click()
+ await expect(page.getByAltText('Prévia local do envio')).toBeVisible()
+ await page.locator('nav a[href*="view=media"]:visible').first().click()
+ await expect(page.getByLabel('Enviar imagem privada')).toBeVisible()
+ await expect(page.getByAltText('Prévia local do envio')).toBeVisible()
+ releaseUpload()
+ await expect(page.getByText('Preparando versões…')).toBeVisible()
  await page.goto('/painel/?workspace=sites&site=21')
  done=true
  await expect(page.getByText('Uma imagem está pronta na biblioteca.')).toBeVisible({timeout:15000})

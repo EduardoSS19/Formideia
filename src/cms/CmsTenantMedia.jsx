@@ -1,4 +1,4 @@
-import {useCallback,useEffect,useRef,useState} from 'react'
+import {createContext,useContext,useCallback,useEffect,useRef,useState} from 'react'
 import {useCmsSite} from './CmsSiteContext.js'
 import {trackImage,imageReady} from './UploadNotifications.jsx'
 import {useCmsDraftGuard} from './useCmsDraftGuard.js'
@@ -71,8 +71,10 @@ function reviewFiles(files){
  if(list.some(file=>!file.size||file.size>10*1024*1024))throw new Error(errors.image_size_invalid)
  return list
 }
-function useImageQueue(endpoint){
- const {site}=useCmsSite()
+export const BackgroundUploads=createContext(null)
+export function useImageQueue(endpoint,workspaceSite){
+ const {site:contextSite}=useCmsSite()
+ const site=workspaceSite||contextSite
  const queued=Boolean(site?.queuedMediaUploads)
  const [rows,setRows]=useState([])
  useEffect(()=>{
@@ -130,12 +132,17 @@ function useImageQueue(endpoint){
  }
  return {rows,running,notice,start,queued,cancel:()=>{stop.current=true;setNotice('Cancelando os próximos envios. A imagem em processamento será concluída.')}}
 }
+function useDashboardQueue(endpoint){
+ const shared=useContext(BackgroundUploads)
+ const local=useImageQueue(endpoint)
+ return shared?.queued?shared:local
+}
 function LocalThumbnail({file}){
  const [url,setUrl]=useState('')
  useEffect(()=>{const objectUrl=URL.createObjectURL(file);setUrl(objectUrl);return()=>URL.revokeObjectURL(objectUrl)},[file])
  return url?<img width="64" height="64" style={{objectFit:'contain'}} src={url} decoding="async" alt="Prévia local do envio"/>:null
 }
-function ImageQueueStatus({queue,onChoose,disabled=false}){
+export function ImageQueueStatus({queue,onChoose,disabled=false}){
  return <>{queue.notice&&<p role="status">{queue.notice}</p>}
  {queue.rows.length>0&&<section className="cms-upload-queue" aria-label="Progresso dos envios" aria-busy={queue.running}>
   <strong>{queue.rows.filter(row=>row.status==='Concluído').length} de {queue.rows.length} imagens enviadas</strong>
@@ -146,7 +153,7 @@ function ImageQueueStatus({queue,onChoose,disabled=false}){
 
 const uniqueImages=items=>[...new Map(items.filter(Boolean).map(item=>[item.id,item])).values()]
 export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSavingChange, draftCover=null, onDraftCoverChange, galleryEndpoint=null, draftGallery=[], onDraftGalleryChange}){
- const queue=useImageQueue(libraryEndpoint)
+ const queue=useDashboardQueue(libraryEndpoint)
  const [cover,setCover]=useState(null),[gallery,setGallery]=useState([])
  const [dragged,setDragged]=useState(null),[editTarget,setEditTarget]=useState(null),[staged,setStaged]=useState(null)
  const [library,setLibrary]=useState(null),[busy,setBusy]=useState(false),[ready,setReady]=useState(!galleryEndpoint),[error,setError]=useState(''),[message,setMessage]=useState('')
@@ -156,7 +163,7 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
  const applyEdit=useCallback((id,recipe)=>request(libraryEndpoint+encodeURIComponent(id)+'/edit/',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(recipe)}),[libraryEndpoint])
  const visibleCover=galleryEndpoint?cover:draftCover
  const images=uniqueImages([visibleCover,...(galleryEndpoint?gallery:draftGallery)])
- useCmsDraftGuard(Boolean(staged||editTarget),busy||queue.running)
+ useCmsDraftGuard(Boolean(staged||editTarget),busy||(!queue.queued&&queue.running))
  useEffect(()=>{
   if(!galleryEndpoint){setReady(true);return}
   const controller=new AbortController()
@@ -205,6 +212,7 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
  function cancelUpload(){setStaged(null);onSavingChange(false)}
  async function upload(files){
   if(busy||queue.running||!files?.length)return
+  if(queue.queued){onSavingChange(false);setError('');setMessage('');void queue.start(files);return}
   setBusy(true);onSavingChange(true);setError('');setMessage('')
   try{
    await queue.start(files,async items=>{
@@ -270,7 +278,7 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
 }
 export function CmsTenantMedia({site}){
  const endpoint='/api/cms/sites/'+encodeURIComponent(String(site.id))+'/media/library/'
- const queue=useImageQueue(endpoint)
+ const queue=useDashboardQueue(endpoint)
  const [items,setItems]=useState([]),[cursor,setCursor]=useState(null),[canUpload,setCanUpload]=useState(false)
  const [staged,setStaged]=useState(null),[editTarget,setEditTarget]=useState(null)
  const loadEdit=useCallback(id=>request(endpoint+encodeURIComponent(id)+'/edit/'),[endpoint])
@@ -297,6 +305,7 @@ export function CmsTenantMedia({site}){
  }
  async function upload(files){
   if(!canUpload||busy||loading||queue.running||!files?.length)return
+  if(queue.queued){setError('');setMessage('');void queue.start(files);return}
   setBusy(true);setError('');setMessage('')
   try{await queue.start(files,async uploaded=>{
    setMessage(uploaded.length+' imagem(ns) armazenada(s).')
