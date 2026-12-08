@@ -13,6 +13,7 @@ import './CmsLayoutManager.css'
 import { SITE_BLOCKS, SITE_FAMILIES } from '../layout/siteLibrary.js'
 import { LAYOUT_PRESETS, buildPresetPageSchema } from '../layout/layoutPresets.js'
 import { mergeRecipe } from '../layout/modularRecipes.js'
+import { adaptInitialTemplate } from '../layout/templateGoals.js'
 import { ADAPTIVE_VARIANTS, GOALS, recommendModel, cleanContentField } from '../layout/adaptiveLibrary.js'
 import { FIELDS, GALLERY_FIELDS, supportsGalleryMode, hasExplorableGallery, inheritGalleryModes, GALLERY_VIEW_OPTIONS, COLUMN_GALLERY_MODES, SIDE_CAPTION_MODES, VISUAL_SECTION_TYPES, LOCAL_FIELDS, patchSectionDesign, SECTION_TEMPLATES, SECTION_DESIGNS } from '../layout/visualDesignOptions.js'
 
@@ -170,7 +171,7 @@ const PALETTES = [
 ]
 const PREVIEW_DEVICES = { desktop: { label:'Desktop', width:1440, height:900 }, tablet: { label:'Tablet', width:768, height:1024 }, mobile: { label:'Celular', width:390, height:844 } }
 
-function buildPresetSettings(base,preset){
+function buildPresetSettings(base,preset,goals=[]){
   // A escolha de um modelo substitui toda a configuração visual anterior.
   // Conteúdo autoral (páginas e seções já criadas) permanece intacto.
   const next={
@@ -178,7 +179,7 @@ function buildPresetSettings(base,preset){
     ...preset.settings,
     custom_sections:base.custom_sections||[],
     ...(base.home_seo?{home_seo:base.home_seo}:{}),
-    page_schema:mergeRecipe(base.page_schema,preset)??buildPresetPageSchema(preset),
+    page_schema:base.page_schema?(mergeRecipe(base.page_schema,preset)??buildPresetPageSchema(preset)):adaptInitialTemplate(buildPresetPageSchema(preset),goals),
     home_seo:base.home_seo||{},
     gallery_view_count:preset.settings.gallery_view_count==='2'?'2':'1',
     ...(preset.settings.gallery_view_count==='2'?{gallery_secondary_mode:preset.settings.gallery_secondary_mode||'lista'}:{}),
@@ -578,7 +579,7 @@ export function CmsLayoutManager({initialWorkspace='models'}){
     const changingModel=preset.id!==previewingPresetId||settings.page_schema?.recipe!==preset.id
     if(changingModel){
       setPreviewPageId(null)
-      setSettings(current=>buildPresetSettings(current,preset))
+      setSettings(current=>buildPresetSettings(current,preset,onboardingGoal))
       setPreviewSecondary(false)
       setEditingTheme(preset.settings.default_theme==='claro'?'light':'dark')
     }
