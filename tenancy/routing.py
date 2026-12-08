@@ -7,7 +7,7 @@ from django.db.models import Q
 from .models import ArtistDomain
 
 
-RESERVED_LABELS = frozenset({"www", "admin", "api", "studio", "painel", "conta", "gestao", "mail", "static", "media", "assets", "auth"})
+RESERVED_LABELS = frozenset({"www", "admin", "api", "studio", "painel", "conta", "gestao", "mail", "static", "media", "assets", "auth", "app", "staging", "status", "support"})
 PUBLIC_API_PATHS = frozenset({"/api/portfolio/", "/api/contact/", "/api/health/"})
 PRIVATE_ROOTS = frozenset({"admin", "painel", "gestao", "conta", "entrar", "sair", "studio", "api"})
 
@@ -34,11 +34,25 @@ class TenantPublicRoutingMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        if not settings.TENANT_PUBLIC_ROUTING:
+        platform_enabled = getattr(settings, "PLATFORM_PUBLIC_HOST_ENABLED", False)
+        if not settings.TENANT_PUBLIC_ROUTING and not platform_enabled:
             return self.get_response(request)
         host, _ = split_domain_port(request.get_host())
         host = host.rstrip(".").lower()
         if request.path == "/api/health/":
+            return self.get_response(request)
+        platform_root = settings.PLATFORM_ROOT_DOMAIN
+        if platform_enabled and platform_root:
+            # Never allow a platform host (including reserved labels) to fall
+            # through into the legacy portfolio or private CMS.
+            if host in (platform_root, "www." + platform_root):
+                request.urlconf = "config.platform_public_urls"
+                return self.get_response(request)
+            if host.endswith("." + platform_root):
+                label = host[:-(len(platform_root) + 1)]
+                if "." in label or label in RESERVED_LABELS or not settings.TENANT_PUBLIC_ROUTING:
+                    return HttpResponseNotFound("Site não encontrado.")
+        if not settings.TENANT_PUBLIC_ROUTING:
             return self.get_response(request)
         if host in settings.LEGACY_SITE_HOSTS:
             return self.get_response(request)

@@ -9,6 +9,9 @@ from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 PLATFORM_ROOT_DOMAIN = os.environ.get("PLATFORM_ROOT_DOMAIN", "").strip().lower().strip(".")
+# Public platform host is opt-in; never expose the legacy CMS by host alias.
+PLATFORM_PUBLIC_HOST_ENABLED = os.environ.get("PLATFORM_PUBLIC_HOST_ENABLED", "false").lower() == "true"
+PLATFORM_NAME = os.environ.get("PLATFORM_NAME", "Formideia").strip() or "Formideia"
 # Opt-in until domain certificates, analytics and CMS isolation are verified.
 TENANT_PUBLIC_ROUTING = os.environ.get("TENANT_PUBLIC_ROUTING", "false").lower() == "true"
 # Set explicitly in staging only; default production entry is unchanged.
