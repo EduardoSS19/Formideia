@@ -68,6 +68,7 @@ INSTALLED_APPS = [
     "tenancy.apps.TenancyConfig",
     "studio_catalog.apps.StudioCatalogConfig",
     "studio_clients",
+    "studio_proposals",
 ]
 
 MIDDLEWARE = [

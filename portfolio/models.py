@@ -276,3 +276,14 @@ class ReferenceLink(models.Model):
 
     def __str__(self):
         return self.text
+
+class PortfolioCollection(models.Model):
+    """Private, ordered selection of existing works; never a public share."""
+    portfolio = models.ForeignKey(ArtistProfile, on_delete=models.CASCADE, related_name="curated_collections")
+    title = models.CharField(max_length=120)
+    introduction = models.TextField(blank=True, default="")
+    work_ids = models.JSONField(default=list, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-updated_at", "-pk")

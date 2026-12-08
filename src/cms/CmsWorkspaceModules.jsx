@@ -1,15 +1,16 @@
 import {useState} from 'react'
 
 export const WORKSPACE_MODULES=[
- {id:'portfolio',label:'Portfólio',description:'Organize trabalhos, projetos, obras e categorias.',views:['works','categories']},
+ {id:'portfolio',label:'Portfólio',description:'Organize trabalhos, projetos, obras e categorias.',views:['works','categories','collections']},
  {id:'content',label:'Conteúdo complementar',description:'Gerencie referências, redes sociais e outros conteúdos.',views:['content']},
+ {id:'proposals',label:'Propostas e orçamentos',description:'Crie propostas comerciais com itens e valores.',views:['proposals']},
  {id:'clients',label:'Clientes',description:'Cadastre contatos, acompanhe oportunidades e organize seu atendimento.',views:['clients']},
  {id:'analytics',label:'Estatísticas',description:'Acompanhe visitas e desempenho do site.',views:['analytics']},
 ]
 const PROFILES=[
  ['artist','Artista'],['photo','Fotografia'],['design','Design e criação'],['service','Serviços e profissionais'],['business','Empresa'],['other','Outro'],
 ]
-const suggestions={artist:['portfolio','content','analytics'],photo:['portfolio','content','analytics'],design:['portfolio','content','analytics'],service:['content','analytics','clients'],business:['content','analytics','clients'],other:['content']}
+const suggestions={artist:['portfolio','content','analytics'],photo:['portfolio','content','analytics'],design:['portfolio','content','analytics'],service:['content','analytics','proposals','clients'],business:['content','analytics','proposals','clients'],other:['content']}
 const planned=[['Agenda e reservas','Agendamentos e disponibilidade'],['Loja','Produtos, pedidos e pagamentos'],['Contatos','Formulários e caixa de entrada'],['Blog','Artigos e publicações'],['SEO','Gestão avançada de visibilidade']]
 const defaults=WORKSPACE_MODULES.map(m=>m.id)
 const clean=value=>Array.isArray(value)?defaults.filter(id=>value.includes(id)):defaults
