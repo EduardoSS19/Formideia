@@ -7,7 +7,7 @@ from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 from tenancy.image_pipeline import MAX_SOURCE_BYTES, validate_recipe
 from tenancy.image_upload_queue import enqueue, queue_enabled
-from tenancy.media_api import enabled, payload
+from tenancy.media_api import enabled, payload, clean_library_category
 from tenancy.models import TenantImageUploadJob
 from tenancy.private_api import member_site
 
@@ -39,8 +39,11 @@ def image_intake(request, profile, can_change):
         if request.content_type != "multipart/form-data" or set(request.FILES) != {"image"} or len(request.FILES.getlist("image")) != 1:
             return JsonResponse({"error": "exactly_one_image_required"}, status=400)
         recipe = None
-        if request.POST:
-            if set(request.POST) != {"recipe"} or len(request.POST.getlist("recipe")) != 1 or len(request.POST["recipe"]) > 1024:
+        if set(request.POST)-{"recipe","category"} or len(request.POST.getlist("category"))>1:
+            raise ValueError
+        category=clean_library_category(request.POST.get("category",""))
+        if "recipe" in request.POST:
+            if len(request.POST.getlist("recipe")) != 1 or len(request.POST["recipe"]) > 1024:
                 raise ValueError
             recipe = validate_recipe(json.loads(request.POST["recipe"]))
     except (ValueError, ValidationError, RequestDataTooBig):
@@ -57,7 +60,7 @@ def image_intake(request, profile, can_change):
     if count > 6:
         return JsonResponse({"error": "upload_rate_limit"}, status=429, headers={"Retry-After": "61"})
     try:
-        job = enqueue(request.user, profile.pk, image, recipe=recipe)
+        job = enqueue(request.user, profile.pk, image, recipe=recipe, category=category)
     except PermissionDenied:
         return JsonResponse({"error": "site_not_found"}, status=404)
     except ValidationError as exc:

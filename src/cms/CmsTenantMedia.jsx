@@ -114,13 +114,13 @@ export function useImageQueue(endpoint,workspaceSite){
   try{
    for(let i=0;i<list.length;i++){
     if(stop.current){change(i,{status:'Não enviado'});continue}
-    const {file,recipe}=list[i]
+    const {file,recipe,category}=list[i]
     if(!file.size||file.size>10*1024*1024){change(i,{status:'Falhou',error:errors.image_size_invalid});continue}
     if(queued&&!await pace(i)){change(i,{status:'Não enviado'});continue}
     const startedAt=Date.now()
     change(i,{status:'Enviando…',progress:0,startedAt,attemptStartedAt:startedAt,file:queued?file:null})
     try{
-     const form=new FormData();form.append('image',file);form.append('recipe',JSON.stringify(recipe))
+     const form=new FormData();form.append('image',file);form.append('recipe',JSON.stringify(recipe));if(category)form.append('category',category)
      const destination=queued?'/api/cms/sites/'+site.id+'/media/uploads/':endpoint
      let item,attempt=0
      for(;;){
@@ -318,7 +318,7 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
    {galleryLoaded&&images.length>0&&<small>Remover uma imagem da obra mantém o arquivo na biblioteca de mídias.</small>}
   </div>
  </details>
- {staged&&<CmsUploadReview files={staged} onClose={cancelUpload} onConfirm={files=>{setStaged(null);return upload(files)}}/>}
+ {staged&&<CmsUploadReview files={staged} categoryEndpoint={libraryEndpoint} onClose={cancelUpload} onConfirm={files=>{setStaged(null);return upload(files)}}/>}
  {editTarget&&<CmsImageEditor item={editTarget} load={loadEdit} apply={applyEdit} onResult={useEdited} onClose={closeEdit}/>}
  </>
 }
@@ -360,7 +360,7 @@ export function CmsTenantMedia({site}){
   })}finally{setBusy(false)}
  }
  async function categorize(){if(!selected.length||busy)return;setBusy(true);setError('');try{await request(endpoint,{method:'PATCH',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify({bundles:selected,category:categoryName})});setSelected([]);setCategoryName('');setMessage('Categoria atualizada.');await load()}catch(err){setError(err.message)}finally{setBusy(false)}}
- if(staged)return <CmsUploadReview files={staged} onClose={()=>setStaged(null)} onConfirm={files=>{setStaged(null);return upload(files)}}/>
+ if(staged)return <CmsUploadReview files={staged} categories={categories} initialCategory={filter||''} onClose={()=>setStaged(null)} onConfirm={files=>{setStaged(null);return upload(files)}}/>
  if(editTarget)return <CmsImageEditor item={editTarget} load={loadEdit} apply={applyEdit} onClose={()=>setEditTarget(null)} onResult={async()=>{setEditTarget(null);setMessage('Versão privada preparada. O original foi preservado.');await load()}}/>
  return <section><header className="cms-media-heading" onDragOver={event=>{if(canUpload)event.preventDefault()}} onDrop={event=>{if(canUpload){event.preventDefault();prepareUpload(event.dataTransfer.files)}}}><div><p className="cms-eyebrow">ACERVO PRIVADO</p><h1>Mídias<span>.</span></h1><p>Originais preservados e versões otimizadas. Os arquivos desta biblioteca não são publicados automaticamente.</p></div>{canUpload&&<label className={'cms-cover-upload'+(busy?' disabled':'')}>{busy?'Processando…':'＋ Enviar imagens'}<input type="file" multiple aria-label="Enviar imagem privada" accept="image/jpeg,image/png,image/webp" onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value='';prepareUpload(files)}} disabled={busy||loading}/></label>}</header>
  {error&&<p className="cms-media-message error" role="alert">{error} <button type="button" disabled={busy||loading} onClick={()=>load()}>Tentar novamente</button></p>}{message&&<p className="cms-media-message" role="status">{message}</p>}

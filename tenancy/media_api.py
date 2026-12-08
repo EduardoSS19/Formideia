@@ -21,6 +21,12 @@ from tenancy.private_api import member_site
 from tenancy.publication import BUNDLE, VARIANT, TYPES
 
 
+def clean_library_category(value):
+    if not isinstance(value,str) or len(value)>100 or any(ord(c)<32 for c in value):
+        raise ValueError("Invalid media category")
+    return " ".join(value.split())
+
+
 def enabled():
     return getattr(settings,"TENANT_MEDIA_UPLOADS_ENABLED",False) and "tenant_private" in settings.STORAGES
 
@@ -239,9 +245,7 @@ def media_library(request, profile, can_change):
             if not isinstance(data,dict) or set(data)!={"bundles","category"}:
                 raise ValueError
             bundles,category=data["bundles"],data["category"]
-            if not isinstance(category,str) or len(category)>100 or any(ord(c)<32 for c in category):
-                raise ValueError
-            category=" ".join(category.split())
+            category=clean_library_category(category)
             if not isinstance(bundles,list) or not 1<=len(bundles)<=100 or any(not isinstance(b,str) or not BUNDLE.fullmatch(b) for b in bundles) or len(set(bundles))!=len(bundles):
                 raise ValueError
             match=Q()
@@ -283,13 +287,16 @@ def media_library(request, profile, can_change):
     if request.content_type != "multipart/form-data" or set(request.FILES)!={"image"} or len(request.FILES.getlist("image"))!=1:
         return JsonResponse({"error":"exactly_one_image_required"},status=400)
     recipe = None
-    if request.POST:
-        try:
-            if set(request.POST) != {"recipe"} or len(request.POST.getlist("recipe")) != 1 or len(request.POST["recipe"]) > 1024:
+    try:
+        if set(request.POST)-{"recipe","category"} or len(request.POST.getlist("category"))>1:
+            raise ValueError
+        category=clean_library_category(request.POST.get("category",""))
+        if "recipe" in request.POST:
+            if len(request.POST.getlist("recipe"))!=1 or len(request.POST["recipe"])>1024:
                 raise ValueError
-            recipe = validate_recipe(json.loads(request.POST["recipe"]))
-        except (ValueError, ValidationError, RequestDataTooBig):
-            return JsonResponse({"error": "invalid_recipe"}, status=400)
+            recipe=validate_recipe(json.loads(request.POST["recipe"]))
+    except (ValueError, ValidationError, RequestDataTooBig):
+        return JsonResponse({"error": "invalid_recipe"}, status=400)
     image=request.FILES["image"]
     if not 0 < image.size <= MAX_SOURCE_BYTES:
         return JsonResponse({"error":"image_size_invalid"},status=413)
@@ -304,7 +311,7 @@ def media_library(request, profile, can_change):
     if count>6:
         return JsonResponse({"error":"upload_rate_limit"},status=429)
     try:
-        result=TenantImageBundles(request.user,profile.pk).save_bundle(image,require_quota=True,recipe=recipe)
+        result=TenantImageBundles(request.user,profile.pk).save_bundle(image,require_quota=True,recipe=recipe,category=category)
     except PermissionDenied:
         return JsonResponse({"error":"site_not_found"},status=404)
     except ValidationError as exc:
