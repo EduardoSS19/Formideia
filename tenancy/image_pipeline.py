@@ -182,13 +182,15 @@ def prepare_editor_preview(upload):
     return _encode(pixels, "webp", quality=85, method=4).content
 
 
-def prepare_image(upload, *, recipe=None, compact=False, fast_lossless=False, timings=None):
+def prepare_image(upload, *, recipe=None, compact=False, fast_lossless=False, timings=None, rendition_stage="all"):
     """Accept bounded still images, preserve original bytes and generate variants.
 
     PNG/transparent images use lossless codecs to protect illustration edges.
     Photographic JPEG/WebP input uses high-quality WebP and a JPEG fallback
     without chroma subsampling. All widths are bounded by the source width.
     """
+    if rendition_stage not in {"all", "initial", "detail"} or (rendition_stage != "all" and not compact):
+        raise ValueError("Experimental stages require compact mode.")
     original, fmt, pixels = _decode_image(upload, timings=timings)
 
     if recipe is not None:
@@ -206,7 +208,15 @@ def prepare_image(upload, *, recipe=None, compact=False, fast_lossless=False, ti
     # the maximum edge and existing quality/colour/alpha policy.
     fallback_edge = max_edge if max_edge <= 1400 else 1280
     modern_edges = {min(edge, max_edge) for edge in (320, 1280, 2560)}
-    edges = sorted(modern_edges | {fallback_edge}) if compact else sorted({min(edge, max_edge) for edge in WIDTHS})
+    # Candidate only: preserve the exact existing fallback and a thumbnail;
+    # larger modern variants are generated separately when requested.
+    include_fallback = rendition_stage != "detail"
+    thumbnail_edge = min(320, max_edge)
+    if rendition_stage == "initial":
+        modern_edges = {thumbnail_edge}
+    elif rendition_stage == "detail":
+        modern_edges -= {thumbnail_edge}
+    edges = sorted(modern_edges | ({fallback_edge} if include_fallback else set())) if compact else sorted({min(edge, max_edge) for edge in WIDTHS})
     try:
         for edge in edges:
             scale = edge / max_edge
@@ -219,7 +229,7 @@ def prepare_image(upload, *, recipe=None, compact=False, fast_lossless=False, ti
                 with _phase(timings, "encode_webp"):
                     outputs.append(_encode(resized, "webp", lossless=True, method=2 if fast_lossless else 4) if lossless
                                    else _encode(resized, "webp", quality=quality, method=4))
-            if not compact or edge == fallback_edge:
+            if not compact or (include_fallback and edge == fallback_edge):
                 with _phase(timings, "encode_png" if lossless else "encode_jpeg"):
                     outputs.append(_encode(resized, "png", compress_level=3 if fast_lossless else 6) if lossless
                                    else _encode(resized, "jpg", quality=quality, subsampling=0, optimize=True))
