@@ -15,6 +15,12 @@ if [[ -e "$state/in-progress" ]]; then
     echo "Previous deployment requires manual inspection; refusing to continue." >&2
     exit 1
 fi
+# A separate worker can still write the staging database during the dump.
+workers="$(docker ps --quiet --filter label=portfolio.kinghost.staging.image-worker=true)"
+if [[ -n "$workers" ]]; then
+    echo "Stop the staging image worker before deploying." >&2
+    exit 1
+fi
 base=(docker compose -p "$project" --env-file .env.kinghost-staging -f compose.kinghost-staging.yml -f compose.ssh-staging.yml)
 "${base[@]}" config --quiet
 # Initial version deliberately refuses an unknown topology or a live queue worker.

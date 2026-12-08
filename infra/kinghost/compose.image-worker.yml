@@ -1,0 +1,43 @@
+name: portfolio-kinghost-image-worker
+
+services:
+  image-worker:
+    image: ${KINGHOST_IMAGE_WORKER_IMAGE:?Set the exact staging release image}
+    pull_policy: never
+    command: ["python", "manage.py", "processar_imagens", "--heartbeat-file", "/tmp/image-worker-heartbeat"]
+    profiles: ["image-worker"]
+    env_file: "${KINGHOST_IMAGE_WORKER_ENV:?Set the dedicated staging worker env file}"
+    environment:
+      DEBUG: "false"
+      CLOUDINARY_CLOUD_NAME: image-worker-unused
+      CLOUDINARY_API_KEY: "0"
+      CLOUDINARY_API_SECRET: image-worker-unused
+      TENANT_MEDIA_FAST_LOSSLESS: "false"
+      PYTHONDONTWRITEBYTECODE: "1"
+    labels:
+      portfolio.kinghost.staging.image-worker: "true"
+    cpus: 0.75
+    mem_limit: 1024m
+    memswap_limit: 1024m
+    pids_limit: 32
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 5m
+    restart: "on-failure:5"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from pathlib import Path; from time import time; assert time() - Path('/tmp/image-worker-heartbeat').stat().st_mtime < 280"]
+      interval: 30s
+      timeout: 4s
+      retries: 2
+      start_period: 30s
+    networks:
+      - staging
+
+networks:
+  staging:
+    external: true
+    name: portfolio-kinghost-staging_default
