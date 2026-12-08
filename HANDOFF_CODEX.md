@@ -148,3 +148,11 @@ Rodadas em réplicas da imagem bf24da8 com PostgreSQL e Redis dedicados, 50 port
 | Worker 0,5 vCPU | 392 ms | 428 ms | 30 de 30 | 243,6 s |
 
 Os dois limites do worker concluíram a carga sem erros. A rodada de meio vCPU demorou 47,2 s a mais e não melhorou a latência pública observada. A cota de 0,75 vCPU é a melhor candidata medida. A meta pública de 300 ms continua pendente. O master avançou para 79e5d57 após a imagem usada. O efeito na navegação e edição em navegador precisa ser validado na interface atual.
+
+## 8 de dezembro — Uploads novos e versões privadas do R2
+
+O [PR #225](https://github.com/EduardoSS19/Portfolio_luli/pull/225) configura o worker com limite de 0,75 vCPU e 1 GiB. O [PR #226](https://github.com/EduardoSS19/Portfolio_luli/pull/226) integra a fila ao dashboard, com miniatura local durante o envio, consulta de status após navegação ou recarga na mesma aba, aviso discreto e miniaturas responsivas. O editor pode vincular a imagem à obra depois da conclusão. O teste local passou em 343 casos Django, no build React e nos quatro cenários focados em Chromium desktop e WebKit iPhone.
+
+A releitura dos objetos da réplica sintética no bucket privado de staging verificou 30 originais byte a byte, além do tamanho, SHA-256 e ICC sRGB de 90 WebP, 20 PNG e 10 JPEG. A amostra tinha seis arquivos distintos enviados pelos cinco clientes. Para as 16 variantes de ilustrações distintas, a comparação com a referência redimensionada preservou o canal alfa e os pixels compostos sobre preto e branco. Seis variantes diferiram no RGBA bruto, sem diferença visual nas duas composições.
+
+Nas duas fotos de alta frequência sintéticas, o JPEG de 1280 px atingiu 31,32 dB de PSNR contra a referência redimensionada. O WebP na mesma largura atingiu 21,10–21,12 dB, o de 320 px ficou em 20,03–20,04 dB e o de 2560 px em 29,63–29,78 dB. O JPEG de 1280 px usou cerca de 1,03 MB contra 0,70 MB do WebP. As conclusões abrangem as versões privadas lidas do R2. Revisão visual com fotografias representativas, preview integrado dos PRs e validação pública após publicação continuam pendentes.
