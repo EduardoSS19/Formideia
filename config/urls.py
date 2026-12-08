@@ -11,6 +11,7 @@ from tenancy.invitations import invitation_token, invitation_accept
 from django.urls import include, path, re_path
 
 from portfolio.views import frontend, healthcheck
+from tenancy.workspace_preview import workspace_entry
 
 
 urlpatterns = [
@@ -36,7 +37,7 @@ urlpatterns = [
     path("api/studio/", include("studio_catalog.urls")),
     path("painel", frontend, name="cms-frontend"),
     path("painel/", frontend, name="cms-frontend-slash"),
-    path("", frontend, name="frontend"),
+    path("", workspace_entry, name="frontend"),
     # The React portfolio renderer owns artist-created pages such as /sobre and /projetos.
     # Keep API, admin, CMS, and static/media namespaces out of this catch-all.
     re_path(r"^(?!api/|admin/|entrar/?$|sair/?$|gestao(?:/|$)|conta(?:/|$)|painel/?$|static/|media/|assets/|favicon\.ico$|robots\.txt$|sitemap\.xml$).+$", frontend, name="portfolio-page"),
