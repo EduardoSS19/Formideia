@@ -243,7 +243,7 @@ def claim_job():
         return job.pk
 
 
-def process_next(*, private=None, public=None):
+def process_next(*, private=None, public=None, heartbeat=None):
     if not queue_enabled():
         return False
     job_id = claim_job()
@@ -261,6 +261,8 @@ def process_next(*, private=None, public=None):
                 raise ValidationError("Selection changed.", code="selection_changed")
         service = JobPublicationService(job, private=private, public=public)
         for bundle in bundles_for(job.snapshot):
+            if heartbeat:
+                heartbeat()
             service._authorize()
             _, root = roots(profile, bundle)
             if TenantAsset.objects.filter(portfolio=profile, storage_key__startswith=root).exists():

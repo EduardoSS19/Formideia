@@ -1,0 +1,42 @@
+name: portfolio-kinghost-publication-worker
+
+services:
+  publication-worker:
+    image: ${KINGHOST_PUBLICATION_WORKER_IMAGE:?Set the exact staging release image}
+    pull_policy: never
+    command: ["python", "manage.py", "processar_publicacoes", "--heartbeat-file", "/tmp/publication-worker-heartbeat"]
+    profiles: ["publication-worker"]
+    env_file: "${KINGHOST_PUBLICATION_WORKER_ENV:?Set the dedicated staging worker env file}"
+    environment:
+      DEBUG: "false"
+      CLOUDINARY_CLOUD_NAME: publication-worker-unused
+      CLOUDINARY_API_KEY: "0"
+      CLOUDINARY_API_SECRET: publication-worker-unused
+      PYTHONDONTWRITEBYTECODE: "1"
+    labels:
+      portfolio.kinghost.staging.publication-worker: "true"
+    cpus: 0.35
+    mem_limit: 512m
+    memswap_limit: 512m
+    pids_limit: 32
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30m
+    restart: "on-failure:5"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from pathlib import Path; from time import time; assert time() - Path('/tmp/publication-worker-heartbeat').stat().st_mtime < 280"]
+      interval: 30s
+      timeout: 4s
+      retries: 2
+      start_period: 30s
+    networks:
+      - staging
+
+networks:
+  staging:
+    external: true
+    name: portfolio-kinghost-staging_default

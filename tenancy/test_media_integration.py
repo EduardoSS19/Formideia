@@ -393,7 +393,8 @@ class MediaIntegrationTests(TestCase):
         "tenant_private": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
     })
     def test_saved_media_auto_publishes_only_live_work_and_coalesces_edits(self):
-        from tenancy.publication_queue import claim_job, promote_pending_edit
+        from tenancy.publication_queue import claim_job
+        from unittest.mock import patch
         category = Category.objects.create(portfolio=self.site, title="Obras", key="obras")
         live = Work.objects.create(category=category, title="No ar", is_active=True)
         draft = Work.objects.create(category=category, title="Rascunho", is_active=False)
@@ -414,8 +415,9 @@ class MediaIntegrationTests(TestCase):
         job_id=claim_job()
         self.assertEqual(save(live,c,[b]).json()["publicationJob"]["status"],"running")
         self.assertEqual(TenantPublishedWorkCover.objects.get(work=live).original.storage_key,b["original_key"])
-        job=TenantWorkPublicationJob.objects.get(pk=job_id)
-        self.assertTrue(promote_pending_edit(self.site,live,job))
+        with patch('tenancy.publication_queue.claim_job', return_value=job_id):
+            self.assertTrue(process_next(private=private,public=public))
+        self.assertEqual(TenantWorkPublicationJob.objects.get(pk=job_id).status,'queued')
         self.assertTrue(process_next(private=private,public=public))
         self.assertEqual(TenantPublishedWorkCover.objects.get(work=live).original.storage_key,c["original_key"])
         self.assertEqual(TenantPublishedWorkGalleryImage.objects.get(work=live).original.storage_key,b["original_key"])

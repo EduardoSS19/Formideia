@@ -17,8 +17,9 @@ if [[ -e "$state/in-progress" ]]; then
 fi
 # A separate worker can still write the staging database during the dump.
 workers="$(docker ps --quiet --filter label=portfolio.kinghost.staging.image-worker=true)"
-if [[ -n "$workers" ]]; then
-    echo "Stop the staging image worker before deploying." >&2
+publication_workers="$(docker ps --quiet --filter label=portfolio.kinghost.staging.publication-worker=true)"
+if [[ -n "$workers" || -n "$publication_workers" ]]; then
+    echo "Stop the staging image and publication workers before deploying." >&2
     exit 1
 fi
 base=(docker compose -p "$project" --env-file .env.kinghost-staging -f compose.kinghost-staging.yml -f compose.ssh-staging.yml)

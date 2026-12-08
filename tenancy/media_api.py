@@ -81,7 +81,7 @@ def work_cover(request, profile, can_change, work_id):
                     return JsonResponse({"error": "not_found"}, status=404)
                 TenantWorkCover.objects.update_or_create(work=work, defaults={"original": original})
             job = queue_after_edit(profile, work, request.user)
-            return JsonResponse({"cover": cover, "publicationJob": job})
+            return JsonResponse({"cover": cover, **({"publicationJob": job} if job is not None else {})})
     except AutoPublicationBlocked as exc:
         return exc.response()
     except ValidationError:
@@ -232,7 +232,7 @@ def work_gallery(request, profile, can_change, work_id):
                         raise ValidationError("Imagem principal indisponível.")
                     TenantWorkCover.objects.update_or_create(work=work, defaults={"original": original})
             job = queue_after_edit(profile, work, request.user)
-            return JsonResponse({"results": items, "cover": cover_payload(profile, work), "publicationJob": job})
+            return JsonResponse({"results": items, "cover": cover_payload(profile, work), **({"publicationJob": job} if job is not None else {})})
     except AutoPublicationBlocked as exc:
         return exc.response()
     except (ValueError, ValidationError, RequestDataTooBig):

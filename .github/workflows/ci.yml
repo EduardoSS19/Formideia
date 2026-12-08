@@ -140,6 +140,12 @@ jobs:
           KINGHOST_IMAGE_WORKER_ENV: /dev/null
         run: docker compose -f infra/kinghost/compose.image-worker.yml --profile image-worker config --quiet
 
+      - name: Validate opt-in publication worker composition
+        env:
+          KINGHOST_PUBLICATION_WORKER_IMAGE: portfolio-staging:ci-check
+          KINGHOST_PUBLICATION_WORKER_ENV: /dev/null
+        run: docker compose -f infra/kinghost/compose.publication-worker.yml --profile publication-worker config --quiet
+
   kinghost-image:
     name: Build KingHost release image
     needs: changes
