@@ -8,7 +8,7 @@ from django.views.decorators.debug import sensitive_variables
 import requests
 
 from .cloudinary_usage import metric
-from .cloudinary_account_storage import CLOUD_NAME, dedicated_url
+from .cloudinary_references import CLOUD_NAME, dedicated_url
 from .models import TenantCloudinaryConnection
 
 

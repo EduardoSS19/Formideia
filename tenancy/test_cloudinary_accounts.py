@@ -7,7 +7,8 @@ from django.test import TestCase, Client, override_settings
 from django.urls import reverse
 from tenancy.models import ArtistAccount,TenantCloudinaryConnection
 from tenancy.cloudinary_accounts import seal,unseal,store_for_account,CloudinaryConnectionError
-from tenancy.cloudinary_account_storage import dedicated_url,TenantCloudinaryStorage
+from tenancy.cloudinary_references import dedicated_url
+from tenancy.cloudinary_account_storage import TenantCloudinaryStorage
 
 KEY=Fernet.generate_key().decode()
 METRICS={"credits":{"used":20,"limit":25,"remaining":5},
@@ -86,3 +87,15 @@ class CloudinaryAccountsTests(TestCase):
             self.assertEqual(storage.url(name),dedicated_url(name))
             storage.delete(name)
             delete.assert_not_called()
+
+    @patch("tenancy.cloudinary_accounts.requests.request")
+    def test_provider_transport_uses_explicit_credentials_and_no_redirects(self, request):
+        from tenancy.cloudinary_accounts import query_usage
+        response=request.return_value
+        response.status_code=200
+        response.json.return_value={"credits":{"usage":7,"limit":25}}
+        self.assertEqual(query_usage("independent-a",("key","secret"))["credits"]["remaining"],18)
+        request.assert_called_once_with("GET","https://api.cloudinary.com/v1_1/independent-a/usage",auth=("key","secret"),timeout=(5,10),allow_redirects=False)
+        response.status_code=302
+        with self.assertRaises(CloudinaryConnectionError):
+            query_usage("independent-a",("key","secret"))
