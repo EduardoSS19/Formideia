@@ -497,6 +497,28 @@ class MediaIntegrationTests(TestCase):
             bundles.save_bundle(BytesIO(self.image()),require_quota=True)
         self.assertFalse(TenantAsset.objects.filter(portfolio=self.site).exists())
 
+    @override_settings(TENANT_MEDIA_UPLOADS_ENABLED=True, STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+        "tenant_private": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+    })
+    def test_library_category_scope_filter_and_atomic_move(self):
+        storage=InMemoryStorage()
+        a,b=[self.bundle(storage) for _ in range(2)]
+        other=ArtistProfile.objects.create(account=self.account,name="Outro site")
+        foreign=TenantImageBundles(self.owner,other.pk,storage=storage).save_bundle(BytesIO(self.image()))
+        url=reverse("tenant-media-library",kwargs={"site_id":self.site.pk})
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.patch(url,{"bundles":[a["id"],foreign["id"]],"category":"Ensaio"},content_type="application/json").status_code,400)
+        self.assertEqual(self.client.get(url,{"category":""}).json()["categories"],[{"name":"","count":2}])
+        self.assertEqual(self.client.patch(url,{"bundles":[a["id"]],"category":"Ensaio"},content_type="application/json").status_code,200)
+        self.assertEqual([item["id"] for item in self.client.get(url,{"category":"Ensaio"}).json()["results"]],[a["id"]])
+        self.assertEqual([item["id"] for item in self.client.get(url,{"category":""}).json()["results"]],[b["id"]])
+        self.client.force_login(self.viewer)
+        self.assertEqual(self.client.patch(url,{"bundles":[a["id"]],"category":""},content_type="application/json").status_code,403)
+        self.client.force_login(self.outsider)
+        self.assertEqual(self.client.get(url).status_code,404)
+
     @override_settings(TENANT_MEDIA_UPLOADS_ENABLED=True,STORAGES={
         "default":{"BACKEND":"django.core.files.storage.InMemoryStorage"},
         "staticfiles":{"BACKEND":"django.contrib.staticfiles.storage.StaticFilesStorage"},

@@ -190,6 +190,7 @@ class TenantAsset(models.Model):
     portfolio = models.ForeignKey("portfolio.ArtistProfile", on_delete=models.PROTECT, related_name="tenant_assets")
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="tenant_uploads")
     storage_key = models.CharField(max_length=200, unique=True)
+    library_category = models.CharField(max_length=100, blank=True, default="")
     size_bytes = models.PositiveBigIntegerField()
     state = models.CharField(max_length=10, choices=State.choices, default=State.PENDING)
     created_at = models.DateTimeField(auto_now_add=True)

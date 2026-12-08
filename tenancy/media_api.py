@@ -8,6 +8,7 @@ from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, RequestDataTooBig, ValidationError
 from django.core.files.storage import storages
 from django.db import transaction
+from django.db.models import Count, Q
 from django.http import FileResponse, JsonResponse
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
@@ -96,7 +97,7 @@ def payload(profile, bundle):
             "bytes":row.size_bytes,"url":reverse("tenant-media-preview",kwargs={"site_id":profile.pk,"bundle":bundle,"variant":name})})
     if not result:
         return None
-    return {"id":bundle,"totalBytes":sum(row.size_bytes for row in rows),"variants":result}
+    return {"id":bundle,"totalBytes":sum(row.size_bytes for row in rows),"variants":result,"category":original[0].library_category}
 
 
 MAX_GALLERY_IMAGES = 30
@@ -198,21 +199,51 @@ def work_gallery(request, profile, can_change, work_id):
         return JsonResponse({"error": "invalid_gallery"}, status=400)
 
 
-@require_http_methods(["GET","POST"])
+@require_http_methods(["GET","POST","PATCH"])
 @ensure_csrf_cookie
 @csrf_protect
 @member_site
 def media_library(request, profile, can_change):
     if not enabled():
         return JsonResponse({"error":"media_not_enabled"},status=503)
+    prefix=f"sites/{profile.pk}/bundles/"
+    originals = TenantAsset.objects.filter(portfolio=profile, storage_key__startswith=prefix, storage_key__contains="/original/", state=TenantAsset.State.STORED)
+    if request.method=="PATCH":
+        try:
+            if request.content_type != "application/json" or len(request.body)>8192:
+                raise ValueError
+            data=json.loads(request.body)
+            if not isinstance(data,dict) or set(data)!={"bundles","category"}:
+                raise ValueError
+            bundles,category=data["bundles"],data["category"]
+            if not isinstance(category,str) or len(category)>100 or any(ord(c)<32 for c in category):
+                raise ValueError
+            category=" ".join(category.split())
+            if not isinstance(bundles,list) or not 1<=len(bundles)<=100 or any(not isinstance(b,str) or not BUNDLE.fullmatch(b) for b in bundles) or len(set(bundles))!=len(bundles):
+                raise ValueError
+            match=Q()
+            for bundle in bundles:
+                match |= Q(storage_key__startswith=prefix+bundle+"/original/")
+            with transaction.atomic():
+                rows=list(originals.select_for_update().filter(match))
+                if len(rows)!=len(bundles):
+                    raise ValueError
+                originals.filter(pk__in=[row.pk for row in rows]).update(library_category=category)
+            return JsonResponse({"category":category,"updated":len(rows)})
+        except (ValueError,RequestDataTooBig):
+            return JsonResponse({"error":"invalid_media_category"},status=400)
     if request.method=="GET":
-        prefix=f"sites/{profile.pk}/bundles/"
         # Original rows index bundles; bounded pagination, no public or original keys.
         cursor=request.GET.get("before","")
         if cursor and (not re.fullmatch(r"[1-9][0-9]{0,17}",cursor)):
             return JsonResponse({"error":"invalid_cursor"},status=400)
-        qs=TenantAsset.objects.filter(portfolio=profile,storage_key__startswith=prefix,
-            storage_key__contains="/original/",state=TenantAsset.State.STORED).order_by("-pk")
+        categories=list(originals.values("library_category").annotate(count=Count("pk")).order_by("library_category"))
+        qs=originals.order_by("-pk")
+        category=request.GET.get("category")
+        if category is not None:
+            if len(category)>100:
+                return JsonResponse({"error":"invalid_media_category"},status=400)
+            qs=qs.filter(library_category=category)
         if cursor:
             qs=qs.filter(pk__lt=int(cursor))
         rows=list(qs[:21])
@@ -223,7 +254,7 @@ def media_library(request, profile, can_change):
                 item=payload(profile,bundle)
                 if item:
                     items.append(item)
-        return JsonResponse({"results":items,"nextBefore":rows[19].pk if len(rows)>20 else None,"canUpload":can_change})
+        return JsonResponse({"results":items,"nextBefore":rows[19].pk if len(rows)>20 else None,"canUpload":can_change,"categories":[{"name":row["library_category"],"count":row["count"]} for row in categories]})
     if profile.account.storage_limit_bytes is None:
         return JsonResponse({"error":"storage_quota_not_configured"},status=409)
     if request.content_type != "multipart/form-data" or set(request.FILES)!={"image"} or len(request.FILES.getlist("image"))!=1:
