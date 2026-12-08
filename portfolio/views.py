@@ -3,6 +3,7 @@ import logging
 from html import escape
 from smtplib import SMTPException
 
+from config.client_ip import client_ip
 from django.conf import settings
 from django.core import signing
 from django.core.exceptions import ValidationError
@@ -128,7 +129,7 @@ def _work_data(work, public_cover="", public_gallery=()):
 
 @require_GET
 @ensure_csrf_cookie
-def portfolio_data(request):
+def portfolio_data(request, *, private_design_preview=False):
     if getattr(request, "tenant_portfolio", None) is not None and ("preview_token" in request.GET or "category_preview_token" in request.GET):
         return JsonResponse({"erro": "Prévia privada indisponível neste domínio."}, status=403)
     preview_work = None
@@ -192,6 +193,11 @@ def portfolio_data(request):
     use_public_media = settings.TENANT_PUBLIC_MEDIA_HOST and not (preview_token or category_preview_token)
     covers = work_cover_urls(profile, public_works) if use_public_media else {}
     galleries = work_gallery_urls(profile, public_works) if use_public_media else {}
+    if private_design_preview:
+        from tenancy.design_preview_media import private_work_urls
+        private_covers, private_galleries = private_work_urls(profile, public_works)
+        covers.update(private_covers)
+        galleries.update(private_galleries)
     frames = public_queryset(request, BackgroundFrame).filter(is_active=True)
     social_links = public_queryset(request, SocialLink).filter(is_active=True)
 
@@ -330,7 +336,7 @@ def contact(request):
     # Store only keyed hashes in the cache, scoped to the resolved site.
     scope = str(profile.pk)
     sender = salted_hmac("contact-sender", email.lower()).hexdigest()
-    address = salted_hmac("contact-address", request.META.get("REMOTE_ADDR", "unknown")).hexdigest()
+    address = salted_hmac("contact-address", client_ip(request)).hexdigest()
     fingerprint = salted_hmac("contact-message", json.dumps([scope, email.lower(), assunto, mensagem], ensure_ascii=False)).hexdigest()
     duplicate_key = "contact:duplicate:" + fingerprint
     try:

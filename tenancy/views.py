@@ -26,7 +26,7 @@ def site_registry(request):
     for membership in memberships:
         for portfolio in membership.account.portfolios.all():
             domains = list(portfolio.domains.all())
-            public_url = "/" if legacy_host and legacy and portfolio.pk == legacy.pk else ""
+            public_url = "/" if legacy_host and host not in settings.STAGING_WORKSPACE_ENTRY_HOSTS and legacy and portfolio.pk == legacy.pk else ""
             public_hostname = host if public_url and host in settings.LEGACY_SITE_HOSTS else ""
             if not public_url and settings.TENANT_PUBLIC_ROUTING:
                 for domain in domains:

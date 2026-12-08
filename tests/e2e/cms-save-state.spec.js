@@ -2080,3 +2080,111 @@ test('biblioteca privada só revela a galeria depois da resposta de dados',async
  expect(Math.abs(a.y-b.y)).toBeLessThan(4)
  expect(b.x).toBeGreaterThan(a.x)
 })
+
+test('CMS acessível: recupera a lista de sites sem recarregar a página',async({page})=>{
+ let recover=false,failed=0,succeeded=0
+ await page.route('**/api/cms/sites/',route=>{
+  if(!recover){failed++;return route.fulfill({status:503,json:{}})}
+  succeeded++
+  return route.fulfill({json:{sites:[{id:21,name:'Site Alfa',account:'Conta A',role:'owner',domains:[]}]}})
+ })
+ await page.goto('/painel/?workspace=sites')
+ await expect(page.getByRole('alert')).toContainText('Não foi possível acessar este espaço.')
+ await page.evaluate(()=>{window.__cmsRecoveryMarker='same-document'})
+ recover=true
+ await page.getByRole('button',{name:'Tentar novamente'}).click()
+ await expect(page.getByRole('link',{name:/Site Alfa/})).toBeVisible()
+ await expect(page.getByRole('alert')).toHaveCount(0)
+ expect(await page.evaluate(()=>window.__cmsRecoveryMarker)).toBe('same-document')
+ expect(failed).toBeGreaterThanOrEqual(1)
+ expect(succeeded).toBeGreaterThanOrEqual(1)
+})
+
+test('CMS acessível: link de mídia indisponível não abre a visão geral silenciosamente',async({page})=>{
+ await page.route('**/api/cms/sites/',route=>route.fulfill({json:{sites:[{id:21,name:'Site Alfa',account:'Conta A',role:'owner',domains:[]}]}}))
+ await page.route('**/api/cms/sites/21/overview/',route=>route.fulfill({json:{works:{total:0},permissions:{mediaLibraryEnabled:false}}}))
+ await page.goto('/painel/?workspace=sites&site=21&view=media')
+ await expect(page.getByRole('alert')).toContainText('A biblioteca de mídias não está disponível neste site.')
+ await expect(page.getByRole('heading',{name:'Site Alfa.'})).toHaveCount(0)
+ await page.getByRole('link',{name:'Voltar à visão geral'}).click()
+ await expect(page.getByRole('heading',{name:'Site Alfa.'})).toBeVisible()
+})
+
+test('CMS acessível: dashboard orienta o próximo passo com dados e permissões do site',async({page})=>{
+ await page.route('**/api/cms/sites/',route=>route.fulfill({json:{sites:[
+ {id:21,name:'Site Alfa',account:'Conta A',role:'owner',domains:[]},
+ {id:22,name:'Site Beta',account:'Conta B',role:'owner',domains:[]},
+ {id:23,name:'Site Gama',account:'Conta C',role:'viewer',domains:[]},
+ {id:24,name:'Site Delta',account:'Conta D',role:'owner',domains:[]}
+ ]}}))
+ const permissions={canEditLayout:true,canCreateWork:true,canEditWork:true}
+ await page.route('**/api/cms/sites/21/overview/',route=>route.fulfill({json:{works:{total:0,published:0,drafts:0},permissions}}))
+ await page.route('**/api/cms/sites/22/overview/',route=>route.fulfill({json:{works:{total:3,published:1,drafts:2},permissions}}))
+ await page.route('**/api/cms/sites/23/overview/',route=>route.fulfill({json:{works:{total:0},permissions:{canEditLayout:false,canCreateWork:false,canEditWork:false}}}))
+ await page.route('**/api/cms/sites/24/overview/',route=>route.fulfill({json:{works:{total:2,published:2,drafts:0},permissions}}))
+ const next=page.getByRole('region',{name:'Próximo passo'})
+ await page.goto('/painel/?workspace=sites&site=21')
+ await expect(next.getByRole('link',{name:/Adicione seu primeiro trabalho/})).toHaveAttribute('href',/site=21&view=works$/)
+ await page.goto('/painel/?workspace=sites&site=22')
+ await expect(next.getByRole('link',{name:/Revise seus rascunhos/})).toHaveAttribute('href',/site=22&view=works$/)
+ await page.goto('/painel/?workspace=sites&site=23')
+ await expect(page.getByRole('heading',{name:'Site Gama.'})).toBeVisible()
+ await expect(next).toHaveCount(0)
+ await page.goto('/painel/?workspace=sites&site=24')
+ await expect(next.getByRole('link',{name:/Revise a aparência do seu site/})).toHaveAttribute('href',/site=24&view=design$/)
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(2)
+})
+
+async function mockEmptyTenantEditor(page){
+ const writes=[]
+ await page.route('**/api/cms/sites/',route=>route.fulfill({json:{sites:[{id:21,name:'Site Alfa',account:'Conta A',role:'owner',domains:[]}]}}))
+ await page.route('**/api/cms/sites/21/overview/',route=>route.fulfill({json:{works:{total:0,published:0,drafts:0},permissions:{canEditLayout:true,canCreateWork:true,canEditWork:true}}}))
+ await page.route('**/api/cms/sites/21/layout/',route=>{
+  if(route.request().method()!=='GET')writes.push(route.request().method())
+  return route.fulfill({json:{settings:{},permissions:{canChange:true}}})
+ })
+ await page.route('**/api/cms/sites/21/preview/',route=>route.fulfill({json:{categorias:[],referencias:[],frames:[],redes:[],sobre:null,layout:{}}}))
+ return writes
+}
+
+test('CMS acessível: dashboard leva à criação real e permite retomar as respostas sem publicar',async({page})=>{
+ const writes=await mockEmptyTenantEditor(page)
+ await page.goto('/painel/?workspace=sites&site=21')
+ const next=page.getByRole('region',{name:'Próximo passo'})
+ await next.getByRole('link',{name:/Prefere começar pelo visual/}).click()
+ await expect(page.getByRole('dialog',{name:'Como você quer criar seu site?'})).toBeVisible()
+ await page.getByRole('button',{name:/Começar com um modelo/}).click()
+ const area=page.getByRole('dialog',{name:'O que você faz?'})
+ await area.getByRole('button',{name:'Artes e criação',exact:true}).click()
+ await area.getByRole('button',{name:'Pular criação guiada'}).click()
+ await expect(area).not.toBeVisible()
+ const editor=page.getByRole('dialog',{name:'Editor em foco'})
+ await editor.getByRole('button',{name:'Retomar criação guiada',exact:true}).click()
+ await expect(area).toBeVisible()
+ await expect(area.getByRole('button',{name:'Artes e criação',exact:true})).toHaveAttribute('aria-pressed','true')
+ await expect(area).not.toContainText('SIMULAÇÃO')
+ await area.getByRole('button',{name:'Continuar',exact:true}).click()
+ await page.getByRole('button',{name:'Apresentar meu trabalho',exact:true}).click()
+ await page.getByRole('button',{name:'Pular criação guiada'}).click()
+ await editor.getByRole('button',{name:'Retomar criação guiada',exact:true}).click()
+ await expect(page.getByRole('dialog',{name:'O que seu site precisa fazer?'})).toBeVisible()
+ await expect(page.getByRole('button',{name:'Apresentar meu trabalho',exact:true})).toHaveAttribute('aria-pressed','true')
+ await page.getByRole('button',{name:'Pular criação guiada'}).click()
+ await editor.getByRole('button',{name:'Voltar ao dashboard'}).click()
+ await page.getByRole('link',{name:'Visão geral do site',exact:true}).click()
+ await expect(page.getByRole('heading',{name:'Site Alfa.'})).toBeVisible()
+ expect(writes).toEqual([])
+})
+
+test('CMS acessível: entrada direta em páginas preserva a intenção e oferece criação guiada opcional',async({page})=>{
+ const writes=await mockEmptyTenantEditor(page)
+ await page.goto('/painel/?workspace=sites&site=21&view=pages')
+ const editor=page.getByRole('dialog',{name:'Editor em foco'})
+ await expect(editor.getByRole('button',{name:'Retomar criação guiada',exact:true})).toBeVisible()
+ await expect(page.getByRole('dialog',{name:'Como você quer criar seu site?'})).not.toBeVisible()
+ const nav=editor.getByRole('navigation',{name:'Seções de aparência'})
+ await expect(nav.getByRole('button',{name:'Páginas e seções',exact:true})).toHaveAttribute('aria-current','page')
+ await editor.getByRole('button',{name:'Retomar criação guiada',exact:true}).click()
+ await expect(page.getByRole('dialog',{name:'Como você quer criar seu site?'})).toBeVisible()
+ expect(writes).toEqual([])
+})
