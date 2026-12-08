@@ -2357,3 +2357,27 @@ test('fila R2 retoma o resultado após navegar sem reenviar o original',async({p
  await expect(page.getByText('Uma imagem está pronta na biblioteca.')).toHaveCount(0)
  expect(submitted).toBe(1)
 })
+
+
+test('dossiê seleciona e ordena trabalhos do site sem publicar ou consultar o legado',async({page})=>{
+ const calls=[]
+ await page.route('**/api/cms/sites/',route=>route.fulfill({json:{sites:[{id:21,name:'Estúdio Alfa',account:'Conta A',role:'owner',domains:[]}]}}))
+ await page.route('**/api/cms/sites/21/overview/',route=>route.fulfill({json:{works:{total:2,published:1,drafts:1},permissions:{canEditWork:true}}}))
+ await page.route('**/api/cms/sites/21/works/?*',route=>route.fulfill({json:{results:[{id:41,title:'Projeto Alfa',published:true},{id:42,title:'Projeto Beta',published:false}],pagination:{total:2,hasMore:false}}}))
+ await page.route('**/api/cms/sites/21/works/*/',route=>{calls.push({url:route.request().url(),method:route.request().method()});const id=Number(new URL(route.request().url()).pathname.split('/').filter(Boolean).at(-1));return route.fulfill({json:{id,title:id===41?'Projeto Alfa':'Projeto Beta',technique:'Aquarela',year:'2026',description:'Descrição de teste'}})})
+ await page.goto('/painel/?workspace=sites&site=21&view=works')
+ await page.getByRole('button',{name:'Criar dossiê PDF'}).click()
+ const dialog=page.getByRole('dialog',{name:'Dossiê e portfólio PDF'})
+ await expect(dialog).toBeVisible()
+ await dialog.getByLabel('Título',{exact:true}).fill('Seleção para edital')
+ await dialog.getByRole('checkbox',{name:/Projeto Alfa/}).check()
+ await dialog.getByRole('checkbox',{name:/Projeto Beta/}).check()
+ await dialog.getByRole('button',{name:'Subir Projeto Beta'}).click()
+ await dialog.getByRole('button',{name:'Visualizar dossiê'}).click()
+ await expect(dialog.locator('.cms-dossier-cover h1')).toHaveText('Seleção para edital')
+ await expect(dialog.locator('.cms-dossier-work h2')).toHaveText(['Projeto Beta','Projeto Alfa'])
+ await expect(dialog.locator('.cms-dossier-caption').first()).toContainText('Aquarela')
+ await expect(dialog.getByRole('button',{name:'Imprimir / salvar PDF'})).toBeVisible()
+ expect(calls.length).toBe(2)
+ expect(calls.every(call=>call.method==='GET'&&call.url.includes('/sites/21/works/'))).toBeTruthy()
+})
