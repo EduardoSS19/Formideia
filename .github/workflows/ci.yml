@@ -131,6 +131,12 @@ jobs:
           sudo apt-get install -y restic
           sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT bash infra/kinghost/test-production-backup.sh
 
+      - name: Validate opt-in KingHost image worker composition
+        env:
+          KINGHOST_IMAGE_WORKER_IMAGE: portfolio-staging:ci-check
+          KINGHOST_IMAGE_WORKER_ENV: /dev/null
+        run: docker compose -f infra/kinghost/compose.image-worker.yml --profile image-worker config --quiet
+
   kinghost-image:
     name: Build KingHost release image
     needs: changes
