@@ -51,4 +51,4 @@ def site_registry(request):
                     for domain in domains
                 ],
             })
-    return JsonResponse({"sites": sites, "switchingEnabled": True, "canUseLegacy": legacy_cms_allowed(request.user)})
+    return JsonResponse({"sites": sites, "switchingEnabled": True, "workspaceUserId": request.user.pk, "canUseLegacy": legacy_cms_allowed(request.user)})
