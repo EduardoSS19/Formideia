@@ -11,7 +11,7 @@ from time import perf_counter, process_time
 from urllib.parse import urlencode
 
 from django.core.management.base import BaseCommand, CommandError
-from PIL import Image, ImageChops, ImageStat
+from PIL import Image, ImageChops, ImageStat, ImageCms
 
 from tenancy.image_benchmark import synthetic_images
 from tenancy.image_pipeline import FULL_RECIPE, _display_pixels, prepare_image
@@ -101,7 +101,12 @@ class Command(BaseCommand):
         folder = Path(options["output"])
         folder.mkdir(parents=True, exist_ok=False)
         rows, summaries = [], []
-        for label, source, _ in synthetic_images():
+        fixtures = list(synthetic_images())
+        tagged = BytesIO()
+        with Image.open(BytesIO(fixtures[0][1])) as image:
+            image.save(tagged,format='PNG',icc_profile=ImageCms.ImageCmsProfile(ImageCms.createProfile('sRGB')).tobytes())
+        fixtures.append(('tagged-srgb',tagged.getvalue(),FULL_RECIPE))
+        for label, source, _ in fixtures:
             # Full-frame only: edited recipes are a distinct follow-up test.
             digest = sha256(source).hexdigest()
             wall,cpu = perf_counter(),process_time()
@@ -113,6 +118,7 @@ class Command(BaseCommand):
                        "baseline_ms":round(baseline_ms,2),"baseline_cpu_ms":round(baseline_cpu,2),
                        "baseline_bytes":sum(item.size_bytes for item in bundle.renditions),
                        "remote_total_ms":0,"remote_bytes":0}
+            source_pixels,_ = pixels(source)
             for item in bundle.renditions:
                 edge=max(item.width,item.height)
                 stem=f"{label}-{edge}-{item.extension}"
@@ -127,6 +133,11 @@ class Command(BaseCommand):
                 right=f"{stem}-cloudflare.{item.extension}"
                 (folder/right).write_bytes(data)
                 comparison=compare_outputs(item.content,data)
+                reference=source_pixels.resize((item.width,item.height),Image.Resampling.LANCZOS)
+                baseline_pixels,_=pixels(item.content)
+                candidate_pixels,_=pixels(data)
+                comparison['pillow_vs_resized_source']=metrics(reference,baseline_pixels)
+                comparison['cloudflare_vs_resized_source']=metrics(reference,candidate_pixels)
                 # Separate compression from resize differences using the same
                 # native-resolution reference below. Baseline is not ground truth.
                 row={"label":stem,"baseline_file":left,"candidate_file":right,
@@ -140,7 +151,7 @@ class Command(BaseCommand):
             if not local_only:
                 # Native lossless PNG and WebP 100, with no resize: pixel equality
                 # after the baseline's orientation and color normalization.
-                ref,_=pixels(source)
+                ref=source_pixels
                 native=f"{label}-native-reference.png"
                 ref.save(folder/native,format="PNG")
                 for extension,quality in (("png",None),("webp",100)):
