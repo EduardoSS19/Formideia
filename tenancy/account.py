@@ -2,6 +2,7 @@
 from hashlib import sha256
 from urllib.parse import urlsplit
 
+from config.client_ip import client_ip
 from django.conf import settings
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
@@ -33,7 +34,7 @@ class StudioPasswordResetView(auth_views.PasswordResetView):
         # Cache limits are per instance with Django's default local cache;
         # replace with a shared cache before multi-replica deployment.
         email = form.cleaned_data["email"].strip().casefold()
-        address = self.request.META.get("REMOTE_ADDR", "")
+        address = client_ip(self.request)
         email_key = "studio-reset-email:" + sha256(email.encode()).hexdigest()
         ip_key = "studio-reset-ip:" + sha256(address.encode()).hexdigest()
         if not cache.add(email_key, 1, 120):

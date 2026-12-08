@@ -833,7 +833,7 @@ export default function App() {
     const previewToken = params.get('preview_token')
     const categoryPreviewToken = params.get('category_preview_token')
     const apiUrl = tenantPreviewId!==null
-      ? `/api/cms/sites/${encodeURIComponent(tenantPreviewId)}/preview/`
+      ? `/api/cms/sites/${encodeURIComponent(tenantPreviewId)}/${params.get("published_preview")==="1"?"published-preview":"preview"}/`
       : previewToken
       ? `/api/portfolio/?preview_token=${encodeURIComponent(previewToken)}`
       : categoryPreviewToken
@@ -1116,7 +1116,7 @@ export default function App() {
   if (layout.page_schema?.version === 1 && Array.isArray(layout.page_schema.pages) && layout.page_schema.pages.length) {
     return (
       <div className="site-shell composer-shell" {...layoutAttributes}>
-        {isLayoutPreview && !isCompactLayoutPreview && <div className="layout-preview-banner" role="status">PRÉVIA DE COMPOSIÇÃO · {conteudo.previewContentMode==='fill'?'conteúdo real + exemplos':conteudo.previewContentMode==='example'?'conteúdo fictício':'meu conteúdo'} · não publicado</div>}
+        {isLayoutPreview && !isCompactLayoutPreview && <div className="layout-preview-banner" role="status">{new URLSearchParams(window.location.search).get('published_preview')==='1'?'VISUALIZAÇÃO PRIVADA · conteúdo publicado':<>PRÉVIA DE COMPOSIÇÃO · {conteudo.previewContentMode==='fill'?'conteúdo real + exemplos':conteudo.previewContentMode==='example'?'conteúdo fictício':'meu conteúdo'} · não publicado</>}</div>}
         {layout.page_schema.engine!=='modular'&&<FundoFantasma frames={conteudo.frames} />}
         {layout.page_schema.engine==='modular'&&['atmosphere','horizon'].includes(layout.page_schema.recipe)&&<FundoFantasma frames={conteudo.frames.length?conteudo.frames:(isLayoutPreview?(conteudo.categorias||[]).flatMap(c=>c.obras||[]).map(w=>w.imagem).filter(v=>typeof v==='string'&&v):[])}/>}
         <PageRenderer pages={layout.page_schema.pages} data={{...conteudo, sobre, layout}} preview={isLayoutPreview} renderCustomSection={(section,id)=><PortfolioCustomSections key={id} sections={[{...section,id}]} preview={isLayoutPreview} examples={conteudo.previewSectionExamples} contentMode={conteudo.previewContentMode}/>}/>

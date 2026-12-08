@@ -122,7 +122,14 @@ jobs:
         uses: rhysd/actionlint@v1.7.7
 
       - name: Validate KingHost deployment shell syntax
-        run: bash -n infra/kinghost/staging-deploy.sh && bash -n infra/kinghost/staging-ssh.sh
+        run: |
+          for script in infra/kinghost/*.sh; do bash -n "$script"; done
+
+      - name: Test production backup and restore on synthetic PostgreSQL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y restic
+          sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT bash infra/kinghost/test-production-backup.sh
 
   kinghost-image:
     name: Build KingHost release image
