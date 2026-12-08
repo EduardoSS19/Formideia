@@ -7,6 +7,7 @@ from django.urls import reverse_lazy
 from django.views.decorators.clickjacking import xframe_options_deny
 from tenancy.account import account, StudioPasswordResetView
 from tenancy.manager import platform_manager, platform_client_action, platform_invitation_action, platform_cloudinary_refresh, platform_site_analytics
+from tenancy.cloudinary_account_manager import platform_cloudinary_account
 from tenancy.invitations import invitation_token, invitation_accept
 from django.urls import include, path, re_path
 
@@ -20,6 +21,7 @@ urlpatterns = [
     path("sair/", LogoutView.as_view(next_page="/studio/"), name="studio-logout"),
     path("gestao/", platform_manager, name="platform-manager"),
     path("gestao/cloudinary/atualizar/", platform_cloudinary_refresh, name="platform-cloudinary-refresh"),
+    path("gestao/cloudinary/clientes/<int:account_id>/", platform_cloudinary_account, name="platform-cloudinary-account"),
     path("gestao/sites/<int:site_id>/estatisticas/", platform_site_analytics, name="platform-site-analytics"),
     path("gestao/clientes/acao/", platform_client_action, name="platform-client-action"),
     path("gestao/convites/acao/", platform_invitation_action, name="platform-invitation-action"),

@@ -25,6 +25,8 @@ from portfolio.models import ArtistProfile
 from studio_catalog.models import StudioTemplate
 from tenancy.models import ArtistAccount, ArtistDomain, ArtistMembership, ArtistInvitation
 from .invitations import issue_invitation
+from .cloudinary_accounts import credentials_ready
+from tenancy.models import TenantCloudinaryConnection
 
 
 @require_GET
@@ -63,7 +65,15 @@ def platform_manager(request):
         rows.sort(key=lambda row: (row["site"].name.casefold(), row["site"].pk))
     page = Paginator(rows, 25).get_page(request.GET.get("usage_page"))
     account_rows = list(accounts[:100])
+    connections = {row.account_id: row for row in TenantCloudinaryConnection.objects.filter(account_id__in=[a.pk for a in account_rows]).defer("encrypted_credentials")}
     for account in account_rows:
+        account.cloud_connection = connections.get(account.pk)
+        account.cloud_percent = None
+        if account.cloud_connection:
+            credits = account.cloud_connection.usage_snapshot.get("credits", {})
+            used, limit = credits.get("used"), credits.get("limit")
+            if used is not None and limit:
+                account.cloud_percent = round(100 * used / limit, 1)
         usage = account_usage.get(account.pk, {})
         account.usage = usage
         account.delivery = delivery_accounts.get(account.pk, {})
@@ -86,6 +96,7 @@ def platform_manager(request):
         "usage_sort": order,
         "usage_at": timezone.now(),
         "cloud": cloud,
+        "cloud_credentials_ready": credentials_ready(),
         "domains": domains[:100],
         "invitations": ArtistInvitation.objects.select_related("account").order_by("-created_at")[:100],
     })

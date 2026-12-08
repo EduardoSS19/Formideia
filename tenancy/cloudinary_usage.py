@@ -56,7 +56,7 @@ def _reference_candidates(value, cloud_name, *, exact_urls=False):
                 key="/".join(parts)
             else:
                 key=unquote(candidate).strip().strip("/")
-                if not re.match(r"^(?:media/)?(?:obras|fundos|sobre|identidade)/",key):
+                if not re.match(r"^(?:media/)?(?:obras|fundos|sobre|identidade|tenants)/",key):
                     continue
             group = {key, EXT.sub("", key)} - {""}
             if not (parsed.netloc and exact_urls):

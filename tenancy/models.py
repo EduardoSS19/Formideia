@@ -317,3 +317,16 @@ class TenantImageUploadJob(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=("status", "created_at"), name="tenant_img_job_status_idx")]
+
+
+class TenantCloudinaryConnection(models.Model):
+    """One product environment per commercial account, not per member/site."""
+    account = models.OneToOneField(ArtistAccount, on_delete=models.CASCADE, related_name="cloudinary_connection")
+    cloud_name = models.CharField(max_length=40, unique=True)
+    encrypted_credentials = models.BinaryField(editable=False)
+    usage_snapshot = models.JSONField(default=dict, blank=True)
+    checked_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Cloudinary account #{self.account_id}"
