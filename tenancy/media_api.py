@@ -36,6 +36,8 @@ def enabled():
 @csrf_protect
 @member_site
 def work_cover(request, profile, can_change, work_id):
+    if request.method != "GET" and getattr(settings, "TENANT_CLOUDINARY_UPLOADS_ENABLED", False):
+        return JsonResponse({"error": "r2_uploads_paused"}, status=409)
     if not enabled():
         return JsonResponse({"error": "media_not_enabled"}, status=503)
     works = PortfolioContent(profile.pk).works()
@@ -188,6 +190,8 @@ def replace_work_gallery(profile, work, bundles):
 @csrf_protect
 @member_site
 def work_gallery(request, profile, can_change, work_id):
+    if request.method != "GET" and getattr(settings, "TENANT_CLOUDINARY_UPLOADS_ENABLED", False):
+        return JsonResponse({"error": "r2_uploads_paused"}, status=409)
     if not enabled():
         return JsonResponse({"error": "media_not_enabled"}, status=503)
     works = PortfolioContent(profile.pk).works()
@@ -233,6 +237,8 @@ def work_gallery(request, profile, can_change, work_id):
 @csrf_protect
 @member_site
 def media_library(request, profile, can_change):
+    if request.method != "GET" and getattr(settings, "TENANT_CLOUDINARY_UPLOADS_ENABLED", False):
+        return JsonResponse({"error": "r2_uploads_paused"}, status=409)
     if not enabled():
         return JsonResponse({"error":"media_not_enabled"},status=503)
     prefix=f"sites/{profile.pk}/bundles/"
@@ -345,6 +351,8 @@ def read_source(source):
 @csrf_protect
 @member_site
 def media_edit(request, profile, can_change, bundle):
+    if request.method != "GET" and getattr(settings, "TENANT_CLOUDINARY_UPLOADS_ENABLED", False):
+        return JsonResponse({"error": "r2_uploads_paused"}, status=409)
     if not enabled():
         return JsonResponse({"error": "media_not_enabled"}, status=503)
     selected = original_row(profile, bundle)

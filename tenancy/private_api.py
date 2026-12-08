@@ -75,8 +75,9 @@ def site_overview(request, profile, can_change):
         "permissions": {
             "canEditProfile": can_change, "canEditLayout": can_change,
             "canCreateWork": can_change, "canEditWork": can_change, "canDeleteWork": False,
-            "mediaLibraryEnabled": bool(getattr(settings, "TENANT_MEDIA_UPLOADS_ENABLED", False) and "tenant_private" in settings.STORAGES),
-            "publicationQueueEnabled": bool(getattr(settings, "TENANT_PUBLICATION_QUEUE_ENABLED", False) and getattr(settings, "TENANT_WORK_PUBLICATION_ENABLED", False)),
+            "mediaLibraryEnabled": bool(getattr(settings, "TENANT_MEDIA_UPLOADS_ENABLED", False) and "tenant_private" in settings.STORAGES and not getattr(settings, "TENANT_CLOUDINARY_UPLOADS_ENABLED", False)),
+            "cloudinaryMediaEnabled": getattr(settings, "TENANT_CLOUDINARY_UPLOADS_ENABLED", False),
+            "publicationQueueEnabled": bool(getattr(settings, "TENANT_PUBLICATION_QUEUE_ENABLED", False) and getattr(settings, "TENANT_WORK_PUBLICATION_ENABLED", False) and not getattr(settings, "TENANT_CLOUDINARY_UPLOADS_ENABLED", False)),
             "canCreateCategory": can_change, "canEditCategory": can_change, "canDeleteCategory": False,
         },
     })
@@ -223,7 +224,13 @@ def work_scope(profile):
 @member_site
 def site_work_detail(request, profile, can_change, work_id):
     try:
-        return work_detail_for_site(request, work_id, work_scope(profile), can_change=can_change)
+        response = work_detail_for_site(request, work_id, work_scope(profile), can_change=can_change)
+        if response.status_code == 200 and getattr(settings, "TENANT_CLOUDINARY_UPLOADS_ENABLED", False):
+            from tenancy.cloudinary_media_api import has_r2_media
+            data = json.loads(response.content)
+            data["r2MediaRetained"] = has_r2_media(work_id)
+            return JsonResponse(data)
+        return response
     except RequestDataTooBig:
         return JsonResponse({"error": "payload_too_large"}, status=413)
 
@@ -237,7 +244,7 @@ def site_work_create(request, profile, can_change):
     from tenancy.publication import BUNDLE
 
     def attach_cover(work, bundle):
-        if not enabled() or not isinstance(bundle, str) or not BUNDLE.fullmatch(bundle):
+        if getattr(settings, "TENANT_CLOUDINARY_UPLOADS_ENABLED", False) or not enabled() or not isinstance(bundle, str) or not BUNDLE.fullmatch(bundle):
             raise ValidationError("Capa indisponível.")
         prefix = f"sites/{profile.pk}/bundles/{bundle}/original/"
         original = TenantAsset.objects.select_for_update().filter(
@@ -247,9 +254,14 @@ def site_work_create(request, profile, can_change):
             raise ValidationError("Capa indisponível.")
         TenantWorkCover.objects.create(work=work, original=original)
 
+    def attach_r2_gallery(work, bundles):
+        if getattr(settings, "TENANT_CLOUDINARY_UPLOADS_ENABLED", False) and bundles:
+            raise ValidationError("Novos envios R2 pausados.")
+        return replace_work_gallery(profile, work, bundles)
+
     try:
         return work_create_for_site(request, work_scope(profile), attach_cover=attach_cover,
-                                    attach_gallery=lambda work, bundles: replace_work_gallery(profile, work, bundles))
+                                    attach_gallery=lambda work, bundles: attach_r2_gallery(work, bundles))
     except ValidationError:
         return JsonResponse({"error": "invalid_cover", "message": "Uma imagem não está disponível neste site ou a galeria é inválida. Revise a seleção."}, status=400)
     except RequestDataTooBig:
@@ -263,6 +275,10 @@ def site_work_publish(request, profile, can_change, work_id):
     from tenancy.work_publication import publication_enabled, publish_prepared_work
     from tenancy.publication_queue import queue_enabled, publication_request
     try:
+        if getattr(settings, "TENANT_CLOUDINARY_UPLOADS_ENABLED", False):
+            if request.method == "GET":
+                return JsonResponse({"error": "queue_disabled"}, status=404)
+            return work_publish_for_site(request, work_id, work_scope(profile))
         if queue_enabled():
             return publication_request(request, profile, work_id)
         if request.method == "GET":
@@ -280,7 +296,7 @@ def site_work_publish(request, profile, can_change, work_id):
 def site_work_bulk_publish(request, profile, can_change):
     from tenancy.work_publication import publication_enabled, bulk_publish_prepared_guard
     try:
-        if publication_enabled():
+        if publication_enabled() and not getattr(settings, "TENANT_CLOUDINARY_UPLOADS_ENABLED", False):
             return bulk_publish_prepared_guard(request, profile)
         return work_bulk_publish_for_site(request, work_scope(profile))
     except RequestDataTooBig:

@@ -162,6 +162,10 @@ if _private_r2 is not None:
 TENANT_PUBLIC_R2 = published_r2_config(os.environ)
 TENANT_PUBLIC_MEDIA_HOST = public_media_host(os.environ)
 TENANT_MEDIA_UPLOADS_ENABLED = os.environ.get("TENANT_MEDIA_UPLOADS_ENABLED","false").lower() == "true"
+# Temporary staging opt-in; R2 readers remain available for existing assets.
+TENANT_CLOUDINARY_UPLOADS_ENABLED = os.environ.get("TENANT_CLOUDINARY_UPLOADS_ENABLED", "false").lower() == "true"
+if TENANT_CLOUDINARY_UPLOADS_ENABLED and not cloudinary_configured:
+    raise ImproperlyConfigured("Configure Cloudinary before enabling tenant uploads.")
 # Opt in only after the publication preparation worker is configured and tested.
 TENANT_WORK_PUBLICATION_ENABLED = os.environ.get("TENANT_WORK_PUBLICATION_ENABLED","false").lower() == "true"
 TENANT_PUBLICATION_QUEUE_ENABLED = os.environ.get("TENANT_PUBLICATION_QUEUE_ENABLED","false").lower() == "true"
