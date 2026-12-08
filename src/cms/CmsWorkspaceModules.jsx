@@ -3,13 +3,14 @@ import {useState} from 'react'
 export const WORKSPACE_MODULES=[
  {id:'portfolio',label:'Portfólio',description:'Organize trabalhos, projetos, obras e categorias.',views:['works','categories','collections']},
  {id:'content',label:'Conteúdo complementar',description:'Gerencie referências, redes sociais e outros conteúdos.',views:['content']},
+ {id:'agenda',label:'Agenda',description:'Organize seus horários e compromissos internos.',views:['agenda']},
  {id:'analytics',label:'Estatísticas',description:'Acompanhe visitas e desempenho do site.',views:['analytics']},
 ]
 const PROFILES=[
  ['artist','Artista'],['photo','Fotografia'],['design','Design e criação'],['service','Serviços e profissionais'],['business','Empresa'],['other','Outro'],
 ]
-const suggestions={artist:['portfolio','content','analytics'],photo:['portfolio','content','analytics'],design:['portfolio','content','analytics'],service:['content','analytics'],business:['content','analytics'],other:['content']}
-const planned=[['Agenda e reservas','Agendamentos e disponibilidade'],['Loja','Produtos, pedidos e pagamentos'],['Contatos','Formulários e caixa de entrada'],['Blog','Artigos e publicações'],['SEO','Gestão avançada de visibilidade']]
+const suggestions={artist:['portfolio','content','analytics'],photo:['portfolio','content','analytics'],design:['portfolio','content','analytics'],service:['content','analytics','agenda'],business:['content','analytics','agenda'],other:['content']}
+const planned=[['Reservas online','Solicitações externas de agendamento'],['Loja','Produtos, pedidos e pagamentos'],['Contatos','Formulários e caixa de entrada'],['Blog','Artigos e publicações'],['SEO','Gestão avançada de visibilidade']]
 const defaults=WORKSPACE_MODULES.map(m=>m.id)
 const clean=value=>Array.isArray(value)?defaults.filter(id=>value.includes(id)):defaults
 const preferenceKey=(userId,siteId)=>'studio-ui-v2:modules:'+userId+':'+siteId
