@@ -1,0 +1,47 @@
+import {useState} from 'react'
+
+export const WORKSPACE_MODULES=[
+ {id:'portfolio',label:'Portfólio',description:'Organize trabalhos, projetos, obras e categorias.',views:['works','categories']},
+ {id:'content',label:'Conteúdo complementar',description:'Gerencie referências, redes sociais e outros conteúdos.',views:['content']},
+ {id:'analytics',label:'Estatísticas',description:'Acompanhe visitas e desempenho do site.',views:['analytics']},
+]
+const PROFILES=[
+ ['artist','Artista'],['photo','Fotografia'],['design','Design e criação'],['service','Serviços e profissionais'],['business','Empresa'],['other','Outro'],
+]
+const suggestions={artist:['portfolio','content','analytics'],photo:['portfolio','content','analytics'],design:['portfolio','content','analytics'],service:['content','analytics'],business:['content','analytics'],other:['content']}
+const planned=[['Agenda e reservas','Agendamentos e disponibilidade'],['Loja','Produtos, pedidos e pagamentos'],['Contatos','Formulários e caixa de entrada'],['Blog','Artigos e publicações'],['SEO','Gestão avançada de visibilidade']]
+const defaults=WORKSPACE_MODULES.map(m=>m.id)
+const clean=value=>Array.isArray(value)?defaults.filter(id=>value.includes(id)):defaults
+const preferenceKey=(userId,siteId)=>'studio-ui-v2:modules:'+userId+':'+siteId
+export function useWorkspaceModules(userId,siteId){
+ const key=userId!=null?preferenceKey(userId,siteId):null
+ const [selection,setSelection]=useState(()=>{
+  if(!key)return null
+  try{const data=JSON.parse(localStorage.getItem(key));return data?.version===1&&Array.isArray(data.enabled)?{profile:PROFILES.some(p=>p[0]===data.profile)?data.profile:'other',enabled:clean(data.enabled)}:null}catch{return null}
+ })
+ const save=next=>{
+  const value={profile:next.profile,enabled:clean(next.enabled)}
+  setSelection(value)
+  if(key)try{localStorage.setItem(key,JSON.stringify({version:1,...value}))}catch{}
+ }
+ return {selection,enabled:selection?.enabled??defaults,save}
+}
+export function moduleViewVisible(view,enabled){
+ const module=WORKSPACE_MODULES.find(m=>m.views.includes(view))
+ return !module||enabled.includes(module.id)
+}
+export function CmsWorkspaceModules({selection,onSave,firstAccess=false}){
+ const [profile,setProfile]=useState(selection?.profile??'')
+ const [enabled,setEnabled]=useState(selection?.enabled??defaults)
+ const [saved,setSaved]=useState(false)
+ const choose=value=>{setProfile(value);setEnabled([...suggestions[value]]);setSaved(false)}
+ const toggle=id=>{setEnabled(current=>current.includes(id)?current.filter(item=>item!==id):[...current,id]);setSaved(false)}
+ return <section className="cms-workspace-modules" aria-labelledby="workspace-modules-heading">
+  <header><p className="cms-eyebrow">{firstAccess?'PERSONALIZE SEU ESPAÇO':'FERRAMENTAS DO SITE'}</p><h2 id="workspace-modules-heading">{firstAccess?'O que você faz?':'Seus aplicativos'}</h2><p>Escolha as ferramentas que deseja ver no painel. Você pode mudar de ideia a qualquer momento, sem apagar conteúdo nem alterar seu site publicado.</p></header>
+  <fieldset><legend>Área de atuação (opcional)</legend><div className="cms-module-profiles">{PROFILES.map(([id,label])=><button key={id} type="button" aria-pressed={profile===id} onClick={()=>choose(id)}>{label}</button>)}</div></fieldset>
+  <fieldset><legend>Aplicativos disponíveis</legend><div className="cms-module-grid">{WORKSPACE_MODULES.map(m=><label key={m.id} className="cms-module-option"><input type="checkbox" checked={enabled.includes(m.id)} onChange={()=>toggle(m.id)}/><span><strong>{m.label}</strong><small>{m.description}</small></span></label>)}</div></fieldset>
+  <p className="cms-module-note">Designer, páginas, perfil e mídias (quando disponíveis) permanecem acessíveis. Esta preferência organiza o painel neste navegador; não altera permissões ou publicação.</p>
+  <button type="button" className="cms-primary-button" onClick={()=>{onSave({profile:profile||'other',enabled});setSaved(true)}}>Salvar meus aplicativos</button>{saved&&<p role="status">Aplicativos atualizados.</p>}
+  {!firstAccess&&<details><summary>Próximos aplicativos</summary><div className="cms-module-grid">{planned.map(([label,description])=><article key={label} className="cms-module-option"><span><strong>{label}</strong><small>{description}</small><small>Em planejamento — indisponível</small></span></article>)}</div></details>}
+ </section>
+}

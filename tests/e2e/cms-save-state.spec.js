@@ -2359,6 +2359,25 @@ test('fila R2 retoma o resultado após navegar sem reenviar o original',async({p
 })
 
 
+test('aplicativos personalizados persistem por usuário e site sem alterar conteúdo',async({page})=>{
+ await page.route('**/api/cms/sites/',route=>route.fulfill({json:{workspaceUserId:71,sites:[{id:21,name:'Site Alfa',account:'Conta A',role:'owner',domains:[]},{id:22,name:'Site Beta',account:'Conta A',role:'owner',domains:[]}]}}))
+ await page.route('**/api/cms/sites/*/overview/',route=>route.fulfill({json:{works:{total:2,published:1,drafts:1},permissions:{canEditLayout:true,canCreateWork:true,mediaLibraryEnabled:true}}}))
+ await page.goto('/painel/?workspace=sites&site=21')
+ await expect(page.getByRole('heading',{name:'O que você faz?'})).toBeVisible()
+ await page.getByRole('button',{name:'Serviços e profissionais'}).click()
+ await page.getByRole('button',{name:'Salvar meus aplicativos'}).click()
+ await expect(page.getByRole('navigation',{name:'Ferramentas do site'}).getByRole('link',{name:'Biblioteca'})).toHaveCount(0)
+ await expect(page.getByRole('heading',{name:'Seu conteúdo'})).toHaveCount(0)
+ await page.reload()
+ await expect(page.getByRole('navigation',{name:'Ferramentas do site'}).getByRole('link',{name:'Biblioteca'})).toHaveCount(0)
+ await page.goto('/painel/?workspace=sites&site=21&view=works')
+ await expect(page.getByRole('heading',{name:'Aplicativo oculto'})).toBeVisible()
+ await page.goto('/painel/?workspace=sites&site=22')
+ await expect(page.getByRole('heading',{name:'O que você faz?'})).toBeVisible()
+ await expect(page.getByRole('navigation',{name:'Ferramentas do site'}).getByRole('link',{name:'Biblioteca'})).toBeVisible()
+})
+
+
 test('initial composition adapts the same visual model to explicit goals',async()=>{
  const {adaptInitialTemplate}=await import('../../src/layout/templateGoals.js')
  const {buildPresetPageSchema,LAYOUT_PRESETS}=await import('../../src/layout/layoutPresets.js')

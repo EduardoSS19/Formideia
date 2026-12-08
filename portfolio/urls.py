@@ -4,6 +4,7 @@ from django.views.decorators.cache import never_cache
 from functools import wraps
 from .tenant_content import legacy_cms_allowed
 from tenancy.views import site_registry
+from tenancy.collections_api import collections, collection_detail
 from tenancy.workspace_preview import published_preview
 from tenancy.image_queue_api import image_intake, image_status
 from tenancy.media_api import media_library, media_preview, work_cover, work_gallery, media_edit
@@ -31,6 +32,8 @@ urlpatterns = [
     path("contact/", contact, name="contact"),
     path("cms/sites/", site_registry, name="cms-sites"),
     path("cms/sites/<int:site_id>/published-preview/", published_preview, name="tenant-published-preview"),
+    path("cms/sites/<int:site_id>/collections/", collections, name="tenant-collections"),
+    path("cms/sites/<int:site_id>/collections/<int:collection_id>/", collection_detail, name="tenant-collection-detail"),
     path("cms/sites/<int:site_id>/overview/", site_overview, name="tenant-overview"),
     path("cms/sites/<int:site_id>/analytics/", site_analytics, name="tenant-analytics"),
     path("cms/sites/<int:site_id>/content/", site_content, name="tenant-content"),
