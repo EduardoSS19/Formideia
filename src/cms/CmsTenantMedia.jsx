@@ -28,7 +28,7 @@ async function request(url,options={}){
  const response=await fetch(url,{credentials:'same-origin',cache:'no-store',...options,
  headers:{Accept:'application/json',...options.headers}})
  const data=await response.json().catch(()=>({}))
- if(!response.ok){const error=new Error(errors[data.error]||'Não foi possível concluir a operação.');error.status=response.status;error.code=data.error;throw error}
+ if(!response.ok){const error=new Error(data.message||errors[data.error]||'Não foi possível concluir a operação.');error.status=response.status;error.code=data.error;throw error}
  return data
 }
 // Browser transfer progress is distinct from server-side preparation.
@@ -195,7 +195,7 @@ function CollapsedMediaCategory({category,endpoint,renderItem,onAddMany,disabled
  return <details className="cms-media-category" onToggle={e=>{const next=e.currentTarget.open;setOpen(next);if(next&&!items.length&&!loading)void load()}}><summary>{category.name} · {category.count} imagens</summary>{open&&<>{error&&<p role="alert">{error} <button type="button" onClick={()=>load()}>Tentar novamente</button></p>}{loading&&<p role="status">Carregando categoria…</p>}{onAddMany&&items.length>0&&<button type="button" disabled={disabled||loading} onClick={()=>onAddMany(items)}>Adicionar imagens carregadas</button>}<div className="cms-media-grid cms-image-card-grid">{items.map(renderItem)}</div>{cursor&&<button type="button" disabled={loading} onClick={()=>load(cursor)}>Carregar mais</button>}</>}</details>
 }
 const uniqueImages=items=>[...new Map(items.filter(Boolean).map(item=>[item.id,item])).values()]
-export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSavingChange, draftCover=null, onDraftCoverChange, galleryEndpoint=null, draftGallery=[], onDraftGalleryChange}){
+export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSavingChange, draftCover=null, onDraftCoverChange, galleryEndpoint=null, draftGallery=[], onDraftGalleryChange, onPublicationChange}){
  const queue=useDashboardQueue(libraryEndpoint)
  const [cover,setCover]=useState(null),[gallery,setGallery]=useState([])
  const [visibleImages,setVisibleImages]=useState(30)
@@ -222,7 +222,7 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
   if(list.length>MAX_WORK_IMAGES)throw new Error('A obra aceita até '+MAX_WORK_IMAGES+' imagens, incluindo a principal.')
   if(!galleryEndpoint){onDraftCoverChange(main);onDraftGalleryChange(rest);return}
   const data=await request(galleryEndpoint,{method:'PATCH',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify({primary:main?.id||null,bundles:rest.map(item=>item.id)})})
-  setCover(data.cover||null);setGallery(data.results||[])
+  setCover(data.cover||null);setGallery(data.results||[]);if('publicationJob' in data)onPublicationChange?.(data.publicationJob)
  }
  async function change(items,primary=items[0],notice='Imagens da obra atualizadas.'){
   if(!galleryLoaded||busy||!canEdit)return

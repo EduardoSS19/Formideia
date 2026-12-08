@@ -222,8 +222,22 @@ def work_scope(profile):
 @csrf_protect
 @member_site
 def site_work_detail(request, profile, can_change, work_id):
+    from tenancy.publication_queue import queue_after_edit, AutoPublicationBlocked, queue_enabled
     try:
-        return work_detail_for_site(request, work_id, work_scope(profile), can_change=can_change)
+        if request.method != "PATCH" or not queue_enabled():
+            return work_detail_for_site(request, work_id, work_scope(profile), can_change=can_change)
+        with transaction.atomic():
+            response = work_detail_for_site(request, work_id, work_scope(profile), can_change=can_change)
+            if response.status_code != 200:
+                return response
+            work = PortfolioContent(profile.pk).works().select_for_update(of=("self",)).get(pk=work_id)
+            data = json.loads(response.content)
+            data["publicationJob"] = queue_after_edit(profile, work, request.user)
+            return JsonResponse(data)
+    except AutoPublicationBlocked as exc:
+        return exc.response()
+    except ValidationError:
+        return JsonResponse({"error": "publication_unavailable"}, status=409)
     except RequestDataTooBig:
         return JsonResponse({"error": "payload_too_large"}, status=413)
 

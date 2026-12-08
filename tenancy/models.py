@@ -259,6 +259,7 @@ class TenantWorkPublicationJob(models.Model):
     work = models.OneToOneField("portfolio.Work", on_delete=models.CASCADE, related_name="publication_job")
     requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
     snapshot = models.JSONField(default=dict)
+    pending_edit = models.JSONField(null=True, blank=True, default=None)
     status = models.CharField(max_length=12, default="queued", choices=[
         ("queued", "Na fila"), ("running", "Processando"), ("succeeded", "Concluída"),
         ("failed", "Falhou"), ("cancelled", "Cancelada"),

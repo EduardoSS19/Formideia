@@ -19,6 +19,7 @@ from portfolio.tenant_content import PortfolioContent
 from tenancy.models import TenantAsset, TenantWorkCover, TenantWorkGalleryImage, TenantImageEdit
 from tenancy.private_api import member_site
 from tenancy.publication import BUNDLE, VARIANT, TYPES
+from tenancy.publication_queue import queue_after_edit, AutoPublicationBlocked
 
 
 def clean_library_category(value):
@@ -62,22 +63,29 @@ def work_cover(request, profile, can_change, work_id):
     except (ValueError, RequestDataTooBig):
         return JsonResponse({"error": "invalid_cover"}, status=400)
 
-    with transaction.atomic():
-        work = works.select_for_update(of=("self",)).filter(pk=work_id).first()
-        if work is None:
-            return JsonResponse({"error": "not_found"}, status=404)
-        if bundle is None:
-            TenantWorkCover.objects.filter(work=work).delete()
-            return JsonResponse({"cover": None})
-        prefix = f"sites/{profile.pk}/bundles/{bundle}/original/"
-        original = TenantAsset.objects.select_for_update().filter(
-            portfolio=profile, storage_key__startswith=prefix, state=TenantAsset.State.STORED,
-        ).first()
-        cover = payload(profile, bundle) if original else None
-        if cover is None:
-            return JsonResponse({"error": "not_found"}, status=404)
-        TenantWorkCover.objects.update_or_create(work=work, defaults={"original": original})
-    return JsonResponse({"cover": cover})
+    try:
+        with transaction.atomic():
+            work = works.select_for_update(of=("self",)).filter(pk=work_id).first()
+            if work is None:
+                return JsonResponse({"error": "not_found"}, status=404)
+            if bundle is None:
+                TenantWorkCover.objects.filter(work=work).delete()
+                cover = None
+            else:
+                prefix = f"sites/{profile.pk}/bundles/{bundle}/original/"
+                original = TenantAsset.objects.select_for_update().filter(
+                    portfolio=profile, storage_key__startswith=prefix, state=TenantAsset.State.STORED,
+                ).first()
+                cover = payload(profile, bundle) if original else None
+                if cover is None:
+                    return JsonResponse({"error": "not_found"}, status=404)
+                TenantWorkCover.objects.update_or_create(work=work, defaults={"original": original})
+            job = queue_after_edit(profile, work, request.user)
+            return JsonResponse({"cover": cover, "publicationJob": job})
+    except AutoPublicationBlocked as exc:
+        return exc.response()
+    except ValidationError:
+        return JsonResponse({"error": "invalid_cover"}, status=400)
 
 
 def payload(profile, bundle):
@@ -223,7 +231,10 @@ def work_gallery(request, profile, can_change, work_id):
                     if not original or not payload(profile, primary):
                         raise ValidationError("Imagem principal indisponível.")
                     TenantWorkCover.objects.update_or_create(work=work, defaults={"original": original})
-            return JsonResponse({"results": items, "cover": cover_payload(profile, work)})
+            job = queue_after_edit(profile, work, request.user)
+            return JsonResponse({"results": items, "cover": cover_payload(profile, work), "publicationJob": job})
+    except AutoPublicationBlocked as exc:
+        return exc.response()
     except (ValueError, ValidationError, RequestDataTooBig):
         return JsonResponse({"error": "invalid_gallery"}, status=400)
 

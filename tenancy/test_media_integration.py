@@ -385,6 +385,43 @@ class MediaIntegrationTests(TestCase):
         self.client.force_login(self.outsider)
         self.assertEqual(self.client.get(url).status_code, 404)
 
+    @override_settings(TENANT_WORK_PUBLICATION_ENABLED=True, TENANT_PUBLICATION_QUEUE_ENABLED=True,
+                       TENANT_MEDIA_UPLOADS_ENABLED=True,
+                       TENANT_PUBLIC_MEDIA_HOST="media.example.test", TENANT_PUBLIC_R2={"test": True}, STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+        "tenant_private": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+    })
+    def test_saved_media_auto_publishes_only_live_work_and_coalesces_edits(self):
+        from tenancy.publication_queue import claim_job, promote_pending_edit
+        category = Category.objects.create(portfolio=self.site, title="Obras", key="obras")
+        live = Work.objects.create(category=category, title="No ar", is_active=True)
+        draft = Work.objects.create(category=category, title="Rascunho", is_active=False)
+        private, public = InMemoryStorage(), FakePublished()
+        a, b, c = [self.bundle(private) for _ in range(3)]
+        self.client.force_login(self.owner)
+        def save(work, primary, gallery):
+            url = reverse("tenant-work-private-gallery", kwargs={"site_id":self.site.pk,"work_id":work.pk})
+            return self.client.patch(url, {"primary":primary["id"],"bundles":[v["id"] for v in gallery]}, content_type="application/json")
+        self.assertEqual(save(draft,a,[]).status_code,200)
+        self.assertFalse(TenantWorkPublicationJob.objects.filter(work=draft).exists())
+        self.assertEqual(save(live,a,[]).json()["publicationJob"]["status"],"queued")
+        self.assertEqual(save(live,b,[]).json()["publicationJob"]["total"],1)
+        self.assertEqual(TenantWorkPublicationJob.objects.count(),1)
+        self.assertTrue(process_next(private=private,public=public))
+        self.assertEqual(TenantPublishedWorkCover.objects.get(work=live).original.storage_key,b["original_key"])
+        self.assertEqual(save(live,a,[]).status_code,200)
+        job_id=claim_job()
+        self.assertEqual(save(live,c,[b]).json()["publicationJob"]["status"],"running")
+        self.assertEqual(TenantPublishedWorkCover.objects.get(work=live).original.storage_key,b["original_key"])
+        job=TenantWorkPublicationJob.objects.get(pk=job_id)
+        self.assertTrue(promote_pending_edit(self.site,live,job))
+        self.assertTrue(process_next(private=private,public=public))
+        self.assertEqual(TenantPublishedWorkCover.objects.get(work=live).original.storage_key,c["original_key"])
+        self.assertEqual(TenantPublishedWorkGalleryImage.objects.get(work=live).original.storage_key,b["original_key"])
+        self.assertEqual(TenantWorkPublicationJob.objects.get(work=live).status,"succeeded")
+        self.assertFalse(any("original/" in key for key in public.objects))
+
     def test_safe_revocation_preserves_shared_bindings_and_originals(self):
         from tenancy.models import TenantWorkPublicationJob
         from tenancy.publication_queue import recover_interrupted_jobs
