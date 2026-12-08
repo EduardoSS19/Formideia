@@ -1,4 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react'
+import {useCmsSite} from './CmsSiteContext.js'
+import {trackImage,imageReady} from './UploadNotifications.jsx'
 import {useCmsDraftGuard} from './useCmsDraftGuard.js'
 import {CmsImageEditor,CmsUploadReview} from './CmsImageEditor.jsx'
 
@@ -49,9 +51,15 @@ function uploadImage(endpoint, form, onProgress, onProcessing){
  })
 }
 function Thumbnail({item,alt='Prévia privada da imagem'}){
- const fallback=item.variants.filter(v=>v.format==='jpg'||v.format==='png').sort((a,b)=>Math.max(a.width,a.height)-Math.max(b.width,b.height))[0]
- const modern=item.variants.filter(v=>v.format==='webp').sort((a,b)=>Math.max(a.width,a.height)-Math.max(b.width,b.height))[0]
- return <div className="cms-media-thumb">{fallback&&<picture>{modern&&<source srcSet={modern.url} type="image/webp"/>}<img src={fallback.url} alt={alt} loading="lazy" decoding="async"/></picture>}</div>
+ const byWidth=(a,b)=>a.width-b.width
+ const fallback=item.variants.filter(v=>v.format==='jpg'||v.format==='png').sort(byWidth)
+ const modern=item.variants.filter(v=>v.format==='webp').sort(byWidth)
+ const sources=variants=>variants.map(v=>v.url+' '+v.width+'w').join(', ')
+ const sizes="auto, (max-width: 640px) 90vw, 320px"
+ return <div className="cms-media-thumb">{fallback.length>0&&<picture>
+  {modern.length>0&&<source type="image/webp" srcSet={sources(modern)} sizes={sizes}/>}
+  <img src={fallback[0].url} srcSet={sources(fallback)} sizes={sizes} alt={alt} loading="lazy" decoding="async"/>
+ </picture>}</div>
 }
 
 // Keep uploads sequential: the existing API accepts one image per request and
@@ -64,7 +72,22 @@ function reviewFiles(files){
  return list
 }
 function useImageQueue(endpoint){
+ const {site}=useCmsSite()
+ const queued=Boolean(site?.queuedMediaUploads)
  const [rows,setRows]=useState([])
+ useEffect(()=>{
+  function receive(event){
+   if(event.detail.site!==site?.id)return
+   const results=new Map(event.detail.results.map(job=>[job.id,job]))
+   setRows(current=>current.map(row=>{
+    const job=results.get(row.job)
+    if(!job)return row
+    return job.status==='succeeded'?{...row,status:'Concluído',file:null,item:job.item}:{...row,status:'Falhou',file:null,error:'Falha no processamento. Consulte a equipe antes de reenviar.'}
+   }))
+  }
+  window.addEventListener(imageReady,receive)
+  return()=>window.removeEventListener(imageReady,receive)
+ },[site?.id])
  const [running,setRunning]=useState(false)
  const [notice,setNotice]=useState('')
  const locked=useRef(false),stop=useRef(false)
@@ -74,7 +97,7 @@ function useImageQueue(endpoint){
   const list=Array.from(files)
   if(list.length>MAX_BATCH){setNotice('Selecione até '+MAX_BATCH+' imagens por vez. Nenhum arquivo foi enviado.');return}
   locked.current=true;stop.current=false;setRunning(true);setNotice('')
-  setRows(list.map(({file})=>({name:file.name,status:'Aguardando',progress:0})))
+  setRows(list.map(({file})=>({name:file.name,file:queued?file:null,status:'Aguardando',progress:0})))
   const uploaded=[]
   try{
    for(let i=0;i<list.length;i++){
@@ -84,7 +107,14 @@ function useImageQueue(endpoint){
     change(i,{status:'Enviando…',progress:0})
     try{
      const form=new FormData();form.append('image',file);form.append('recipe',JSON.stringify(recipe))
-     const item=await uploadImage(endpoint,form,progress=>change(i,{progress}),()=>change(i,{status:'Processando…',progress:100}))
+     const destination=queued?'/api/cms/sites/'+site.id+'/media/uploads/':endpoint
+     const item=await uploadImage(destination,form,progress=>change(i,{progress}),()=>change(i,{status:'Processando…',progress:100}))
+     if(queued){
+      if(!['queued','running','succeeded','failed'].includes(item.status))throw new Error(errors.storage_unavailable)
+      change(i,{job:item.id,status:'Preparando versões…',progress:100})
+      trackImage(site.id,item.id)
+      continue
+     }
      uploaded.push(item);change(i,{status:'Concluído',progress:100,item})
     }catch(err){
      change(i,{status:'Falhou',error:err.message})
@@ -98,13 +128,18 @@ function useImageQueue(endpoint){
    if(uploaded.length)await after?.(uploaded,list.length)
   }finally{locked.current=false;setRunning(false)}
  }
- return {rows,running,notice,start,cancel:()=>{stop.current=true;setNotice('Cancelando os próximos envios. A imagem em processamento será concluída.')}}
+ return {rows,running,notice,start,queued,cancel:()=>{stop.current=true;setNotice('Cancelando os próximos envios. A imagem em processamento será concluída.')}}
+}
+function LocalThumbnail({file}){
+ const [url,setUrl]=useState('')
+ useEffect(()=>{const objectUrl=URL.createObjectURL(file);setUrl(objectUrl);return()=>URL.revokeObjectURL(objectUrl)},[file])
+ return url?<img width="64" height="64" style={{objectFit:'contain'}} src={url} decoding="async" alt="Prévia local do envio"/>:null
 }
 function ImageQueueStatus({queue,onChoose,disabled=false}){
  return <>{queue.notice&&<p role="status">{queue.notice}</p>}
  {queue.rows.length>0&&<section className="cms-upload-queue" aria-label="Progresso dos envios" aria-busy={queue.running}>
   <strong>{queue.rows.filter(row=>row.status==='Concluído').length} de {queue.rows.length} imagens enviadas</strong>
-  {queue.rows.map((row,i)=><div key={i} className="cms-upload-queue-row"><div className="cms-upload-queue-caption"><strong>{row.name}</strong><small>{row.status}{row.status==='Enviando…'?' · '+row.progress+'%':''}</small></div>{row.status==='Processando…'?<progress aria-label={'Processando '+row.name}/>:<progress aria-label={'Transferência de '+row.name} value={row.progress??0} max={100}/>}{row.error&&<small role="alert">{row.error}</small>}{row.item&&onChoose&&<><Thumbnail item={row.item} alt={'Imagem enviada '+row.name}/><button type="button" className="cms-cover-upload" disabled={queue.running||disabled} onClick={()=>onChoose(row.item)}>Usar imagem enviada como principal</button></>}</div>)}
+  {queue.rows.map((row,i)=><div key={i} className="cms-upload-queue-row">{row.file&&<LocalThumbnail file={row.file}/>}<div className="cms-upload-queue-caption"><strong>{row.name}</strong><small>{row.status}{row.status==='Enviando…'?' · '+row.progress+'%':''}</small></div>{['Processando…','Preparando versões…'].includes(row.status)?<progress aria-label={'Processando '+row.name}/>:<progress aria-label={'Transferência de '+row.name} value={row.progress??0} max={100}/>}{row.error&&<small role="alert">{row.error}</small>}{row.item&&onChoose&&<><Thumbnail item={row.item} alt={'Imagem enviada '+row.name}/><button type="button" className="cms-cover-upload" disabled={queue.running||disabled} onClick={()=>onChoose(row.item)}>Adicionar à obra</button></>}</div>)}
   {queue.running&&<button type="button" className="cms-editor-cancel" onClick={queue.cancel}>Cancelar próximos envios</button>}
  </section>}</>
 }
@@ -200,7 +235,8 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
    {error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
    {!galleryLoaded&&!error&&<p role="status" className="cms-gallery-loading">Carregando imagens…</p>}
    {!galleryLoaded&&error&&<button type="button" className="cms-cover-upload" onClick={()=>{setError('');setReload(v=>v+1)}}>Tentar carregar imagens novamente</button>}
-   <ImageQueueStatus queue={queue}/>
+   <ImageQueueStatus queue={queue} onChoose={queue.queued?add:null} disabled={busy||!galleryLoaded||!canEdit}/>
+   {queue.queued&&queue.rows.length>0&&<small>As imagens ficam na biblioteca quando prontas. Escolha quais adicionar à obra.</small>}
    {galleryLoaded&&canEdit&&<div className="cms-work-images-toolbar" onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();if(!busy)prepareUpload(event.dataTransfer.files)}}>
     <label className={'cms-cover-upload'+(busy?' disabled':'')}>{busy?'Processando…':'＋ Enviar imagens'}<input type="file" multiple aria-label="Enviar imagens da obra" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value='';prepareUpload(files)}}/></label>
     <button type="button" className="cms-cover-upload" disabled={busy} onClick={()=>library?setLibrary(null):loadLibrary()}>{library?'Fechar biblioteca':'Escolher na biblioteca'}</button>
@@ -249,6 +285,12 @@ export function CmsTenantMedia({site}){
   setItems(current=>before?[...current,...data.results]:data.results);setCursor(data.nextBefore);setCanUpload(data.canUpload);setLoadedSite(endpoint)
  }catch(err){if(!signal?.aborted)setError(err.message)}finally{if(!signal?.aborted)setLoading(false)}},[endpoint])
  useEffect(()=>{const controller=new AbortController();load(null,controller.signal);return()=>controller.abort()},[load])
+ useEffect(()=>{
+  const controller=new AbortController()
+  function refresh(event){if(event.detail.site===site.id&&event.detail.results.some(job=>job.status==='succeeded'))load(null,controller.signal)}
+  window.addEventListener(imageReady,refresh)
+  return()=>{controller.abort();window.removeEventListener(imageReady,refresh)}
+ },[site.id,load])
  function prepareUpload(files){
   if(!canUpload||busy||loading||queue.running||staged)return
   try{const list=reviewFiles(files);if(list.length){setError('');setStaged(list)}}catch(err){setError(err.message)}

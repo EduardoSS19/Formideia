@@ -1926,8 +1926,11 @@ test('envio múltiplo de mídia é sequencial e mantém os arquivos na bibliotec
   active++;maxActive=Math.max(maxActive,active)
   const item={id:String(items.length+1).repeat(32),variants:[],totalBytes:1024}
   items.push(item)
-  await route.fulfill({status:201,json:item})
+  // Count concurrent server work until the response is ready. WebKit may dispatch
+  // the next request before Playwright acknowledges the prior route.fulfill().
+  await new Promise(resolve=>setTimeout(resolve,50))
   active--
+  await route.fulfill({status:201,json:item})
  })
  await page.goto('/painel/?workspace=sites&site=21&view=media')
  const input=page.getByLabel('Enviar imagem privada')
@@ -2187,4 +2190,32 @@ test('CMS acessível: entrada direta em páginas preserva a intenção e oferece
  await editor.getByRole('button',{name:'Retomar criação guiada',exact:true}).click()
  await expect(page.getByRole('dialog',{name:'Como você quer criar seu site?'})).toBeVisible()
  expect(writes).toEqual([])
+})
+
+test('fila R2 retoma o resultado após navegar sem reenviar o original',async({page})=>{
+ const id='11111111-1111-4111-8111-111111111111'
+ let submitted=0,done=false
+ await page.route('**/api/cms/sites/',route=>route.fulfill({json:{sites:[{id:21,name:'Site Alfa',account:'Conta A',role:'owner',domains:[],queuedMediaUploads:true}]}}))
+ await page.route('**/api/cms/sites/21/overview/',route=>route.fulfill({json:{works:{total:0},categoryOptions:[],permissions:{canEditWork:true,mediaLibraryEnabled:true}}}))
+ await page.route('**/api/cms/sites/21/media/library/',route=>{
+  expect(route.request().method()).toBe('GET')
+  return route.fulfill({json:{results:[],canUpload:true}})
+ })
+ await page.route('**/api/cms/sites/21/media/uploads/',route=>{
+  submitted++
+  return route.fulfill({status:202,json:{id,status:'queued'}})
+ })
+ await page.route('**/api/cms/sites/21/media/uploads/'+id+'/',route=>route.fulfill({json:done?{id,status:'succeeded',item:{id:id.replaceAll('-',''),variants:[]}}:{id,status:'running'}}))
+ await page.goto('/painel/?workspace=sites&site=21&view=media')
+ const png=Buffer.from(await page.evaluate(()=>document.createElement('canvas').toDataURL().split(',')[1]),'base64')
+ await page.getByLabel('Enviar imagem privada').setInputFiles({name:'teste.png',mimeType:'image/png',buffer:png})
+ await page.getByRole('button',{name:/^Enviar (1 imagem|imagem)$/}).click()
+ await expect(page.getByText('Preparando versões…')).toBeVisible()
+ await expect(page.getByAltText('Prévia local do envio')).toBeVisible()
+ await page.goto('/painel/?workspace=sites&site=21')
+ done=true
+ await expect(page.getByText('Uma imagem está pronta na biblioteca.')).toBeVisible({timeout:15000})
+ await page.getByRole('button',{name:'Dispensar aviso de processamento'}).click()
+ await expect(page.getByText('Uma imagem está pronta na biblioteca.')).toHaveCount(0)
+ expect(submitted).toBe(1)
 })
