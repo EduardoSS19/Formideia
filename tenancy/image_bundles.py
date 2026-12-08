@@ -53,7 +53,7 @@ def _put_pair(backend, pair):
 
 
 class TenantImageBundles(TenantMediaStorage):
-    def save_bundle(self, upload, *, require_quota=False, recipe=None, source=None):
+    def save_bundle(self, upload, *, require_quota=False, recipe=None, source=None, category=""):
         self._authorize(write=True)
         backend = self.storage
         if source is not None and recipe is None:
@@ -93,7 +93,7 @@ class TenantImageBundles(TenantMediaStorage):
                 raise ValidationError("Limite de armazenamento da conta atingido.", code="storage_quota_exceeded")
             TenantAsset.objects.bulk_create([
                 TenantAsset(portfolio_id=self.site_id, uploaded_by=self.user,
-                            storage_key=key, size_bytes=len(data))
+                            storage_key=key, size_bytes=len(data), library_category=(category if source is None else source.library_category) if key == original_key else "")
                 for key, data in objects
             ])
             if source is not None:

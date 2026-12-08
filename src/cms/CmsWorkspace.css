@@ -159,3 +159,5 @@
 .cms-workspace-shell .cms-workspace-navigation{position:relative;z-index:0}
 .cms-workspace-shell .cms-sidebar:has(.cms-site-switcher[open]){z-index:30}
 .cms-workspace-shell .cms-site-switcher-popover{z-index:41}
+
+.cms-media-category-toolbar{display:flex;gap:.65rem;align-items:end;flex-wrap:wrap;margin:1rem 0}.cms-media-category-toolbar label{display:grid;gap:.35rem;min-width:0}.cms-media-category-toolbar :is(input,select,button){max-width:100%;min-height:40px}.cms-media-category{margin:1rem 0;border:1px solid currentColor;border-radius:8px;padding:.8rem}.cms-media-category>summary{cursor:pointer;font-weight:600}.cms-media-category[open]>summary{margin-bottom:.7rem}

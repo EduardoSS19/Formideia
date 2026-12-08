@@ -66,6 +66,19 @@ class DesignPreviewMediaTests(TestCase):
         self.assertEqual(item["imagem"], "")
         self.assertEqual(item["imagens"], [])
 
+    @patch("tenancy.design_preview_media.enabled", return_value=True)
+    def test_external_published_preview_never_overlays_draft_media(self, _enabled):
+        self.client.force_login(self.user)
+        url=reverse("tenant-published-preview", kwargs={"site_id": self.site.pk})
+        response=self.client.get(url)
+        self.assertEqual(response.status_code,200)
+        item=response.json()["categorias"][0]["obras"][0]
+        self.assertEqual(item["imagem"],"")
+        self.assertNotContains(response,self.cover_url)
+        self.assertIn("no-store",response["Cache-Control"])
+        self.client.force_login(get_user_model().objects.create_user(username="external-preview-outsider"))
+        self.assertEqual(self.client.get(url).status_code,404)
+
     def test_private_preview_requires_membership(self):
         self.assertEqual(self.client.get(self.preview).status_code, 401)
         other = get_user_model().objects.create_user(username="unrelated-preview")

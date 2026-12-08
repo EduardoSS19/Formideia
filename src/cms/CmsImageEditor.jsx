@@ -20,7 +20,7 @@ function resized(r,corner,dx,dy,locked){
  return {...r,x:west?anchorX-w:anchorX,y:north?anchorY-h:anchorY,w,h}
 }
 
-export function CmsImageEditor({item,load,apply,onResult,onClose,localFile,initialRecipe=FULL_RECIPE,step,total,onPrevious,onNext,onSelect,onRemove,batchEntries}){
+export function CmsImageEditor({item,load,apply,onResult,onClose,localFile,initialRecipe=FULL_RECIPE,step,total,onPrevious,onNext,onSelect,onRemove,batchEntries,categoryControl}){
  const [recipe,setRecipe]=useState(initialRecipe),[url,setUrl]=useState(''),[image,setImage]=useState(null)
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[mode,setMode]=useState('crop'),[preset,setPreset]=useState('Livre')
  const [bounds,setBounds]=useState({width:1,height:1})
@@ -101,6 +101,7 @@ export function CmsImageEditor({item,load,apply,onResult,onClose,localFile,initi
  const tool=(name,icon,click,pressed)=> <button type="button" title={name} aria-label={name} aria-pressed={pressed} disabled={locked} onClick={click}><span aria-hidden="true">{icon}</span><small>{name}</small></button>
  return <dialog ref={dialog} className="cms-crop-dialog" aria-label="Editor de imagem" onCancel={event=>{event.preventDefault();if(!busy)onClose()}}>
   <header className="cms-crop-header"><div><h2>{localFile?'Preparar imagem':'Editar imagem'}</h2><p>{localFile?'Imagem '+step+' de '+total+' · '+localFile.name:'O original será preservado.'}</p></div><button type="button" className="cms-crop-icon" aria-label="Cancelar ajustes" disabled={busy} onClick={onClose}>×</button></header>
+  {categoryControl}
   {error&&<p role="alert" className="cms-crop-error">{error}</p>}
   <div className="cms-crop-body">
    <div className="cms-crop-visual">
@@ -113,7 +114,7 @@ export function CmsImageEditor({item,load,apply,onResult,onClose,localFile,initi
       onPointerUp={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}} onLostPointerCapture={()=>{drag.current=null}}
       onKeyDown={e=>{if(locked||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const dx=e.key==='ArrowLeft'?-100:e.key==='ArrowRight'?100:0,dy=e.key==='ArrowUp'?-100:e.key==='ArrowDown'?100:0;setRecipe(r=>({...r,x:clamp(r.x+dx,0,10000-r.w),y:clamp(r.y+dy,0,10000-r.h)}))}}/>
     </div>
-    {batchEntries&&batchEntries.length>1&&<div className="cms-crop-filmstrip" aria-label="Imagens selecionadas">{batchEntries.map((entry,i)=><UploadThumbnail key={entry.id} entry={entry} index={i} selected={step===i+1} disabled={busy} onSelect={()=>onSelect(i,recipe)} onRemove={()=>onRemove(i,recipe)}/>)}</div>}
+    {batchEntries&&batchEntries.length>1&&<div className="cms-crop-filmstrip" aria-label="Imagens selecionadas">{batchEntries.map((entry,i)=>({entry,i})).filter(({i})=>Math.abs(i-(step-1))<=8).map(({entry,i})=><UploadThumbnail key={entry.id} entry={entry} index={i} selected={step===i+1} disabled={busy} onSelect={()=>onSelect(i,recipe)} onRemove={()=>onRemove(i,recipe)}/>)}</div>}
     <p className="cms-crop-hint">{mode==='crop'?'Arraste o recorte ou os quatro cantos.':'Confira a imagem '+(mode==='result'?'que será usada.':'sem alterações.')}</p>
    </div>
    <aside className="cms-crop-controls">
@@ -140,10 +141,13 @@ function UploadThumbnail({entry,index,selected,disabled,onSelect,onRemove}){
  </div>
 }
 
-export function CmsUploadReview({files,onConfirm,onClose}){
+export function CmsUploadReview({files,onConfirm,onClose,categories=[],categoryEndpoint,initialCategory=''}){
  const [entries,setEntries]=useState(()=>files.map((file,id)=>({file,id,recipe:FULL_RECIPE})))
  const [index,setIndex]=useState(0)
+ const [category,setCategory]=useState(initialCategory),[known,setKnown]=useState(categories),[creating,setCreating]=useState(false)
+ useEffect(()=>{if(!categoryEndpoint)return;const controller=new AbortController();fetch(categoryEndpoint,{credentials:'same-origin',cache:'no-store',signal:controller.signal}).then(r=>r.ok?r.json():null).then(data=>{if(data&&!controller.signal.aborted)setKnown(data.categories||[])}).catch(()=>{});return()=>controller.abort()},[categoryEndpoint])
  const entry=entries[index]
+ const categoryControl=<div className="cms-media-category-toolbar" style={{padding:'0 16px'}}><label>Categoria do lote<select aria-label="Categoria do lote" value={creating?'new':category?'category:'+category:'none'} onChange={e=>{const v=e.target.value;setCreating(v==='new');setCategory(v.startsWith('category:')?v.slice(9):'')}}><option value="none">Sem categoria</option>{known.filter(c=>c.name).map(c=><option key={c.name} value={'category:'+c.name}>{c.name}</option>)}<option value="new">＋ Criar categoria</option></select></label>{creating&&<label>Nome da nova categoria<input aria-label="Nome da nova categoria" maxLength={100} value={category} onChange={e=>setCategory(e.target.value)} placeholder="Ex.: Ensaio de casamento"/></label>}<small>Aplicada a todas as imagens deste lote.</small></div>
  function store(recipe){return entries.map((value,i)=>i===index?{...value,recipe}:value)}
  function navigate(target,recipe){if(target===index||target<0||target>=entries.length)return;setEntries(store(recipe));setIndex(target)}
  function remove(target,recipe){
@@ -151,6 +155,6 @@ export function CmsUploadReview({files,onConfirm,onClose}){
   if(!remaining.length){onClose();return}
   setEntries(remaining);setIndex(target<index?index-1:Math.min(index,remaining.length-1))
  }
- function send(recipe){return onConfirm(store(recipe).map(({file,recipe})=>({file,recipe})))}
- return <CmsImageEditor key={entry.id} localFile={entry.file} initialRecipe={entry.recipe} step={index+1} total={entries.length} batchEntries={entries} onResult={send} onClose={onClose} onSelect={navigate} onRemove={remove} onPrevious={index>0?recipe=>navigate(index-1,recipe):undefined} onNext={index<entries.length-1?recipe=>navigate(index+1,recipe):undefined}/>
+ function send(recipe){return onConfirm(store(recipe).map(({file,recipe})=>({file,recipe,category:category.trim()})))}
+ return <CmsImageEditor key={entry.id} localFile={entry.file} initialRecipe={entry.recipe} step={index+1} total={entries.length} batchEntries={entries} categoryControl={categoryControl} onResult={send} onClose={onClose} onSelect={navigate} onRemove={remove} onPrevious={index>0?recipe=>navigate(index-1,recipe):undefined} onNext={index<entries.length-1?recipe=>navigate(index+1,recipe):undefined}/>
 }
