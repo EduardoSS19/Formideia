@@ -3,7 +3,7 @@ import django.db.models.deletion
 
 
 class Migration(migrations.Migration):
-    dependencies = [("portfolio", "0025_image_alt_text")]
+    dependencies = [("portfolio", "0025_image_alt_text"), ("portfolio", "0024_category_scoped_key")]
     operations = [
         migrations.CreateModel(
             name="PortfolioCollection",
