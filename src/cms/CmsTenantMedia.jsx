@@ -175,7 +175,7 @@ function UploadTiming({row}){
  if(!row.startedAt)return null
  const elapsed=(start,end)=>new Intl.NumberFormat('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1}).format(Math.max(0,end-start)/1000)+' s'
  const end=row.finishedAt||Math.max(now,row.startedAt)
- return <small className="cms-upload-timing" aria-label={'Tempo do envio de '+row.name}>Total: {elapsed(row.startedAt,end)}{row.transferredAt&&<> · Transferência: {elapsed(row.attemptStartedAt||row.startedAt,row.transferredAt)} · Preparação{row.acceptedAt?' / fila':''}: {elapsed(row.transferredAt,Math.max(end,row.transferredAt))}</>}{row.job&&row.finishedAt&&' (inclui consulta de status)'}</small>
+ return <small className="cms-upload-timing" aria-label={'Tempo do envio de '+row.name}>Total: {elapsed(row.startedAt,end)}{row.transferredAt?<> · Transferência: {elapsed(row.attemptStartedAt||row.startedAt,row.transferredAt)} · Preparação{row.acceptedAt?' / fila':''}: {elapsed(row.transferredAt,Math.max(end,row.transferredAt))}</>:row.acceptedAt?<> · Transferência: não medida · Preparação / fila: {elapsed(row.acceptedAt,Math.max(end,row.acceptedAt))}</>:null}{row.job&&row.finishedAt&&' (inclui consulta de status)'}</small>
 }
 export function ImageQueueStatus({queue,onChoose,disabled=false}){
  const [page,setPage]=useState(0),pageSize=30
