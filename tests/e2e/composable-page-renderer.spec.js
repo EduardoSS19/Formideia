@@ -355,3 +355,24 @@ test('studio respeita a preferência de parceiros sem fallback fixo', async ({pa
   await page.reload()
   await expect(page.locator('#projetos')).toContainText('Artista autorizado')
 })
+
+
+test('optional comparison supports keyboard and preserves both image labels',async({page})=>{
+ await page.route('**/api/portfolio/**',route=>route.fulfill({json:{
+  categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Estúdio'},
+  layout:{page_schema:{version:1,pages:[{id:'home',slug:'inicio',title:'Início',published:true,sections:[{id:'opening',type:'hero',settings:{title:'Estúdio'}}]}]},
+   custom_sections:[{id:'compare-demo',type:'comparison',title:'Transformações',design:{layout:'compare-slider',columns:'1',image_ratio:'landscape',density:'comfortable'},items:[{title:'Projeto',image_before:'https://example.test/before.png',image_after:'https://example.test/after.png'}]}]}
+ }}))
+ await page.route('https://example.test/*.png',route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><rect width="40" height="30" fill="gray"/></svg>'}))
+ await page.goto('/')
+ const slider=page.getByRole('slider',{name:'Comparar antes e depois: Projeto'})
+ await expect(slider).toBeVisible()
+ await expect(slider).toHaveValue('50')
+ await slider.focus()
+ await slider.press('End')
+ await expect(slider).toHaveValue('100')
+ await slider.press('Home')
+ await expect(slider).toHaveValue('0')
+ await expect(page.getByRole('img',{name:'Projeto — antes'})).toBeAttached()
+ await expect(page.getByRole('img',{name:'Projeto — depois'})).toBeAttached()
+})
