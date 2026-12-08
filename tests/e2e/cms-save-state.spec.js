@@ -2379,3 +2379,42 @@ test('dossiê seleciona e ordena trabalhos do site sem publicar ou consultar o l
  expect(calls.length).toBe(2)
  expect(calls.every(call=>call.method==='GET'&&call.url.includes('/sites/21/works/'))).toBeTruthy()
 })
+
+
+test('aplicativos personalizados persistem por usuário e site sem alterar conteúdo',async({page})=>{
+ await page.route('**/api/cms/sites/',route=>route.fulfill({json:{workspaceUserId:71,sites:[{id:21,name:'Site Alfa',account:'Conta A',role:'owner',domains:[]},{id:22,name:'Site Beta',account:'Conta A',role:'owner',domains:[]}]}}))
+ await page.route('**/api/cms/sites/*/overview/',route=>route.fulfill({json:{works:{total:2,published:1,drafts:1},permissions:{canEditLayout:true,canCreateWork:true,mediaLibraryEnabled:true}}}))
+ await page.goto('/painel/?workspace=sites&site=21')
+ await expect(page.getByRole('heading',{name:'O que você faz?'})).toBeVisible()
+ await page.getByRole('button',{name:'Serviços e profissionais'}).click()
+ await page.getByRole('button',{name:'Salvar meus aplicativos'}).click()
+ await expect(page.getByRole('navigation',{name:'Ferramentas do site'}).getByRole('link',{name:'Biblioteca'})).toHaveCount(0)
+ await expect(page.getByRole('heading',{name:'Seu conteúdo'})).toHaveCount(0)
+ await page.reload()
+ await expect(page.getByRole('navigation',{name:'Ferramentas do site'}).getByRole('link',{name:'Biblioteca'})).toHaveCount(0)
+ await page.goto('/painel/?workspace=sites&site=21&view=works')
+ await expect(page.getByRole('heading',{name:'Aplicativo oculto'})).toBeVisible()
+ await page.goto('/painel/?workspace=sites&site=22')
+ await expect(page.getByRole('heading',{name:'O que você faz?'})).toBeVisible()
+ await expect(page.getByRole('navigation',{name:'Ferramentas do site'}).getByRole('link',{name:'Biblioteca'})).toBeVisible()
+})
+
+
+test('coleções privadas são criadas com ordem independente do acervo',async({page})=>{
+ let saved=null
+ await page.route('**/api/cms/sites/',route=>route.fulfill({json:{workspaceUserId:71,sites:[{id:21,name:'Alfa',account:'A',role:'owner',domains:[]}]}}))
+ await page.route('**/api/cms/sites/21/overview/',route=>route.fulfill({json:{works:{total:2},permissions:{canEditWork:true}}}))
+ await page.route('**/api/cms/sites/21/works/?*',route=>route.fulfill({json:{results:[{id:41,title:'Obra A',published:true},{id:42,title:'Obra B',published:false}],pagination:{hasMore:false}}}))
+ await page.route('**/api/cms/sites/21/collections/',route=>{if(route.request().method()==='POST'){saved=route.request().postDataJSON();return route.fulfill({status:201,json:{id:1,...saved}})}return route.fulfill({json:{results:saved?[{id:1,...saved}]:[],canChange:true}})})
+ await page.goto('/painel/?workspace=sites&site=21&view=collections')
+ await page.getByRole('button',{name:'Nova coleção'}).click()
+ await page.getByLabel('Título',{exact:true}).fill('Edital')
+ await page.getByRole('checkbox',{name:/Obra A/}).check()
+ await page.getByRole('checkbox',{name:/Obra B/}).check()
+ await page.getByRole('button',{name:'Subir Obra B'}).click()
+ await page.getByRole('button',{name:'Salvar coleção'}).click()
+ await expect(page.getByRole('button',{name:/Edital/})).toBeVisible()
+ expect(saved.workIds).toEqual([42,41])
+ await page.reload()
+ await expect(page.getByRole('button',{name:/Edital/})).toBeVisible()
+})
