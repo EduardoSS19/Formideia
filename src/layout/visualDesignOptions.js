@@ -125,6 +125,7 @@ export const SECTION_TEMPLATES = [
   {type:'testimonials',title:'Depoimentos',label:'Depoimentos',intro:'Relatos de clientes, parceiros e instituições.'},
   {type:'tattoo-flash',title:'Flash disponíveis',label:'Flash tattoo',intro:'Desenhos prontos, disponibilidade e informações para reservar.'},
   {type:'tattoo-booking',title:'Agendamento de tatuagem',label:'Agendamento',intro:'Como solicitar orçamento, enviar referências e agendar.'},
+  {type:'comparison',title:'Antes e depois',label:'Comparador',intro:''},
   {type:'healed-work',title:'Trabalhos cicatrizados',label:'Cicatrizados',intro:'Resultados após a cicatrização, separados dos trabalhos recentes.'},
   {type:'guest-spots',title:'Agenda e guest spots',label:'Agenda',intro:'Datas, cidades e estúdios onde o artista estará atendendo.'},
   {type:'studio-team',title:'Estúdio e equipe',label:'Equipe',intro:'Apresentação do estúdio e dos artistas que fazem parte dele.'},
@@ -137,7 +138,8 @@ export const SECTION_DESIGNS = {
  testimonials:[['quotes','Depoimentos em destaque'],['cards','Cartões']],
  'tattoo-flash':[['flash-grid','Grade de flash'],['masonry','Mosaico irregular'],['cards','Cartões']],
  'tattoo-booking':[['steps','Passo a passo'],['accordion','Perguntas e orientações'],['cards','Cartões']],
- 'healed-work':[['gallery','Galeria de resultados'],['before-after','Comparação visual'],['cards','Cartões']],
+ 'comparison':[['compare-slider','Comparador interativo'],['before-after','Lado a lado']],
+ 'healed-work':[['gallery','Galeria de resultados'],['before-after','Comparação visual'],['compare-slider','Comparador interativo'],['cards','Cartões']],
  'guest-spots':[['agenda','Agenda'],['cards','Cartões']],
  'studio-team':[['team-grid','Grade da equipe'],['list','Lista da equipe']],
 }
