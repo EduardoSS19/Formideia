@@ -1974,7 +1974,9 @@
 
 /* Keep native dialog's top layer stable while the mobile keyboard/focus changes.
    Only the results and FAQ scroll; the close control stays outside that area. */
-.cms-quick-help[open]{position:fixed;inset:0;margin:auto;display:flex;flex-direction:column;height:min(660px,calc(100dvh - 28px));max-width:calc(100% - 28px);overflow:hidden}
+.cms-quick-help[open]{position:fixed;inset:auto;margin:0;left:calc(var(--help-vx,0px) + var(--help-vw,100vw)/2);top:calc(var(--help-vy,0px) + var(--help-vh,100dvh)/2);transform:translate(-50%,-50%);display:flex;flex-direction:column;width:min(600px,calc(var(--help-vw,100vw) - 28px));height:min(660px,calc(var(--help-vh,100dvh) - 28px));max-width:none;max-height:none;overflow:hidden}
+.cms-quick-help[open] .cms-help-body{position:relative;z-index:0;contain:paint}
+.cms-quick-help[open] .cms-help-shell>header{isolation:isolate}
 .cms-quick-help>.cms-help-shell{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;min-width:0;overflow:hidden}
 .cms-quick-help>.cms-help-shell>header{position:relative;z-index:1;display:flex;flex:0 0 auto;align-items:flex-start;justify-content:space-between;gap:12px;margin:0;padding:0 0 12px;background:#1b2018}
 .cms-quick-help>.cms-help-shell>header>button{position:relative;z-index:2;display:grid;place-items:center;box-sizing:border-box;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;line-height:1;touch-action:manipulation}
