@@ -8,6 +8,7 @@ from django.views.decorators.http import require_GET
 from django.views.decorators.cache import never_cache
 
 from .models import ArtistMembership
+from .image_upload_queue import queue_enabled
 
 
 @never_cache
@@ -42,6 +43,7 @@ def site_registry(request):
                 "name": portfolio.name,
                 "account": membership.account.name,
                 "role": membership.role,
+                **({"queuedMediaUploads": True} if queue_enabled() and membership.role in ("owner", "editor", "admin") else {}),
                 "publicUrl": public_url,
                 "publicHostname": public_hostname,
                 "domains": [
