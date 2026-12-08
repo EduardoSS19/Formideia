@@ -77,6 +77,11 @@ def work_cover(request, profile, can_change, work_id):
 def payload(profile, bundle):
     prefix=f"sites/{profile.pk}/bundles/{bundle}/"
     rows=list(TenantAsset.objects.filter(portfolio=profile,storage_key__startswith=prefix))
+    return payload_from_rows(profile, bundle, rows)
+
+
+def payload_from_rows(profile, bundle, rows):
+    prefix=f"sites/{profile.pk}/bundles/{bundle}/"
     if not rows or any(row.state != TenantAsset.State.STORED for row in rows):
         return None
     original=[row for row in rows if row.storage_key.startswith(prefix+"original/")]
@@ -100,7 +105,26 @@ def payload(profile, bundle):
     return {"id":bundle,"totalBytes":sum(row.size_bytes for row in rows),"variants":result,"category":original[0].library_category}
 
 
-MAX_GALLERY_IMAGES = 30
+MAX_GALLERY_IMAGES = 499
+
+
+def bundle_rows_bulk(profile, bundles, *, lock=False):
+    """Bound SQL size and lock in a stable storage-key order for large galleries."""
+    root=f"sites/{profile.pk}/bundles/"
+    ordered=sorted(set(bundles))
+    result={bundle:[] for bundle in ordered}
+    for start in range(0,len(ordered),50):
+        match=Q()
+        for bundle in ordered[start:start+50]:
+            match |= Q(storage_key__startswith=root+bundle+"/")
+        qs=TenantAsset.objects.filter(portfolio=profile).filter(match).order_by("storage_key")
+        if lock:
+            qs=qs.select_for_update()
+        for row in qs:
+            bundle=row.storage_key.removeprefix(root).partition("/")[0]
+            if bundle in result:
+                result[bundle].append(row)
+    return result
 
 
 def cover_payload(profile, work):
@@ -113,17 +137,17 @@ def cover_payload(profile, work):
 
 def gallery_payload(profile, work):
     prefix = f"sites/{profile.pk}/bundles/"
-    result = []
+    bundles=[]
     for row in TenantWorkGalleryImage.objects.filter(
         work=work, original__portfolio=profile,
         original__storage_key__startswith=prefix,
         original__state=TenantAsset.State.STORED,
     ).select_related("original"):
         bundle, _, path = row.original.storage_key.removeprefix(prefix).partition("/")
-        item = payload(profile, bundle) if BUNDLE.fullmatch(bundle) and path.startswith("original/") else None
-        if item:
-            result.append(item)
-    return result
+        if BUNDLE.fullmatch(bundle) and path.startswith("original/"):
+            bundles.append(bundle)
+    rows=bundle_rows_bulk(profile,bundles)
+    return [item for bundle in bundles if (item:=payload_from_rows(profile,bundle,rows[bundle]))]
 
 
 def replace_work_gallery(profile, work, bundles):
@@ -134,15 +158,14 @@ def replace_work_gallery(profile, work, bundles):
         raise ValidationError("Galeria inválida.")
     if len(set(bundles)) != len(bundles):
         raise ValidationError("Imagem repetida.")
-    originals = []
-    items = []
+    rows=bundle_rows_bulk(profile,bundles,lock=True)
+    originals=[]
+    items=[]
     for bundle in bundles:
-        prefix = f"sites/{profile.pk}/bundles/{bundle}/original/"
-        original = TenantAsset.objects.select_for_update().filter(
-            portfolio=profile, storage_key__startswith=prefix, state=TenantAsset.State.STORED,
-        ).first()
-        item = payload(profile, bundle) if original else None
-        if not item:
+        prefix=f"sites/{profile.pk}/bundles/{bundle}/original/"
+        item=payload_from_rows(profile,bundle,rows[bundle])
+        original=next((row for row in rows[bundle] if row.storage_key.startswith(prefix)),None)
+        if not item or original is None:
             raise ValidationError("Imagem indisponível neste site.")
         originals.append(original)
         items.append(item)
@@ -169,7 +192,7 @@ def work_gallery(request, profile, can_change, work_id):
                 return JsonResponse({"error": "not_found"}, status=404)
             return JsonResponse({"results": gallery_payload(profile, work), "cover": cover_payload(profile, work)})
     try:
-        if request.content_type != "application/json" or len(request.body) > 4096:
+        if request.content_type != "application/json" or len(request.body) > 24576:
             raise ValueError
         data = json.loads(request.body)
         if not isinstance(data, dict) or set(data) not in ({"bundles"}, {"bundles", "primary"}):
