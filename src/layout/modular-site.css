@@ -465,3 +465,9 @@
 .composer-site.modular-site .modular-gallery .modular-work-copy h3{overflow-wrap:anywhere;line-height:1.2}
 @container(max-width:820px){.composer-site.modular-site .gallery-masonry .modular-works[data-columns="4"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}.composer-site.modular-site .gallery-masonry .modular-works[data-columns="4"]>.modular-work{grid-column:auto!important}}
 @container(max-width:560px){.composer-site.modular-site .modular-gallery .modular-works[data-columns="4"]{grid-template-columns:minmax(0,1fr)!important}.composer-site.modular-site .modular-gallery .modular-works[data-columns="4"]>.modular-work{grid-column:auto!important}.composer-site.modular-site .gallery-filmstrip .modular-work{flex-basis:85%!important}}
+
+/* Make the main work readable at constrained widths without flattening the modes. */
+.composer-site.modular-site .gallery-reel .reel-stage .modular-media{aspect-ratio:4/3;max-height:70svh}
+.composer-site.modular-site .gallery-cinematic .modular-media{aspect-ratio:var(--portfolio-artwork-ratio,4/3)}
+.composer-site.modular-site .gallery-coverflow .coverflow-center .modular-media{aspect-ratio:4/3;max-height:70svh}
+@container(max-width:850px){.composer-site.modular-site .experience-scene>.modular-work,.composer-site.modular-site .gallery-timeline .modular-work{grid-template-columns:minmax(0,1fr)!important}.composer-site.modular-site .experience-scene .modular-media{min-height:0}.composer-site.modular-site .experience-scene .modular-work-copy{padding:clamp(12px,3cqi,24px)}.composer-site.modular-site .experience-book .experience-scene>.modular-work:after{display:none}.composer-site.modular-site .gallery-museum .modular-work{padding:12px}}

@@ -133,3 +133,10 @@
 .visual-editor-ui .visual-editor-outline .visual-outline-label{top:4px;right:4px}
 .visual-editor-ui .visual-editor-outline .visual-drag-handle:active{cursor:grabbing}
 @media(max-width:760px),(pointer:coarse){.visual-editor-ui .visual-editor-outline .visual-drag-handle,.visual-editor-ui .visual-editor-outline .visual-context-trigger{display:none}}
+
+/* Pointer drag stays within the iframe and keeps inspector controls reachable. */
+.visual-editor-ui .visual-editor-outline{z-index:1}
+.visual-editor-ui .visual-editor-outline .visual-drag-handle{touch-action:none;user-select:none}
+.visual-editor-ui .visual-editor-toolbar .visual-enable-structure{width:auto;padding-inline:10px;white-space:nowrap}
+[data-visual-selected-element=true]{outline:2px dashed #b5d897!important;outline-offset:3px}
+.visual-editor-ui .visual-editor-outline.is-selected{border:3px solid #b5d897;box-shadow:0 0 0 2px #172316}
