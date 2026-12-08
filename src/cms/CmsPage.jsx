@@ -89,6 +89,7 @@ export function CmsPage() {
   const [forbidden, setForbidden] = useState(false)
   const [section, setSection] = useState('overview')
   const [helpOpen,setHelpOpen] = useState(false)
+  const helpTriggerRef = useRef(null)
   const [density,setDensity]=useCmsPreference('density','comfortable')
   const draftRegistry = useRef(new Map())
   const canLeaveSection = async () => {
@@ -565,7 +566,7 @@ export function CmsPage() {
             <span className="cms-live-label"><i /> Site publicado</span>
             <button className="cms-home-shortcut" type="button" onClick={() => navigateSection('overview', true)}>← Início do painel</button>
             <a href="/api/cms/export/" download title="Exportar textos, configurações e referências dos arquivos (JSON, sem os arquivos originais)">Exportar conteúdo</a><a href="/conta/" onClick={async event=>{event.preventDefault();if(await canLeaveSection())window.location.assign("/conta/")}}>Minha conta</a><a href="/painel/?workspace=sites" onClick={async event=>{event.preventDefault();if(await canLeaveSection())window.location.assign("/painel/?workspace=sites")}}>Meus sites</a>
-            <button className="cms-home-shortcut cms-help-trigger" type="button" onClick={()=>setHelpOpen(true)}>⌕ <span>Encontrar ferramenta</span></button>
+            <button className="cms-home-shortcut cms-help-trigger" type="button" ref={helpTriggerRef} aria-haspopup="dialog" aria-expanded={helpOpen} onClick={()=>setHelpOpen(true)}>⌕ <span>Encontrar ferramenta</span></button>
             <a href="/" target="_blank" rel="noreferrer">Ver site publicado ↗</a>
           </div>
         </header>
@@ -726,7 +727,7 @@ export function CmsPage() {
         </div>
       </main>
       {showBackToTop && <button className="cms-back-to-top" type="button" onClick={scrollDashboardToTop} aria-label="Voltar ao topo do painel" title="Voltar ao topo">↑<span>Topo</span></button>}
-      {helpOpen&&<CmsQuickHelp onClose={()=>setHelpOpen(false)} onNavigate={id=>navigateSection(id,id==='library')}/>}
+      {helpOpen&&<CmsQuickHelp returnFocusRef={helpTriggerRef} onClose={()=>setHelpOpen(false)} onNavigate={id=>navigateSection(id,id==='library')}/>}
       {dialogNode}
     </div></CmsDraftContext.Provider>
   )
