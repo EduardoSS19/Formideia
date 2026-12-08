@@ -1,7 +1,7 @@
 import {useState} from 'react'
 
 export const WORKSPACE_MODULES=[
- {id:'portfolio',label:'Portfólio',description:'Organize trabalhos, projetos, obras e categorias.',views:['works','categories']},
+ {id:'portfolio',label:'Portfólio',description:'Organize trabalhos, projetos, obras e categorias.',views:['works','categories','collections']},
  {id:'content',label:'Conteúdo complementar',description:'Gerencie referências, redes sociais e outros conteúdos.',views:['content']},
  {id:'analytics',label:'Estatísticas',description:'Acompanhe visitas e desempenho do site.',views:['analytics']},
 ]
