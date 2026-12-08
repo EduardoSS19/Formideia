@@ -71,7 +71,7 @@ LAYOUT_SETTING_CHOICES = {
 }
 COLOR_SETTING_KEYS = {f"{theme}_{key}" for theme in ("dark", "light") for key in ("color_background", "color_surface", "color_text", "color_muted", "color_accent")}
 BOOLEAN_SETTING_KEYS = {"show_bio_image", "show_bio", "show_references", "show_contact"}
-CUSTOM_SECTION_TYPES = {"exhibitions", "process", "services", "press", "testimonials", "tattoo-flash", "tattoo-booking", "healed-work", "guest-spots", "studio-team"}
+CUSTOM_SECTION_TYPES = {"exhibitions", "process", "services", "press", "testimonials", "tattoo-flash", "tattoo-booking", "healed-work", "guest-spots", "studio-team", "comparison"}
 CUSTOM_SECTION_DESIGNS = {
     "exhibitions": {"timeline", "cards", "list"},
     "process": {"steps", "gallery", "editorial"},
@@ -80,7 +80,8 @@ CUSTOM_SECTION_DESIGNS = {
     "testimonials": {"quotes", "cards"},
     "tattoo-flash": {"flash-grid", "masonry", "cards"},
     "tattoo-booking": {"steps", "accordion", "cards"},
-    "healed-work": {"gallery", "before-after", "cards"},
+    "healed-work": {"gallery", "before-after", "cards", "compare-slider"},
+    "comparison": {"compare-slider", "before-after"},
     "guest-spots": {"agenda", "cards"},
     "studio-team": {"team-grid", "list"},
 }
@@ -88,7 +89,7 @@ CUSTOM_SECTION_DEFAULT_LAYOUTS = {
     "exhibitions": "timeline", "process": "steps", "services": "cards",
     "press": "list", "testimonials": "quotes", "tattoo-flash": "flash-grid",
     "tattoo-booking": "steps", "healed-work": "gallery", "guest-spots": "agenda",
-    "studio-team": "team-grid",
+    "studio-team": "team-grid", "comparison": "compare-slider",
 }
 CUSTOM_SECTION_ITEM_FIELDS = {
     "exhibitions": {"venue": 200, "location": 200, "format": 120},
@@ -98,6 +99,7 @@ CUSTOM_SECTION_ITEM_FIELDS = {
     "testimonials": {"author": 160, "role": 120, "project": 200},
     "tattoo-flash": {"size": 80, "placement": 120, "price": 100, "status": 120},
     "tattoo-booking": {"step": 160, "channel": 120, "response_time": 100, "policy": 500},
+    "comparison": {"image_before": 500, "image_after": 500},
     "healed-work": {"placement": 120, "healing_time": 100, "image_before": 500, "image_after": 500},
     "guest-spots": {"city": 120, "studio": 160, "dates": 120, "booking_url": 500},
     "studio-team": {"role": 120, "specialties": 200, "instagram": 120},
