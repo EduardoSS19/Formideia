@@ -135,3 +135,16 @@ O [PR #218](https://github.com/EduardoSS19/Portfolio_luli/pull/218) recebeu CI v
 - O modo rápido com um processo economizou 3,4% no tempo do lote e elevou os bytes em 2,14%. As assinaturas de RGBA, ICC, formato, dimensões e presença de metadados coincidiram nas duas configurações. WebP levou 4.282,9 dos 6.389,2 ms de geração padrão em um processo (67%). A decisão continua sendo manter a compressão rápida desativada.
 - A instância tinha apenas os serviços web, PostgreSQL e Redis de staging em execução. Flags efetivas confirmadas: uploads tenant, variantes compactas e PUT verificado ativos; compressão rápida, PUT paralelo e fila de ingestão desativados. Smoke HTTP na imagem em execução: saúde `ok`, página inicial e painel responderam 200. O smoke do painel verificou só a resposta HTTP. Nenhum original privado, R2, upload editorial ou tráfego concorrente integrou o benchmark.
 - Próximo experimento da prioridade A: comparar o candidato para fotos com um corpus sintético maior na mesma imagem, medindo tempo, bytes, qualidade e pico de memória. Medir upload completo e concorrência exige namespace isolado e autorização específica. O risco de disputar os dois vCPUs com web e banco ainda precisa ser medido; o ponto de partida proposto para o worker permanece um processo com 1 vCPU. O PR segue aguardando revisão e aprovação do preview antes de squash merge.
+
+
+## Carga de importação de imagens na KingHost
+
+Rodadas em réplicas da imagem bf24da8 com PostgreSQL e Redis dedicados, 50 portfólios sintéticos, 30 visitantes e cinco editores enviando seis imagens cada. O armazenamento usou namespaces exclusivos no bucket privado de staging. O visitante consultou a API do portfólio e a sonda do CMS consultou o overview autenticado. A medição cobre respostas de backend e inclui o gerador de carga na VPS.
+
+| Modo | p95 público | p95 CMS | Prontas | Última pronta |
+| --- | ---: | ---: | ---: | ---: |
+| Síncrono | 11.071 ms | 11.061 ms | 9 de 30 | teste interrompido por degradação |
+| Worker 0,75 vCPU | 391 ms | 367 ms | 30 de 30 | 196,4 s |
+| Worker 0,5 vCPU | 392 ms | 428 ms | 30 de 30 | 243,6 s |
+
+Os dois limites do worker concluíram a carga sem erros. A rodada de meio vCPU demorou 47,2 s a mais e não melhorou a latência pública observada. A cota de 0,75 vCPU é a melhor candidata medida. A meta pública de 300 ms continua pendente. O master avançou para 79e5d57 após a imagem usada. O efeito na navegação e edição em navegador precisa ser validado na interface atual.
