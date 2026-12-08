@@ -14,6 +14,8 @@ PLATFORM_PUBLIC_HOST_ENABLED = os.environ.get("PLATFORM_PUBLIC_HOST_ENABLED", "f
 PLATFORM_NAME = os.environ.get("PLATFORM_NAME", "Formideia").strip() or "Formideia"
 # Opt-in until domain certificates, analytics and CMS isolation are verified.
 TENANT_PUBLIC_ROUTING = os.environ.get("TENANT_PUBLIC_ROUTING", "false").lower() == "true"
+# Set explicitly in staging only; default production entry is unchanged.
+STAGING_WORKSPACE_ENTRY_HOSTS = frozenset(host.strip().lower().rstrip(".") for host in os.environ.get("STAGING_WORKSPACE_ENTRY_HOSTS", "").split(",") if host.strip())
 LEGACY_PORTFOLIO_ID = int(os.environ.get("LEGACY_PORTFOLIO_ID", "1"))
 LEGACY_SITE_HOSTS = frozenset({"www.lulibecker.com.br", "lulibecker.com.br", "localhost", "127.0.0.1", *(host.strip().lower().rstrip(".") for host in os.environ.get("LEGACY_SITE_HOSTS", "").split(",") if host.strip()), os.environ.get("RAILWAY_PUBLIC_DOMAIN", "").lower().rstrip(".")}) - {""}
 DEBUG = os.environ.get("DEBUG", "false").lower() == "true"
