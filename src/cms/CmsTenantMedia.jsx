@@ -17,6 +17,7 @@ const errors = {
  invalid_image:'Imagem inválida ou formato não suportado.',
  image_size_invalid:'O arquivo deve ter até 10 MiB.',
  upload_rate_limit:'Limite de envios atingido. Tente novamente em um minuto.',
+ upload_queue_full:'Fila de processamento cheia. Aguardando uma vaga.',
  storage_unavailable:'O armazenamento não confirmou o envio. Consulte a equipe antes de repetir.',
 }
 function csrf(){
@@ -44,7 +45,7 @@ function uploadImage(endpoint, form, onProgress, onProcessing){
    try{data=JSON.parse(xhr.responseText)}catch{}
    if(xhr.status>=200&&xhr.status<300&&data?.id){resolve(data);return}
    const error=new Error(errors[data?.error]||errors.storage_unavailable)
-   error.status=xhr.status;error.code=data?.error;reject(error)
+   error.status=xhr.status;error.code=data?.error;error.retryAfter=Number(xhr.getResponseHeader('Retry-After'))||0;reject(error)
   }
   xhr.onerror=xhr.ontimeout=xhr.onabort=()=>reject(new Error(errors.storage_unavailable))
   xhr.send(form)
@@ -64,9 +65,11 @@ function Thumbnail({item,alt='Prévia privada da imagem'}){
 
 // Keep uploads sequential: the existing API accepts one image per request and
 // enforces a shared account rate limit. Never automatically retry ambiguous writes.
-const MAX_BATCH=6
+const MAX_SYNC_BATCH=6,MAX_QUEUED_BATCH=500
 const MAX_WORK_IMAGES=500
-function reviewFiles(files){
+const batchLimit=queued=>queued?MAX_QUEUED_BATCH:MAX_SYNC_BATCH
+function reviewFiles(files,queued){
+ const MAX_BATCH=batchLimit(queued)
  const list=Array.from(files||[])
  if(list.length>MAX_BATCH)throw new Error('Selecione até '+MAX_BATCH+' imagens por vez.')
  if(list.some(file=>!file.size||file.size>10*1024*1024))throw new Error(errors.image_size_invalid)
@@ -97,22 +100,40 @@ export function useImageQueue(endpoint,workspaceSite){
  const change=(index,patch)=>setRows(current=>current.map((row,i)=>i===index?{...row,...patch}:row))
  async function start(files,after){
   if(locked.current||!files.length)return
-  const list=Array.from(files)
+  const list=Array.from(files),MAX_BATCH=batchLimit(queued)
   if(list.length>MAX_BATCH){setNotice('Selecione até '+MAX_BATCH+' imagens por vez. Nenhum arquivo foi enviado.');return}
   locked.current=true;stop.current=false;setRunning(true);setNotice('')
-  setRows(list.map(({file})=>({name:file.name,file:queued?file:null,status:'Aguardando',progress:0})))
-  const uploaded=[]
+  setRows(list.map(({file})=>({name:file.name,file:null,status:'Aguardando',progress:0})))
+  const uploaded=[],requestTimes=[]
+  async function pause(ms){const until=Date.now()+ms;while(!stop.current&&Date.now()<until)await new Promise(resolve=>setTimeout(resolve,Math.min(1000,until-Date.now())));return !stop.current}
+  async function pace(index){
+   while(requestTimes.length&&Date.now()-requestTimes[0]>=61000)requestTimes.shift()
+   if(requestTimes.length>=6){change(index,{status:'Aguardando limite de envios…'});if(!await pause(61000-(Date.now()-requestTimes[0])))return false;return pace(index)}
+   requestTimes.push(Date.now());return !stop.current
+  }
   try{
    for(let i=0;i<list.length;i++){
     if(stop.current){change(i,{status:'Não enviado'});continue}
     const {file,recipe}=list[i]
     if(!file.size||file.size>10*1024*1024){change(i,{status:'Falhou',error:errors.image_size_invalid});continue}
+    if(queued&&!await pace(i)){change(i,{status:'Não enviado'});continue}
     const startedAt=Date.now()
-    change(i,{status:'Enviando…',progress:0,startedAt})
+    change(i,{status:'Enviando…',progress:0,startedAt,attemptStartedAt:startedAt,file:queued?file:null})
     try{
      const form=new FormData();form.append('image',file);form.append('recipe',JSON.stringify(recipe))
      const destination=queued?'/api/cms/sites/'+site.id+'/media/uploads/':endpoint
-     const item=await uploadImage(destination,form,progress=>change(i,{progress}),()=>change(i,{status:'Processando…',progress:100,transferredAt:Date.now()}))
+     let item,attempt=0
+     for(;;){
+      try{item=await uploadImage(destination,form,progress=>change(i,{progress}),()=>change(i,{status:'Processando…',progress:100,transferredAt:Date.now()}));break}
+      catch(err){
+       // Only explicit pre-enqueue refusals can be retried; never ambiguous writes.
+       if(!queued||err.status!==429||!['upload_queue_full','upload_rate_limit'].includes(err.code)||attempt++>=20)throw err
+       change(i,{status:'Aguardando vaga de processamento…',progress:0,transferredAt:null})
+       if(!await pause(Math.max(1,Math.min(120,err.retryAfter||(err.code==='upload_rate_limit'?61:5)))*1000)||!await pace(i))break
+       change(i,{status:'Enviando…',progress:0,attemptStartedAt:Date.now()})
+      }
+     }
+     if(!item){change(i,{status:'Não enviado',file:null,finishedAt:Date.now()});continue}
      if(queued){
       if(!['queued','running','succeeded','failed'].includes(item.status))throw new Error(errors.storage_unavailable)
       change(i,{job:item.id,status:'Preparando versões…',progress:100,acceptedAt:Date.now()})
@@ -121,7 +142,7 @@ export function useImageQueue(endpoint,workspaceSite){
      }
      uploaded.push(item);change(i,{status:'Concluído',progress:100,item,finishedAt:Date.now()})
     }catch(err){
-     change(i,{status:'Falhou',error:err.message,finishedAt:Date.now()})
+     change(i,{status:'Falhou',file:null,error:err.message,finishedAt:Date.now()})
      // Stop on rate limits, quota conflicts and uncertain writes.
      if(![400,413,415].includes(err.status)||err.code==='storage_quota_exceeded'){
       stop.current=true
@@ -154,13 +175,16 @@ function UploadTiming({row}){
  if(!row.startedAt)return null
  const elapsed=(start,end)=>new Intl.NumberFormat('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1}).format(Math.max(0,end-start)/1000)+' s'
  const end=row.finishedAt||Math.max(now,row.startedAt)
- return <small className="cms-upload-timing" aria-label={'Tempo do envio de '+row.name}>Total: {elapsed(row.startedAt,end)}{row.transferredAt&&<> · Transferência: {elapsed(row.startedAt,row.transferredAt)} · Preparação{row.acceptedAt?' / fila':''}: {elapsed(row.transferredAt,Math.max(end,row.transferredAt))}</>}{row.job&&row.finishedAt&&' (inclui consulta de status)'}</small>
+ return <small className="cms-upload-timing" aria-label={'Tempo do envio de '+row.name}>Total: {elapsed(row.startedAt,end)}{row.transferredAt&&<> · Transferência: {elapsed(row.attemptStartedAt||row.startedAt,row.transferredAt)} · Preparação{row.acceptedAt?' / fila':''}: {elapsed(row.transferredAt,Math.max(end,row.transferredAt))}</>}{row.job&&row.finishedAt&&' (inclui consulta de status)'}</small>
 }
 export function ImageQueueStatus({queue,onChoose,disabled=false}){
+ const [page,setPage]=useState(0),pageSize=30
+ const count=Math.max(1,Math.ceil(queue.rows.length/pageSize)),current=Math.min(page,count-1)
  return <>{queue.notice&&<p role="status">{queue.notice}</p>}
  {queue.rows.length>0&&<section className="cms-upload-queue" aria-label="Progresso dos envios" aria-busy={queue.running}>
   <strong>{queue.rows.filter(row=>row.status==='Concluído').length} de {queue.rows.length} imagens enviadas</strong>
-  {queue.rows.map((row,i)=><div key={i} className="cms-upload-queue-row">{row.file&&<LocalThumbnail file={row.file}/>}<div className="cms-upload-queue-caption"><strong>{row.name}</strong><small>{row.status}{row.status==='Enviando…'?' · '+row.progress+'%':''}</small><UploadTiming row={row}/></div>{['Processando…','Preparando versões…'].includes(row.status)?<progress aria-label={'Processando '+row.name}/>:<progress aria-label={'Transferência de '+row.name} value={row.progress??0} max={100}/>}{row.error&&<small role="alert">{row.error}</small>}{row.item&&onChoose&&<><Thumbnail item={row.item} alt={'Imagem enviada '+row.name}/><button type="button" className="cms-cover-upload" disabled={queue.running||disabled} onClick={()=>onChoose(row.item)}>Adicionar à obra</button></>}</div>)}
+  {queue.rows.slice(current*pageSize,(current+1)*pageSize).map((row,i)=><div key={current*pageSize+i} className="cms-upload-queue-row">{row.file&&<LocalThumbnail file={row.file}/>}<div className="cms-upload-queue-caption"><strong>{row.name}</strong><small>{row.status}{row.status==='Enviando…'?' · '+row.progress+'%':''}</small><UploadTiming row={row}/></div>{['Processando…','Preparando versões…'].includes(row.status)?<progress aria-label={'Processando '+row.name}/>:<progress aria-label={'Transferência de '+row.name} value={row.progress??0} max={100}/>}{row.error&&<small role="alert">{row.error}</small>}{row.item&&onChoose&&<><Thumbnail item={row.item} alt={'Imagem enviada '+row.name}/><button type="button" className="cms-cover-upload" disabled={queue.running||disabled} onClick={()=>onChoose(row.item)}>Adicionar à obra</button></>}</div>)}
+  {count>1&&<div className="cms-media-category-toolbar"><button type="button" disabled={current===0} onClick={()=>setPage(current-1)}>Anterior</button><span>Envios {current*pageSize+1}–{Math.min(queue.rows.length,(current+1)*pageSize)} de {queue.rows.length}</span><button type="button" disabled={current===count-1} onClick={()=>setPage(current+1)}>Próximos</button></div>}
   {queue.running&&<button type="button" className="cms-editor-cancel" onClick={queue.cancel}>Cancelar próximos envios</button>}
  </section>}</>
 }
@@ -228,7 +252,7 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
  }
  function prepareUpload(files){
   if(!galleryLoaded||busy||queue.running||staged||!canEdit)return
-  try{const list=reviewFiles(files);if(images.length+list.length>MAX_WORK_IMAGES)throw new Error('A obra aceita até '+MAX_WORK_IMAGES+' imagens.');if(list.length){setStaged(list);setError('');onSavingChange(true)}}catch(err){setError(err.message)}
+  try{const list=reviewFiles(files,queue.queued);if(images.length+list.length>MAX_WORK_IMAGES)throw new Error('A obra aceita até '+MAX_WORK_IMAGES+' imagens.');if(list.length){setStaged(list);setError('');onSavingChange(true)}}catch(err){setError(err.message)}
  }
  function cancelUpload(){setStaged(null);onSavingChange(false)}
  async function upload(files){
@@ -269,7 +293,7 @@ export function CmsTenantWorkCover({endpoint, libraryEndpoint, canEdit, onSaving
    {galleryLoaded&&canEdit&&<div className="cms-work-images-toolbar" onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();if(!busy)prepareUpload(event.dataTransfer.files)}}>
     <label className={'cms-cover-upload'+(busy?' disabled':'')}>{busy?'Processando…':'＋ Enviar imagens'}<input type="file" multiple aria-label="Enviar imagens da obra" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value='';prepareUpload(files)}}/></label>
     <button type="button" className="cms-cover-upload" disabled={busy} onClick={()=>library?setLibrary(null):loadLibrary()}>{library?'Fechar biblioteca':'Escolher na biblioteca'}</button>
-    <small>Até 6 arquivos por envio · {images.length}/{MAX_WORK_IMAGES} imagens</small>
+    <small>Até {batchLimit(queue.queued)} arquivos por lote · {images.length}/{MAX_WORK_IMAGES} imagens</small>
    </div>}
    {libraryLoading&&!library&&<p role="status" className="cms-gallery-loading">Carregando biblioteca…</p>}
    {galleryLoaded&&library&&<section className="cms-image-picker" aria-label="Escolher imagens da biblioteca"><h3>Sem categoria</h3>{library.results.length>0&&<button type="button" className="cms-cover-upload" disabled={busy||!canEdit} onClick={()=>addMany(library.results)}>Adicionar imagens carregadas</button>}<div className="cms-media-grid cms-image-card-grid">{library.results.map((item,index)=>{
@@ -324,7 +348,7 @@ export function CmsTenantMedia({site}){
  },[site.id,load])
  function prepareUpload(files){
   if(!canUpload||busy||loading||queue.running||staged)return
-  try{const list=reviewFiles(files);if(list.length){setError('');setStaged(list)}}catch(err){setError(err.message)}
+  try{const list=reviewFiles(files,queue.queued);if(list.length){setError('');setStaged(list)}}catch(err){setError(err.message)}
  }
  async function upload(files){
   if(!canUpload||busy||loading||queue.running||!files?.length)return

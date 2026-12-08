@@ -113,7 +113,7 @@ export function CmsImageEditor({item,load,apply,onResult,onClose,localFile,initi
       onPointerUp={()=>{drag.current=null}} onPointerCancel={()=>{drag.current=null}} onLostPointerCapture={()=>{drag.current=null}}
       onKeyDown={e=>{if(locked||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const dx=e.key==='ArrowLeft'?-100:e.key==='ArrowRight'?100:0,dy=e.key==='ArrowUp'?-100:e.key==='ArrowDown'?100:0;setRecipe(r=>({...r,x:clamp(r.x+dx,0,10000-r.w),y:clamp(r.y+dy,0,10000-r.h)}))}}/>
     </div>
-    {batchEntries&&batchEntries.length>1&&<div className="cms-crop-filmstrip" aria-label="Imagens selecionadas">{batchEntries.map((entry,i)=><UploadThumbnail key={entry.id} entry={entry} index={i} selected={step===i+1} disabled={busy} onSelect={()=>onSelect(i,recipe)} onRemove={()=>onRemove(i,recipe)}/>)}</div>}
+    {batchEntries&&batchEntries.length>1&&<div className="cms-crop-filmstrip" aria-label="Imagens selecionadas">{batchEntries.map((entry,i)=>({entry,i})).filter(({i})=>Math.abs(i-(step-1))<=8).map(({entry,i})=><UploadThumbnail key={entry.id} entry={entry} index={i} selected={step===i+1} disabled={busy} onSelect={()=>onSelect(i,recipe)} onRemove={()=>onRemove(i,recipe)}/>)}</div>}
     <p className="cms-crop-hint">{mode==='crop'?'Arraste o recorte ou os quatro cantos.':'Confira a imagem '+(mode==='result'?'que será usada.':'sem alterações.')}</p>
    </div>
    <aside className="cms-crop-controls">

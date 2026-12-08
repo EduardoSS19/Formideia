@@ -55,7 +55,7 @@ def image_intake(request, profile, can_change):
     except Exception:
         return JsonResponse({"error": "rate_limiter_unavailable"}, status=503)
     if count > 6:
-        return JsonResponse({"error": "upload_rate_limit"}, status=429)
+        return JsonResponse({"error": "upload_rate_limit"}, status=429, headers={"Retry-After": "61"})
     try:
         job = enqueue(request.user, profile.pk, image, recipe=recipe)
     except PermissionDenied:
@@ -64,7 +64,7 @@ def image_intake(request, profile, can_change):
         codes = {"storage_quota_not_configured": 409, "storage_quota_exceeded": 409,
                  "upload_queue_full": 429, "image_size_invalid": 413}
         code = exc.code if exc.code in codes else "invalid_image"
-        return JsonResponse({"error": code}, status=codes.get(code, 400))
+        return JsonResponse({"error": code}, status=codes.get(code, 400), headers={"Retry-After": "5"} if code == "upload_queue_full" else {})
     except Exception:
         return JsonResponse({"error": "storage_unavailable"}, status=503)
     return JsonResponse(job_payload(profile, job) or {"id": str(job.pk), "status": "queued"}, status=202)
