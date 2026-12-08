@@ -2116,9 +2116,7 @@ test('biblioteca privada só revela a galeria depois da resposta de dados',async
  release()
  const grid=page.getByLabel('Imagens da biblioteca',{exact:true})
  await expect(grid.locator('article')).toHaveCount(2)
- const a=await grid.locator('article').nth(0).boundingBox(),b=await grid.locator('article').nth(1).boundingBox()
- expect(Math.abs(a.y-b.y)).toBeLessThan(4)
- expect(b.x).toBeGreaterThan(a.x)
+ await expect.poll(async()=>grid.locator('article').evaluateAll(cards=>{const [a,b]=cards.map(card=>card.getBoundingClientRect());return Boolean(a&&b&&Math.abs(a.y-b.y)<4&&b.x>a.x)}),{message:'Os cartões devem estabilizar na mesma linha e manter a ordem horizontal'}).toBe(true)
 })
 
 test('CMS acessível: recupera a lista de sites sem recarregar a página',async({page})=>{
