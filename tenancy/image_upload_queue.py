@@ -89,7 +89,7 @@ def fail_job(job_id, error="reconciliation_required"):
         job.save(update_fields=["status", "error", "updated_at"])
 
 
-def enqueue(user, site_id, upload, *, recipe=None, private=None):
+def enqueue(user, site_id, upload, *, recipe=None, private=None, category=""):
     """Reserve and durably receive the original; no rendition encoding here."""
     if not queue_enabled():
         raise PermissionDenied
@@ -119,7 +119,7 @@ def enqueue(user, site_id, upload, *, recipe=None, private=None):
         if used + MAX_BUNDLE_BYTES > account.storage_limit_bytes:
             raise ValidationError("Insufficient quota.", code="storage_quota_exceeded")
         original = TenantAsset.objects.create(portfolio=site, uploaded_by=user,
-            storage_key=key, size_bytes=MAX_BUNDLE_BYTES)
+            storage_key=key, size_bytes=MAX_BUNDLE_BYTES, library_category=category)
         job = TenantImageUploadJob.objects.create(id=job_id, original=original,
             source_bytes=len(data), recipe=recipe)
     try:

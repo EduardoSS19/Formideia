@@ -8,6 +8,7 @@ from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, RequestDataTooBig, ValidationError
 from django.core.files.storage import storages
 from django.db import transaction
+from django.db.models import Count, Q
 from django.http import FileResponse, JsonResponse
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
@@ -18,6 +19,12 @@ from portfolio.tenant_content import PortfolioContent
 from tenancy.models import TenantAsset, TenantWorkCover, TenantWorkGalleryImage, TenantImageEdit
 from tenancy.private_api import member_site
 from tenancy.publication import BUNDLE, VARIANT, TYPES
+
+
+def clean_library_category(value):
+    if not isinstance(value,str) or len(value)>100 or any(ord(c)<32 for c in value):
+        raise ValueError("Invalid media category")
+    return " ".join(value.split())
 
 
 def enabled():
@@ -76,6 +83,11 @@ def work_cover(request, profile, can_change, work_id):
 def payload(profile, bundle):
     prefix=f"sites/{profile.pk}/bundles/{bundle}/"
     rows=list(TenantAsset.objects.filter(portfolio=profile,storage_key__startswith=prefix))
+    return payload_from_rows(profile, bundle, rows)
+
+
+def payload_from_rows(profile, bundle, rows):
+    prefix=f"sites/{profile.pk}/bundles/{bundle}/"
     if not rows or any(row.state != TenantAsset.State.STORED for row in rows):
         return None
     original=[row for row in rows if row.storage_key.startswith(prefix+"original/")]
@@ -96,10 +108,29 @@ def payload(profile, bundle):
             "bytes":row.size_bytes,"url":reverse("tenant-media-preview",kwargs={"site_id":profile.pk,"bundle":bundle,"variant":name})})
     if not result:
         return None
-    return {"id":bundle,"totalBytes":sum(row.size_bytes for row in rows),"variants":result}
+    return {"id":bundle,"totalBytes":sum(row.size_bytes for row in rows),"variants":result,"category":original[0].library_category}
 
 
-MAX_GALLERY_IMAGES = 30
+MAX_GALLERY_IMAGES = 499
+
+
+def bundle_rows_bulk(profile, bundles, *, lock=False):
+    """Bound SQL size and lock in a stable storage-key order for large galleries."""
+    root=f"sites/{profile.pk}/bundles/"
+    ordered=sorted(set(bundles))
+    result={bundle:[] for bundle in ordered}
+    for start in range(0,len(ordered),50):
+        match=Q()
+        for bundle in ordered[start:start+50]:
+            match |= Q(storage_key__startswith=root+bundle+"/")
+        qs=TenantAsset.objects.filter(portfolio=profile).filter(match).order_by("storage_key")
+        if lock:
+            qs=qs.select_for_update()
+        for row in qs:
+            bundle=row.storage_key.removeprefix(root).partition("/")[0]
+            if bundle in result:
+                result[bundle].append(row)
+    return result
 
 
 def cover_payload(profile, work):
@@ -112,17 +143,17 @@ def cover_payload(profile, work):
 
 def gallery_payload(profile, work):
     prefix = f"sites/{profile.pk}/bundles/"
-    result = []
+    bundles=[]
     for row in TenantWorkGalleryImage.objects.filter(
         work=work, original__portfolio=profile,
         original__storage_key__startswith=prefix,
         original__state=TenantAsset.State.STORED,
     ).select_related("original"):
         bundle, _, path = row.original.storage_key.removeprefix(prefix).partition("/")
-        item = payload(profile, bundle) if BUNDLE.fullmatch(bundle) and path.startswith("original/") else None
-        if item:
-            result.append(item)
-    return result
+        if BUNDLE.fullmatch(bundle) and path.startswith("original/"):
+            bundles.append(bundle)
+    rows=bundle_rows_bulk(profile,bundles)
+    return [item for bundle in bundles if (item:=payload_from_rows(profile,bundle,rows[bundle]))]
 
 
 def replace_work_gallery(profile, work, bundles):
@@ -133,15 +164,14 @@ def replace_work_gallery(profile, work, bundles):
         raise ValidationError("Galeria inválida.")
     if len(set(bundles)) != len(bundles):
         raise ValidationError("Imagem repetida.")
-    originals = []
-    items = []
+    rows=bundle_rows_bulk(profile,bundles,lock=True)
+    originals=[]
+    items=[]
     for bundle in bundles:
-        prefix = f"sites/{profile.pk}/bundles/{bundle}/original/"
-        original = TenantAsset.objects.select_for_update().filter(
-            portfolio=profile, storage_key__startswith=prefix, state=TenantAsset.State.STORED,
-        ).first()
-        item = payload(profile, bundle) if original else None
-        if not item:
+        prefix=f"sites/{profile.pk}/bundles/{bundle}/original/"
+        item=payload_from_rows(profile,bundle,rows[bundle])
+        original=next((row for row in rows[bundle] if row.storage_key.startswith(prefix)),None)
+        if not item or original is None:
             raise ValidationError("Imagem indisponível neste site.")
         originals.append(original)
         items.append(item)
@@ -168,7 +198,7 @@ def work_gallery(request, profile, can_change, work_id):
                 return JsonResponse({"error": "not_found"}, status=404)
             return JsonResponse({"results": gallery_payload(profile, work), "cover": cover_payload(profile, work)})
     try:
-        if request.content_type != "application/json" or len(request.body) > 4096:
+        if request.content_type != "application/json" or len(request.body) > 24576:
             raise ValueError
         data = json.loads(request.body)
         if not isinstance(data, dict) or set(data) not in ({"bundles"}, {"bundles", "primary"}):
@@ -198,21 +228,49 @@ def work_gallery(request, profile, can_change, work_id):
         return JsonResponse({"error": "invalid_gallery"}, status=400)
 
 
-@require_http_methods(["GET","POST"])
+@require_http_methods(["GET","POST","PATCH"])
 @ensure_csrf_cookie
 @csrf_protect
 @member_site
 def media_library(request, profile, can_change):
     if not enabled():
         return JsonResponse({"error":"media_not_enabled"},status=503)
+    prefix=f"sites/{profile.pk}/bundles/"
+    originals = TenantAsset.objects.filter(portfolio=profile, storage_key__startswith=prefix, storage_key__contains="/original/", state=TenantAsset.State.STORED)
+    if request.method=="PATCH":
+        try:
+            if request.content_type != "application/json" or len(request.body)>8192:
+                raise ValueError
+            data=json.loads(request.body)
+            if not isinstance(data,dict) or set(data)!={"bundles","category"}:
+                raise ValueError
+            bundles,category=data["bundles"],data["category"]
+            category=clean_library_category(category)
+            if not isinstance(bundles,list) or not 1<=len(bundles)<=100 or any(not isinstance(b,str) or not BUNDLE.fullmatch(b) for b in bundles) or len(set(bundles))!=len(bundles):
+                raise ValueError
+            match=Q()
+            for bundle in bundles:
+                match |= Q(storage_key__startswith=prefix+bundle+"/original/")
+            with transaction.atomic():
+                rows=list(originals.select_for_update().filter(match))
+                if len(rows)!=len(bundles):
+                    raise ValueError
+                originals.filter(pk__in=[row.pk for row in rows]).update(library_category=category)
+            return JsonResponse({"category":category,"updated":len(rows)})
+        except (ValueError,RequestDataTooBig):
+            return JsonResponse({"error":"invalid_media_category"},status=400)
     if request.method=="GET":
-        prefix=f"sites/{profile.pk}/bundles/"
         # Original rows index bundles; bounded pagination, no public or original keys.
         cursor=request.GET.get("before","")
         if cursor and (not re.fullmatch(r"[1-9][0-9]{0,17}",cursor)):
             return JsonResponse({"error":"invalid_cursor"},status=400)
-        qs=TenantAsset.objects.filter(portfolio=profile,storage_key__startswith=prefix,
-            storage_key__contains="/original/",state=TenantAsset.State.STORED).order_by("-pk")
+        categories=list(originals.values("library_category").annotate(count=Count("pk")).order_by("library_category"))
+        qs=originals.order_by("-pk")
+        category=request.GET.get("category")
+        if category is not None:
+            if len(category)>100:
+                return JsonResponse({"error":"invalid_media_category"},status=400)
+            qs=qs.filter(library_category=category)
         if cursor:
             qs=qs.filter(pk__lt=int(cursor))
         rows=list(qs[:21])
@@ -223,19 +281,22 @@ def media_library(request, profile, can_change):
                 item=payload(profile,bundle)
                 if item:
                     items.append(item)
-        return JsonResponse({"results":items,"nextBefore":rows[19].pk if len(rows)>20 else None,"canUpload":can_change})
+        return JsonResponse({"results":items,"nextBefore":rows[19].pk if len(rows)>20 else None,"canUpload":can_change,"categories":[{"name":row["library_category"],"count":row["count"]} for row in categories]})
     if profile.account.storage_limit_bytes is None:
         return JsonResponse({"error":"storage_quota_not_configured"},status=409)
     if request.content_type != "multipart/form-data" or set(request.FILES)!={"image"} or len(request.FILES.getlist("image"))!=1:
         return JsonResponse({"error":"exactly_one_image_required"},status=400)
     recipe = None
-    if request.POST:
-        try:
-            if set(request.POST) != {"recipe"} or len(request.POST.getlist("recipe")) != 1 or len(request.POST["recipe"]) > 1024:
+    try:
+        if set(request.POST)-{"recipe","category"} or len(request.POST.getlist("category"))>1:
+            raise ValueError
+        category=clean_library_category(request.POST.get("category",""))
+        if "recipe" in request.POST:
+            if len(request.POST.getlist("recipe"))!=1 or len(request.POST["recipe"])>1024:
                 raise ValueError
-            recipe = validate_recipe(json.loads(request.POST["recipe"]))
-        except (ValueError, ValidationError, RequestDataTooBig):
-            return JsonResponse({"error": "invalid_recipe"}, status=400)
+            recipe=validate_recipe(json.loads(request.POST["recipe"]))
+    except (ValueError, ValidationError, RequestDataTooBig):
+        return JsonResponse({"error": "invalid_recipe"}, status=400)
     image=request.FILES["image"]
     if not 0 < image.size <= MAX_SOURCE_BYTES:
         return JsonResponse({"error":"image_size_invalid"},status=413)
@@ -250,7 +311,7 @@ def media_library(request, profile, can_change):
     if count>6:
         return JsonResponse({"error":"upload_rate_limit"},status=429)
     try:
-        result=TenantImageBundles(request.user,profile.pk).save_bundle(image,require_quota=True,recipe=recipe)
+        result=TenantImageBundles(request.user,profile.pk).save_bundle(image,require_quota=True,recipe=recipe,category=category)
     except PermissionDenied:
         return JsonResponse({"error":"site_not_found"},status=404)
     except ValidationError as exc:

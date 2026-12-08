@@ -1127,7 +1127,7 @@ export default function App() {
 
   return (
     <div className="site-shell" {...layoutAttributes}>
-      {isLayoutPreview && !isCompactLayoutPreview && <div className="layout-preview-banner" role="status">PRÉVIA DE LAYOUT · alterações ainda não salvas</div>}
+      {isLayoutPreview && !isCompactLayoutPreview && <div className="layout-preview-banner" role="status">{new URLSearchParams(window.location.search).get("published_preview")==="1"?"VISUALIZAÇÃO PRIVADA · conteúdo publicado":"PRÉVIA DE LAYOUT · conteúdo privado"}</div>}
       {previsualizacao && !previsualizacao.category && (
         <div className="preview-mode-banner" role="status">
           Prévia privada · {previsualizacao.titulo} · somente você pode visualizar este rascunho

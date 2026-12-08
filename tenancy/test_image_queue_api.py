@@ -64,6 +64,15 @@ class ImageQueueApiTests(TestCase):
         self.assertNotIn("/original/", str(result))
         self.assertNotIn("storage_key", str(result))
 
+    def test_category_is_reserved_at_intake_and_preserved_after_processing(self):
+        response=self.client.post(self.intake(), {"image":self.image(),"category":"  Ensaio  externo  "})
+        self.assertEqual(response.status_code,202,response.content)
+        job=response.json()["id"]
+        self.assertEqual(TenantImageUploadJob.objects.get(pk=job).original.library_category,"Ensaio externo")
+        self.assertTrue(process_next(private=self.storage))
+        self.assertEqual(self.client.get(self.status(job)).json()["item"]["category"],"Ensaio externo")
+        self.assertEqual(self.client.post(self.intake(),{"image":self.image(),"category":"x"*101}).status_code,400)
+
     def test_isolation_and_revocation(self):
         job = self.send().json()["id"]
         self.assertEqual(self.client.get(self.status(job, self.sibling)).status_code, 404)
