@@ -4,6 +4,9 @@ from django.views.decorators.cache import never_cache
 from functools import wraps
 from .tenant_content import legacy_cms_allowed
 from tenancy.views import site_registry
+from studio_forms.views import forms_list, form_detail
+from studio_contracts.views import contracts, contract_detail
+from tenancy.work_import_api import import_works
 from studio_commerce.views import products, product_detail
 from studio_agenda.views import appointments, appointment_detail
 from studio_clients.views import clients, client_detail
@@ -46,6 +49,11 @@ urlpatterns = [
     path("cms/sites/<int:site_id>/appointments/<int:appointment_id>/", appointment_detail, name="tenant-appointment-detail"),
     path("cms/sites/<int:site_id>/products/", products, name="tenant-products"),
     path("cms/sites/<int:site_id>/products/<int:product_id>/", product_detail, name="tenant-product-detail"),
+    path("cms/sites/<int:site_id>/forms/", forms_list, name="tenant-forms"),
+    path("cms/sites/<int:site_id>/forms/<int:form_id>/", form_detail, name="tenant-form-detail"),
+    path("cms/sites/<int:site_id>/contracts/", contracts, name="tenant-contracts"),
+    path("cms/sites/<int:site_id>/contracts/<int:contract_id>/", contract_detail, name="tenant-contract-detail"),
+    path("cms/sites/<int:site_id>/works/import/", import_works, name="tenant-works-import"),
     path("cms/sites/<int:site_id>/overview/", site_overview, name="tenant-overview"),
     path("cms/sites/<int:site_id>/analytics/", site_analytics, name="tenant-analytics"),
     path("cms/sites/<int:site_id>/content/", site_content, name="tenant-content"),
