@@ -1,3 +1,4 @@
+from django.conf import settings
 """Explicit opt-in intake and status; existing synchronous API stays unchanged."""
 import json
 from django.core.cache import cache
@@ -33,6 +34,8 @@ def job_payload(profile, job):
 @csrf_protect
 @member_site
 def image_intake(request, profile, can_change):
+    if getattr(settings, "TENANT_CLOUDINARY_UPLOADS_ENABLED", False):
+        return JsonResponse({"error": "r2_uploads_paused"}, status=409)
     if not available():
         return JsonResponse({"error": "media_queue_disabled"}, status=503)
     try:

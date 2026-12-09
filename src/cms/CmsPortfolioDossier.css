@@ -1,0 +1,26 @@
+.cms-dossier-dialog{box-sizing:border-box;width:min(940px,calc(100vw - 28px));max-height:92dvh;padding:24px;border:1px solid #686d61;border-radius:14px;background:#1d201a;color:#f0f1e7;overflow:auto;font-family:system-ui,sans-serif}
+.cms-dossier-dialog::backdrop{background:#0009}
+.cms-dossier-toolbar,.cms-dossier-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.cms-dossier-toolbar h1{font-size:1.5rem;margin:4px 0}.cms-dossier-note{font-size:.88rem;color:#d2d4c7}
+.cms-dossier-config,.cms-dossier-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:18px 0}
+.cms-dossier-config label,.cms-dossier-columns section>label:not(.cms-dossier-option){display:grid;gap:6px;font-size:.9rem}
+.cms-dossier-config input:not([type=checkbox]),.cms-dossier-config textarea,.cms-dossier-config select,.cms-dossier-columns input:not([type=checkbox]){box-sizing:border-box;width:100%;color:inherit;background:#292e25;border:1px solid #73796a;padding:10px;border-radius:6px}
+.cms-dossier-config .cms-dossier-check{display:flex;align-items:center;gap:8px}.cms-dossier-columns section{min-width:0}.cms-dossier-columns h2{font-size:1rem}
+.cms-dossier-option,.cms-dossier-columns li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #ffffff20}.cms-dossier-option span,.cms-dossier-columns li span{flex:1;min-width:0;overflow-wrap:anywhere}.cms-dossier-option small{display:block;color:#b9bcad}
+.cms-dossier-columns ol{padding-left:18px}.cms-dossier-dialog button{cursor:pointer}.cms-dossier-dialog button:disabled{opacity:.5;cursor:default}
+.cms-dossier-print{background:white;color:#202020;padding:32px;margin:16px 0;overflow-wrap:anywhere;font-family:Georgia,serif}
+.cms-dossier-cover{padding:25px 0;border-bottom:1px solid #bbb;margin-bottom:24px}.cms-dossier-cover h1{font-size:2.2rem}
+.cms-dossier-work{display:grid;gap:12px;margin-bottom:24px;break-inside:avoid}.cms-dossier-work img{width:100%;height:280px;object-fit:contain;display:block}.cms-dossier-work h2{font-size:1.3rem;margin:0}.cms-dossier-caption{font-size:.9rem;color:#444}.cms-dossier-copy{white-space:pre-wrap;line-height:1.5}.cms-dossier-no-image{color:#666}
+.cms-dossier-print.style-compact .cms-dossier-work{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}.cms-dossier-print.style-compact .cms-dossier-work img{height:180px}
+@media(max-width:650px){.cms-dossier-config,.cms-dossier-columns{grid-template-columns:1fr}.cms-dossier-dialog{padding:14px}.cms-dossier-print{padding:15px}}
+@media print{
+ @page{size:A4;margin:15mm}
+ body:has(> .cms-dossier-dialog[open] .cms-dossier-print)>:not(.cms-dossier-dialog){display:none!important}
+ .cms-dossier-dialog[open]:has(.cms-dossier-print){position:static!important;display:block!important;width:auto!important;max-width:none!important;height:auto!important;max-height:none!important;overflow:visible!important;margin:0!important;padding:0!important;border:0!important;background:white!important;color:#202020!important}
+ .cms-dossier-dialog[open]:has(.cms-dossier-print)::backdrop{display:none}
+ .cms-dossier-dialog[open]:has(.cms-dossier-print)>:not(.cms-dossier-print){display:none!important}
+ .cms-dossier-print{padding:0;margin:0;overflow:visible}
+ .cms-dossier-cover{break-after:page}.cms-dossier-work{break-inside:avoid;page-break-inside:avoid}
+ .cms-dossier-print:not(.style-compact) .cms-dossier-work{break-after:page}.cms-dossier-print .cms-dossier-work:last-child{break-after:auto}
+ .cms-dossier-work img{height:110mm}.cms-dossier-print.style-compact .cms-dossier-work img{height:55mm}
+}

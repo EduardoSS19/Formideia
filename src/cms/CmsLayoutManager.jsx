@@ -13,6 +13,7 @@ import './CmsLayoutManager.css'
 import { SITE_BLOCKS, SITE_FAMILIES } from '../layout/siteLibrary.js'
 import { LAYOUT_PRESETS, buildPresetPageSchema } from '../layout/layoutPresets.js'
 import { mergeRecipe } from '../layout/modularRecipes.js'
+import { adaptInitialTemplate } from '../layout/templateGoals.js'
 import { ADAPTIVE_VARIANTS, GOALS, recommendModel, cleanContentField } from '../layout/adaptiveLibrary.js'
 import { FIELDS, GALLERY_FIELDS, supportsGalleryMode, hasExplorableGallery, inheritGalleryModes, GALLERY_VIEW_OPTIONS, COLUMN_GALLERY_MODES, SIDE_CAPTION_MODES, VISUAL_SECTION_TYPES, LOCAL_FIELDS, patchSectionDesign, SECTION_TEMPLATES, SECTION_DESIGNS } from '../layout/visualDesignOptions.js'
 
@@ -109,6 +110,7 @@ const SECTION_ITEM_FIELDS = {
  testimonials:[['author','Pessoa / cliente','Ex.: Marina Costa'],['role','Cargo / relação','Ex.: Curadora'],['project','Projeto relacionado','Ex.: Cartografias afetivas']],
  'tattoo-flash':[['size','Tamanho','Ex.: 8 cm'],['placement','Local sugerido','Ex.: Antebraço'],['price','Valor','Ex.: R$ 450'],['status','Disponibilidade','Ex.: Disponível · Peça única']],
  'tattoo-booking':[['step','Etapa','Ex.: 1 · Envie sua ideia'],['channel','Canal de contato','Ex.: Formulário ou Instagram'],['response_time','Prazo de retorno','Ex.: Até 3 dias úteis'],['policy','Orientação','Ex.: Envie referências e medidas']],
+ comparison:[['image_before','Imagem antes (URL)','https://…'],['image_after','Imagem depois (URL)','https://…']],
  'healed-work':[['placement','Local tatuado','Ex.: Antebraço'],['healing_time','Tempo de cicatrização','Ex.: 6 meses'],['period','Data do registro','Ex.: Janeiro de 2026'],['image_before','Imagem antes (URL)','https://…'],['image_after','Imagem cicatrizada (URL)','https://…']],
  'guest-spots':[['city','Cidade','Ex.: São Paulo'],['studio','Estúdio anfitrião','Ex.: Casa Tinta'],['dates','Datas','Ex.: 12–16 de março'],['booking_url','Link para agendamento','https://…']],
  'studio-team':[['role','Função','Ex.: Artista residente'],['specialties','Especialidades','Ex.: Fine line · Botânica'],['instagram','Instagram','@artista']],
@@ -122,6 +124,7 @@ const SECTION_DESIGN_HELP = {
   testimonials:'Dê protagonismo às falas em citações ou distribua os depoimentos em cartões.',
   'tattoo-flash':'Escolha uma grade direta de flashes, um mosaico irregular ou cartões com mais informações de reserva.',
   'tattoo-booking':'Mostre o agendamento como passo a passo, perguntas expansíveis ou cartões de orientação.',
+  comparison:'Escolha entre o comparador interativo e a visualização lado a lado.',
   'healed-work':'Compare antes e depois, use uma galeria de resultados ou cartões com detalhes de cicatrização.',
   'guest-spots':'Organize as datas como agenda ou cartões por cidade e estúdio.',
   'studio-team':'Destaque a equipe em uma grade de retratos ou em uma lista de artistas e especialidades.',
@@ -138,6 +141,7 @@ const SECTION_ITEM_COPY = {
   testimonials:{title:'Depoimento',description:'Texto do depoimento',image:'Retrato ou imagem relacionada (URL)',action:'Link do projeto (URL)',intro:'Relatos de clientes, parceiros e instituições'},
   'tattoo-flash':{title:'Nome do flash / desenho',description:'Detalhes do desenho e condições',image:'Imagem do flash (URL)',action:'Link para reservar este flash (URL)',intro:'Mostre os desenhos disponíveis e suas condições de reserva'},
   'tattoo-booking':{title:'Etapa do agendamento',description:'Orientação para esta etapa',image:'Imagem de referência (URL)',action:'Link para iniciar o agendamento (URL)',intro:'Explique como a pessoa deve se preparar e solicitar um horário'},
+  comparison:{title:'Nome da comparação',description:'Contexto da transformação',image:'Imagem complementar (URL)',action:'Link complementar (URL)',intro:'Apresente o contexto da comparação'},
   'healed-work':{title:'Identificação do trabalho cicatrizado',description:'Contexto do resultado após a cicatrização',image:'Imagem complementar (URL)',action:'Link para mais informações (URL)',intro:'Mostre resultados cicatrizados com transparência sobre o tempo'},
   'guest-spots':{title:'Cidade / participação',description:'Informações sobre datas e disponibilidade',image:'Imagem do estúdio ou cidade (URL)',action:'Link de agendamento (URL)',intro:'Divulgue próximas datas, cidades e estúdios anfitriões'},
   'studio-team':{title:'Nome do artista / integrante',description:'Apresentação e estilo de trabalho',image:'Retrato do artista (URL)',action:'Portfólio ou contato do artista (URL)',intro:'Apresente as pessoas e especialidades que fazem parte do estúdio'},
@@ -170,7 +174,7 @@ const PALETTES = [
 ]
 const PREVIEW_DEVICES = { desktop: { label:'Desktop', width:1440, height:900 }, tablet: { label:'Tablet', width:768, height:1024 }, mobile: { label:'Celular', width:390, height:844 } }
 
-function buildPresetSettings(base,preset){
+function buildPresetSettings(base,preset,goals=[]){
   // A escolha de um modelo substitui toda a configuração visual anterior.
   // Conteúdo autoral (páginas e seções já criadas) permanece intacto.
   const next={
@@ -178,7 +182,7 @@ function buildPresetSettings(base,preset){
     ...preset.settings,
     custom_sections:base.custom_sections||[],
     ...(base.home_seo?{home_seo:base.home_seo}:{}),
-    page_schema:mergeRecipe(base.page_schema,preset)??buildPresetPageSchema(preset),
+    page_schema:base.page_schema?(mergeRecipe(base.page_schema,preset)??buildPresetPageSchema(preset)):adaptInitialTemplate(buildPresetPageSchema(preset),goals),
     home_seo:base.home_seo||{},
     gallery_view_count:preset.settings.gallery_view_count==='2'?'2':'1',
     ...(preset.settings.gallery_view_count==='2'?{gallery_secondary_mode:preset.settings.gallery_secondary_mode||'lista'}:{}),
@@ -578,7 +582,7 @@ export function CmsLayoutManager({initialWorkspace='models'}){
     const changingModel=preset.id!==previewingPresetId||settings.page_schema?.recipe!==preset.id
     if(changingModel){
       setPreviewPageId(null)
-      setSettings(current=>buildPresetSettings(current,preset))
+      setSettings(current=>buildPresetSettings(current,preset,onboardingGoal))
       setPreviewSecondary(false)
       setEditingTheme(preset.settings.default_theme==='claro'?'light':'dark')
     }

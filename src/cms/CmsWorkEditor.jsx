@@ -1,3 +1,5 @@
+import {CmsWorkCertificate} from './CmsWorkCertificate.jsx'
+import {useCmsSite} from './CmsSiteContext.js'
 import { CmsGalleryAlt } from './CmsGalleryAlt.jsx'
 import { useCmsDraftGuard } from './useCmsDraftGuard.js'
 import { useEffect, useState } from 'react'
@@ -117,8 +119,10 @@ function Field({ field, value, categories, onChange, readOnly = false }) {
   )
 }
 
-export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSave, onUploadCover, onLoadGallery, onUploadGalleryImage, onReplaceGalleryImage, onDeleteGalleryImage, onReorderGalleryImages, onLoadVideos, onAddVideo, onUpdateVideo, onDeleteVideo, onReorderVideos, onPreview, onPublish, onDelete, canDelete = false, mediaEnabled = true, coverEditor = null, coverSaving = false, draftCoverPending = false, onCreateCategory, publicationQueueEnabled = false, readOnly = false }) {
+export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSave, onUploadCover, onLoadGallery, onUploadGalleryImage, onReplaceGalleryImage, onDeleteGalleryImage, onReorderGalleryImages, onLoadVideos, onAddVideo, onUpdateVideo, onDeleteVideo, onReorderVideos, onPreview, onPublish, onDelete, canDelete = false, mediaEnabled = true, mediaMaxBytes = 15 * 1024 * 1024, galleryBase = '/api/cms/works/', coverEditor = null, coverSaving = false, draftCoverPending = false, onCreateCategory, publicationQueueEnabled = false, readOnly = false }) {
   const { confirm, dialogNode } = useCmsConfirm()
+  const {site}=useCmsSite()
+  const [certificateOpen,setCertificateOpen]=useState(false)
   const [form, setForm] = useState(() => ({ ...work, category: String(work.category ?? '') }))
   const [saving, setSaving] = useState(false)
   const [publishing, setPublishing] = useState(false)
@@ -294,7 +298,7 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
   }
 
   const reorderVideoItems = async (sourceIndex, targetIndex) => {
-    if (sourceIndex < 0 || targetIndex < 0 || sourceIndex >= videos.length || targetIndex >= videos.length || sourceIndex === targetIndex) return
+    if (readOnly || sourceIndex < 0 || targetIndex < 0 || sourceIndex >= videos.length || targetIndex >= videos.length || sourceIndex === targetIndex) return
     const next = [...videos]
     const [dragged] = next.splice(sourceIndex, 1)
     next.splice(targetIndex, 0, dragged)
@@ -338,8 +342,8 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
-    if (file.size > 15 * 1024 * 1024) {
-      setCoverError('A imagem deve ter no máximo 15 MB.')
+    if (file.size > mediaMaxBytes) {
+      setCoverError('A imagem excede o limite de '+Math.round(mediaMaxBytes/1000000)+' MB.')
       return
     }
     if (!work.id) {
@@ -363,9 +367,9 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
     const files = Array.from(event.target.files || [])
     event.target.value = ''
     if (!files.length) return
-    const tooLarge = files.find(file => file.size > 15 * 1024 * 1024)
+    const tooLarge = files.find(file => file.size > mediaMaxBytes)
     if (tooLarge) {
-      setGalleryError('Cada imagem deve ter no máximo 15 MB.')
+      setGalleryError('Cada imagem deve ter no máximo '+Math.round(mediaMaxBytes/1000000)+' MB.')
       return
     }
     setGalleryUploading(true)
@@ -389,8 +393,8 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
-    if (file.size > 15 * 1024 * 1024) {
-      setGalleryError('A imagem deve ter no máximo 15 MB.')
+    if (file.size > mediaMaxBytes) {
+      setGalleryError('A imagem excede o limite de '+Math.round(mediaMaxBytes/1000000)+' MB.')
       return
     }
     setGalleryBusyId(item.id); setGalleryError(''); setGalleryNotice('')
@@ -484,7 +488,7 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
           <p>Edite os dados da obra. Salvar não altera sua publicação; a prévia mostra a última versão salva.</p>
         </div>
         <div className="cms-editor-heading-actions">
-          {!isNew && work.id && (mediaEnabled || canDelete) && !readOnly && <button className="cms-editor-cancel" type="button" onClick={deleteWork} disabled={saving || !canDelete} title={!canDelete ? 'Sua conta não tem permissão para excluir obras. Solicite a permissão Excluir obra no Django Admin.' : 'Excluir definitivamente esta obra e seus arquivos vinculados.'}>Excluir obra</button>}
+          {!isNew && work.id && (canDelete || mediaEnabled && galleryBase === '/api/cms/works/') && !readOnly && <button className="cms-editor-cancel" type="button" onClick={deleteWork} disabled={saving || !canDelete} title={!canDelete ? 'Sua conta não tem permissão para excluir obras. Solicite a permissão Excluir obra no Django Admin.' : 'Excluir definitivamente esta obra e seus arquivos vinculados.'}>Excluir obra</button>}
           {!isNew && work.id && onPreview && <button className="cms-cover-upload" type="button" onClick={previewWork} disabled={dirty} title={dirty ? 'Salve as alterações antes de abrir a prévia.' : 'Abrir uma prévia privada desta obra.'}>{dirty ? 'Salve para prévia' : 'Visualizar prévia ↗'}</button>}
           {!isNew && work.id && !readOnly && <button className="cms-cover-upload" type="button" onClick={()=>togglePublication()} disabled={publishing || dirty || coverSaving || saving || categoryBusy || publicationPending}>{publishing ? 'Atualizando…' : publicationPending ? 'Publicação em andamento…' : work.published ? 'Despublicar obra' : 'Publicar obra'}</button>}
           {publicationQueueEnabled&&work.published&&!readOnly&&<button type="button" className="cms-cover-upload" disabled={publishing||dirty||coverSaving||saving||categoryBusy||publicationPending} onClick={()=>togglePublication(true)}>Atualizar publicação</button>}
@@ -506,10 +510,10 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
           </div>
           <div className="cms-cover-controls">
             <strong>{work.image ? 'Imagem principal atual' : 'Ainda não há imagem principal'}</strong>
-            <p>JPG, PNG ou WebP · até 15 MB. A imagem anterior só é substituída quando o novo arquivo é validado e salvo.</p>
+            <p>JPG, PNG ou WebP · até {Math.round(mediaMaxBytes/1000000)} MB. A imagem anterior só é substituída quando o novo arquivo é validado e salvo.</p>
             <label className={'cms-cover-upload' + (uploadingCover || !work.id ? ' disabled' : '')}>
               {uploadingCover ? 'Enviando imagem…' : work.image ? 'Substituir imagem principal' : 'Escolher imagem'}
-              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadCover} disabled={uploadingCover || !work.id} />
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadCover} disabled={readOnly || uploadingCover || !work.id} />
             </label>
             {!work.id && <small>Salve a obra primeiro para liberar o envio da imagem principal.</small>}
             {coverError && <div className="cms-editor-message error" role="alert">{coverError}</div>}
@@ -520,24 +524,24 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
 
       <details className="cms-editor-section cms-gallery-section cms-editor-collapsible">
         <summary className="cms-editor-section-heading"><span><h2>Galeria de imagens</h2><p>Adicione detalhes, ângulos e registros do processo. A imagem principal permanece separada.</p></span><span className="cms-editor-collapse-indicator" aria-hidden="true">⌄</span></summary>
-        {work.id && <label className={'cms-cover-upload cms-gallery-add-control' + (galleryUploading ? ' disabled' : '')}>{galleryUploading ? 'Enviando…' : '＋ Adicionar imagens'}<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={uploadGallery} disabled={galleryUploading} /></label>}
+        {work.id && <label className={'cms-cover-upload cms-gallery-add-control' + (galleryUploading ? ' disabled' : '')}>{galleryUploading ? 'Enviando…' : '＋ Adicionar imagens'}<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={uploadGallery} disabled={readOnly || galleryUploading} /></label>}
         {!work.id ? <div className="cms-gallery-empty">Salve a obra primeiro para começar a montar a galeria.</div> : galleryLoading ? <div className="cms-gallery-empty">Carregando imagens…</div> : galleryError && !gallery.length ? null : gallery.length ? (
           <div className="cms-gallery-grid">
             {gallery.map((item, index) => <article
               className={'cms-gallery-item cms-sortable-item' + (draggingGalleryId === item.id ? ' is-dragging' : '') + (dragOverGalleryId === item.id ? ' is-drop-target' : '')}
               key={item.id}
-              draggable={!galleryUploading && galleryBusyId === null}
+              draggable={!readOnly && !galleryUploading && galleryBusyId === null}
               onDragStart={event => { if (galleryUploading || galleryBusyId !== null) { event.preventDefault(); return } setDraggingGalleryId(item.id); event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', String(item.id)) }}
               onDragOver={event => { if (draggingGalleryId === null || galleryUploading || galleryBusyId !== null) return; event.preventDefault(); event.dataTransfer.dropEffect = 'move'; setDragOverGalleryId(item.id) }}
               onDrop={event => { event.preventDefault(); const source = gallery.findIndex(image => image.id === draggingGalleryId); const target = gallery.findIndex(image => image.id === item.id); reorderGalleryItems(source, target); setDraggingGalleryId(null); setDragOverGalleryId(null) }}
               onDragEnd={() => { setDraggingGalleryId(null); setDragOverGalleryId(null) }}
             >
               <div className="cms-gallery-thumb">{item.url ? <img src={item.url} alt={item.alt_text || ('Imagem adicional ' + (index + 1) + ' de ' + (work.title || 'obra'))} loading="lazy" /> : <span>Imagem indisponível</span>}<small>{String(index + 1).padStart(2, '0')}</small></div>
-              <CmsGalleryAlt workId={work.id} item={item} onSaved={updated=>setGallery(current=>current.map(image=>image.id===updated.id?updated:image))}/><div className="cms-gallery-item-actions">
-                <button type="button" aria-label="Mover imagem para a esquerda" title="Mover para a esquerda" disabled={index === 0 || galleryBusyId === item.id} onClick={() => moveGalleryItem(index, -1)}>←</button>
-                <button type="button" aria-label="Mover imagem para a direita" title="Mover para a direita" disabled={index === gallery.length - 1 || galleryBusyId === item.id} onClick={() => moveGalleryItem(index, 1)}>→</button>
-                <label className="cms-gallery-replace">Substituir<input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => replaceGalleryItem(item, event)} disabled={galleryBusyId === item.id} /></label>
-                <button type="button" className="delete" disabled={galleryBusyId === item.id} onClick={() => deleteGalleryItem(item)}>{galleryBusyId === item.id ? '…' : 'Remover'}</button>
+              <CmsGalleryAlt base={galleryBase} readOnly={readOnly} workId={work.id} item={item} onSaved={updated=>setGallery(current=>current.map(image=>image.id===updated.id?updated:image))}/><div className="cms-gallery-item-actions">
+                <button type="button" aria-label="Mover imagem para a esquerda" title="Mover para a esquerda" disabled={readOnly || index === 0 || galleryBusyId === item.id} onClick={() => moveGalleryItem(index, -1)}>←</button>
+                <button type="button" aria-label="Mover imagem para a direita" title="Mover para a direita" disabled={readOnly || index === gallery.length - 1 || galleryBusyId === item.id} onClick={() => moveGalleryItem(index, 1)}>→</button>
+                <label className="cms-gallery-replace">Substituir<input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => replaceGalleryItem(item, event)} disabled={readOnly || galleryBusyId === item.id} /></label>
+                <button type="button" className="delete" disabled={readOnly || galleryBusyId === item.id} onClick={() => deleteGalleryItem(item)}>{galleryBusyId === item.id ? '…' : 'Remover'}</button>
               </div>
             </article>)}
           </div>
@@ -625,11 +629,13 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
         <div className="cms-editor-actions">
           <button className="cms-editor-cancel" type="button" onClick={cancelEditing} disabled={saving || coverSaving || categoryBusy}>← Voltar para obras</button>
           <div className="cms-editor-save-actions">
+            {site&&work.id&&!readOnly&&<button type="button" className="cms-editor-cancel" disabled={dirty||saving||coverSaving||draftCoverPending} onClick={()=>setCertificateOpen(true)}>Certificado de autenticidade</button>}
             {isNew && <button className="cms-editor-cancel" type="submit" value="add-another" disabled={readOnly || saving || coverSaving || categoryBusy || !(dirty || draftCoverPending)}>{saving ? 'Salvando…' : 'Salvar e adicionar outra'}</button>}
             <button className="cms-primary-button" type="submit" value="save" disabled={readOnly || saving || coverSaving || categoryBusy || !(dirty || draftCoverPending)}>{saving ? 'Salvando…' : isNew ? 'Salvar obra' : 'Salvar e continuar editando'} <span>↗</span></button>
           </div>
         </div>
       </form>
+      {certificateOpen&&<CmsWorkCertificate work={work} site={site} onClose={()=>setCertificateOpen(false)}/>}
       {dialogNode}
     </section>
   )
