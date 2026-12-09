@@ -22,6 +22,7 @@ from portfolio.tenant_content import PortfolioContent
 from tenancy.models import (TenantWorkCover, TenantWorkGalleryImage,
     TenantPublishedWorkCover, TenantPublishedWorkGalleryImage)
 from tenancy.private_api import member_site
+from tenancy.cloudinary_accounts import store_for_account, CloudinaryConnectionError
 
 logger = logging.getLogger(__name__)
 MAX_BYTES = 10_000_000
@@ -69,6 +70,9 @@ def upload(request):
 
 
 def store(profile, work, file, extension):
+    dedicated = store_for_account(profile.account_id, file, extension)
+    if dedicated is not None:
+        return dedicated
     name = f"tenants/{profile.account_id}/sites/{profile.pk}/works/{work.pk}/{uuid4().hex}.{extension}"
     return default_storage.save(name,file)
 
@@ -105,6 +109,8 @@ def cloudinary_cover(request, profile, can_change, work_id):
             work.image_url=""
             work.save(update_fields=["image","image_url"])
             return JsonResponse({"id":work.pk,"image":_cms_image_url(work.image)})
+    except CloudinaryConnectionError:
+        return fail("cloudinary_connection_failed",503,"Não foi possível enviar ao Cloudinary desta conta. Consulte a gestão.")
     except Exception:
         logger.exception("Tenant cover upload failed for work %s",work_id)
         return fail("image_storage_failed",503,"Não foi possível enviar a imagem ao Cloudinary.")
@@ -152,6 +158,8 @@ def cloudinary_gallery(request, profile, can_change, work_id):
             return list_gallery(work)
     except (ValueError,TypeError):
         return fail("invalid_request")
+    except CloudinaryConnectionError:
+        return fail("cloudinary_connection_failed",503,"Não foi possível enviar ao Cloudinary desta conta. Consulte a gestão.")
     except Exception:
         logger.exception("Tenant gallery mutation failed for work %s",work_id)
         return fail("image_storage_failed",503)
@@ -189,6 +197,8 @@ def cloudinary_gallery_item(request, profile, can_change, work_id, image_id):
             return JsonResponse(image_payload(item))
     except (ValueError,TypeError):
         return fail("invalid_request")
+    except CloudinaryConnectionError:
+        return fail("cloudinary_connection_failed",503,"Não foi possível enviar ao Cloudinary desta conta. Consulte a gestão.")
     except Exception:
         logger.exception("Tenant gallery replacement failed for work %s",work_id)
         return fail("image_storage_failed",503)

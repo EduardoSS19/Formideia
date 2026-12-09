@@ -144,13 +144,15 @@ CLOUDINARY_STORAGE = {
     "API_SECRET": os.environ.get("CLOUDINARY_API_SECRET"),
 }
 cloudinary_configured = all(CLOUDINARY_STORAGE.values())
+# Independent key, never stored in the database or exposed to the client.
+TENANT_CLOUDINARY_CREDENTIAL_KEY = os.environ.get('TENANT_CLOUDINARY_CREDENTIAL_KEY', '')
 if not DEBUG and not cloudinary_configured:
     raise ImproperlyConfigured("Configure as credenciais do Cloudinary para uploads em produção.")
 
 STORAGES = {
     "default": {
         "BACKEND": (
-            "cloudinary_storage.storage.MediaCloudinaryStorage"
+            "tenancy.cloudinary_account_storage.TenantCloudinaryStorage"
             if cloudinary_configured
             else "django.core.files.storage.FileSystemStorage"
         ),
