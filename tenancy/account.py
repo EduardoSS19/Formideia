@@ -19,7 +19,8 @@ from django.views.decorators.clickjacking import xframe_options_deny
 @xframe_options_deny
 @login_required(login_url="studio-login")
 def account(request):
-    return render(request, "studio_auth/account.html")
+    from studio_identity.models import GoogleIdentity
+    return render(request, "studio_auth/account.html", {"google_linked": GoogleIdentity.objects.filter(user=request.user).exists()})
 
 
 class StudioPasswordResetView(auth_views.PasswordResetView):
