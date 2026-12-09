@@ -2418,3 +2418,26 @@ test('coleções privadas são criadas com ordem independente do acervo',async({
  await page.reload()
  await expect(page.getByRole('button',{name:/Edital/})).toBeVisible()
 })
+
+
+test('initial composition adapts the same visual model to explicit goals',async()=>{
+ const {adaptInitialTemplate}=await import('../../src/layout/templateGoals.js')
+ const {buildPresetPageSchema,LAYOUT_PRESETS}=await import('../../src/layout/layoutPresets.js')
+ for(const preset of LAYOUT_PRESETS){
+  const original=buildPresetPageSchema(preset)
+  const before=JSON.stringify(original)
+  const photography=adaptInitialTemplate(original,['showcase','booking'])
+  const commerce=adaptInitialTemplate(original,['sell'])
+  const types=value=>value.pages[0].sections.map(section=>section.type)
+  expect(types(photography)).not.toContain('menu')
+  expect(types(photography)).not.toContain('pricing')
+  expect(types(photography).some(type=>['gallery','tattoo-flash'].includes(type))).toBeTruthy()
+  expect(photography.pages[0].sections.find(section=>section.type==='contact')?.settings.layout).toBe('booking')
+  expect(types(commerce)).toContain('menu')
+  expect(types(commerce)).not.toContain('tattoo-booking')
+  expect(commerce.pages[0].sections.find(section=>section.type==='contact')?.settings.layout).not.toBe('booking')
+  expect(photography.recipe).toBe(original.recipe)
+  expect(JSON.stringify(original)).toBe(before)
+  expect(adaptInitialTemplate(original,[])).toBe(original)
+ }
+})
