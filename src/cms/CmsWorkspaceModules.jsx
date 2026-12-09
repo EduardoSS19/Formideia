@@ -9,12 +9,14 @@ export const WORKSPACE_MODULES=[
  {id:'catalog',label:'Catálogo comercial',description:'Organize produtos físicos, digitais e serviços.',views:['catalog']},
  {id:'forms',label:'Formulários',description:'Crie modelos de questionários e briefings personalizados.',views:['forms']},
  {id:'contracts',label:'Contratos',description:'Organize modelos e rascunhos de documentos comerciais.',views:['contracts']},
+ {id:'exhibitions',label:'Exposições',description:'Planeje apresentações e lançamentos de coleções.',views:['exhibitions']},
+ {id:'projects',label:'Projetos',description:'Organize entregas, clientes, prazos e tarefas.',views:['projects']},
  {id:'analytics',label:'Estatísticas',description:'Acompanhe visitas e desempenho do site.',views:['analytics']},
 ]
 const PROFILES=[
  ['artist','Artista'],['photo','Fotografia'],['design','Design e criação'],['service','Serviços e profissionais'],['business','Empresa'],['other','Outro'],
 ]
-const suggestions={artist:['portfolio','content','analytics'],photo:['portfolio','content','analytics'],design:['portfolio','content','analytics'],service:['content','analytics','proposals','clients','agenda','catalog','forms','contracts'],business:['content','analytics','proposals','clients','agenda','catalog','forms','contracts'],other:['content']}
+const suggestions={artist:['portfolio','content','analytics','exhibitions'],photo:['portfolio','content','analytics','projects'],design:['portfolio','content','analytics','projects'],service:['content','analytics','proposals','clients','agenda','catalog','forms','contracts','projects'],business:['content','analytics','proposals','clients','agenda','catalog','forms','contracts','projects'],other:['content']}
 const planned=[['Reservas online','Solicitações externas de agendamento'],['Loja','Produtos, pedidos e pagamentos'],['Contatos','Formulários e caixa de entrada'],['Blog','Artigos e publicações'],['SEO','Gestão avançada de visibilidade']]
 const defaults=WORKSPACE_MODULES.map(m=>m.id)
 const clean=value=>Array.isArray(value)?defaults.filter(id=>value.includes(id)):defaults

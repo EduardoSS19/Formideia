@@ -67,6 +67,8 @@ INSTALLED_APPS = [
     "portfolio.apps.PortfolioConfig",
     "tenancy.apps.TenancyConfig",
     "studio_catalog.apps.StudioCatalogConfig",
+    "studio_exhibitions",
+    "studio_projects",
     "studio_forms",
     "studio_contracts",
     "studio_commerce",
