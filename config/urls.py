@@ -6,6 +6,7 @@ from django.contrib.auth.views import LoginView, LogoutView, PasswordResetDoneVi
 from django.urls import reverse_lazy
 from django.views.decorators.clickjacking import xframe_options_deny
 from tenancy.account import account, StudioPasswordResetView
+from studio_identity.views import google_start, google_callback
 from tenancy.manager import platform_manager, platform_client_action, platform_invitation_action, platform_cloudinary_refresh, platform_site_analytics
 from tenancy.cloudinary_account_manager import platform_cloudinary_account
 from tenancy.invitations import invitation_token, invitation_accept
@@ -28,6 +29,8 @@ urlpatterns = [
     path("conta/convite/aceitar/", invitation_accept, name="studio-invite-accept"),
     path("conta/convite/<str:token>/", invitation_token, name="studio-invite-token"),
     path("conta/", account, name="studio-account"),
+    path("conta/google/iniciar/", google_start, name="studio-google-start"),
+    path("conta/google/callback/", google_callback, name="studio-google-callback"),
     path("conta/recuperar/", xframe_options_deny(StudioPasswordResetView.as_view()), name="studio-reset"),
     path("conta/recuperar/enviado/", xframe_options_deny(PasswordResetDoneView.as_view(template_name="studio_auth/password.html", extra_context={"mode": "sent"})), name="studio-reset-done"),
     path("conta/redefinir/<uidb64>/<token>/", xframe_options_deny(PasswordResetConfirmView.as_view(template_name="studio_auth/password.html", extra_context={"mode": "confirm"}, success_url=reverse_lazy("studio-reset-complete"))), name="studio-reset-confirm"),

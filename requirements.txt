@@ -8,5 +8,6 @@ whitenoise>=6.8,<7
 google-analytics-data>=0.18,<0.20
 redis>=5,<7
 django-storages[s3]>=1.14.5,<1.15
-cryptography>=44,<49
+google-auth>=2.40,<3
 requests>=2.32,<3
+cryptography>=44,<49

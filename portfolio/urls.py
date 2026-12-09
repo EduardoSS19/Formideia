@@ -4,6 +4,16 @@ from django.views.decorators.cache import never_cache
 from functools import wraps
 from .tenant_content import legacy_cms_allowed
 from tenancy.views import site_registry
+from studio_exhibitions.views import exhibitions, exhibition_detail
+from studio_projects.views import projects, project_detail
+from studio_forms.views import forms_list, form_detail
+from studio_contracts.views import contracts, contract_detail
+from tenancy.work_import_api import import_works
+from studio_commerce.views import products, product_detail
+from studio_agenda.views import appointments, appointment_detail
+from studio_clients.views import clients, client_detail
+from studio_proposals.views import proposals, proposal_detail
+from tenancy.collections_api import collections, collection_detail
 from tenancy.workspace_preview import published_preview
 from tenancy.image_queue_api import image_intake, image_status
 from tenancy.media_api import media_library, media_preview, work_cover, work_gallery, media_edit
@@ -31,6 +41,25 @@ urlpatterns = [
     path("contact/", contact, name="contact"),
     path("cms/sites/", site_registry, name="cms-sites"),
     path("cms/sites/<int:site_id>/published-preview/", published_preview, name="tenant-published-preview"),
+    path("cms/sites/<int:site_id>/collections/", collections, name="tenant-collections"),
+    path("cms/sites/<int:site_id>/collections/<int:collection_id>/", collection_detail, name="tenant-collection-detail"),
+    path("cms/sites/<int:site_id>/proposals/", proposals, name="tenant-proposals"),
+    path("cms/sites/<int:site_id>/proposals/<int:proposal_id>/", proposal_detail, name="tenant-proposal-detail"),
+    path("cms/sites/<int:site_id>/clients/", clients, name="tenant-clients"),
+    path("cms/sites/<int:site_id>/clients/<int:client_id>/", client_detail, name="tenant-client-detail"),
+    path("cms/sites/<int:site_id>/appointments/", appointments, name="tenant-appointments"),
+    path("cms/sites/<int:site_id>/appointments/<int:appointment_id>/", appointment_detail, name="tenant-appointment-detail"),
+    path("cms/sites/<int:site_id>/products/", products, name="tenant-products"),
+    path("cms/sites/<int:site_id>/products/<int:product_id>/", product_detail, name="tenant-product-detail"),
+    path("cms/sites/<int:site_id>/forms/", forms_list, name="tenant-forms"),
+    path("cms/sites/<int:site_id>/forms/<int:form_id>/", form_detail, name="tenant-form-detail"),
+    path("cms/sites/<int:site_id>/contracts/", contracts, name="tenant-contracts"),
+    path("cms/sites/<int:site_id>/contracts/<int:contract_id>/", contract_detail, name="tenant-contract-detail"),
+    path("cms/sites/<int:site_id>/works/import/", import_works, name="tenant-works-import"),
+    path("cms/sites/<int:site_id>/exhibitions/", exhibitions, name="tenant-exhibitions"),
+    path("cms/sites/<int:site_id>/exhibitions/<int:exhibition_id>/", exhibition_detail, name="tenant-exhibition-detail"),
+    path("cms/sites/<int:site_id>/projects/", projects, name="tenant-projects"),
+    path("cms/sites/<int:site_id>/projects/<int:project_id>/", project_detail, name="tenant-project-detail"),
     path("cms/sites/<int:site_id>/overview/", site_overview, name="tenant-overview"),
     path("cms/sites/<int:site_id>/analytics/", site_analytics, name="tenant-analytics"),
     path("cms/sites/<int:site_id>/content/", site_content, name="tenant-content"),
