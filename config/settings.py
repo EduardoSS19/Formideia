@@ -66,7 +66,16 @@ INSTALLED_APPS = [
     "cloudinary",
     "portfolio.apps.PortfolioConfig",
     "tenancy.apps.TenancyConfig",
+    "studio_identity",
     "studio_catalog.apps.StudioCatalogConfig",
+    "studio_exhibitions",
+    "studio_projects",
+    "studio_forms",
+    "studio_contracts",
+    "studio_commerce",
+    "studio_agenda",
+    "studio_clients",
+    "studio_proposals",
 ]
 
 MIDDLEWARE = [
@@ -247,3 +256,8 @@ TENANT_R2_PARALLEL_PUT = os.environ.get("TENANT_R2_PARALLEL_PUT", "false").lower
 
 # No HTTP route or automatic worker until staging topology and UX are ready.
 TENANT_MEDIA_QUEUE_ENABLED = os.environ.get("TENANT_MEDIA_QUEUE_ENABLED", "false").lower() == "true"
+
+# Google sign-in is disabled until a central HTTPS callback is configured.
+STUDIO_GOOGLE_CLIENT_ID = os.environ.get("STUDIO_GOOGLE_CLIENT_ID", "")
+STUDIO_GOOGLE_CLIENT_SECRET = os.environ.get("STUDIO_GOOGLE_CLIENT_SECRET", "")
+STUDIO_GOOGLE_ORIGIN = os.environ.get("STUDIO_GOOGLE_ORIGIN", "")

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useLayoutEffect } from 'react'
+import { BeforeAfter } from './components/BeforeAfter.jsx'
 import { FundoFantasma } from './components/FundoFantasma.jsx'
 import { Hero } from './components/Hero.jsx'
 import { Nav } from './components/Nav.jsx'
@@ -520,7 +521,7 @@ function PortfolioCustomSections({ sections = [], preview = false, examples = nu
     const usingExamples=preview&&contentMode!=='real'&&(contentMode==='example'||!section.items.length)
     const items = usingExamples ? examples?.[section.type] || PREVIEW_SECTION_EXAMPLES[section.type] || [] : section.items
     const design = section.design || {}
-    const defaultLayouts = {exhibitions:'timeline',process:'steps',services:'cards',press:'list',testimonials:'quotes','tattoo-flash':'flash-grid','tattoo-booking':'steps','healed-work':'gallery','guest-spots':'agenda','studio-team':'team-grid'}
+    const defaultLayouts = {exhibitions:'timeline',process:'steps',services:'cards',press:'list',testimonials:'quotes','tattoo-flash':'flash-grid','tattoo-booking':'steps','healed-work':'gallery','guest-spots':'agenda','studio-team':'team-grid',comparison:'compare-slider'}
     const layout = design.layout || defaultLayouts[section.type] || 'cards'
     return (
       <section className={'secao portfolio-custom-section section-'+section.type+' section-layout-'+layout+' section-density-'+(design.density||'comfortable')} id={section.id} key={section.id} data-columns={design.columns||'2'} data-image-ratio={design.image_ratio||'landscape'} data-preview-example={usingExamples ? 'true' : undefined}>
@@ -531,9 +532,10 @@ function PortfolioCustomSections({ sections = [], preview = false, examples = nu
             const meta=(metaFields[section.type]||['period']).filter(key=>item[key])
             const content=(
               <>
+                {layout==='compare-slider'&&<BeforeAfter before={item.image_before} after={item.image_after} title={item.title} ratio={design.image_ratio}/>}
                 {layout==='before-after'&&<div className="portfolio-custom-before-after">
                   {item.image_before&&<figure><img src={item.image_before} alt={item.title+' — antes'} loading="lazy"/><figcaption>Antes</figcaption></figure>}
-                  {item.image_after&&<figure><img src={item.image_after} alt={item.title+' — cicatrizado'} loading="lazy"/><figcaption>Depois</figcaption></figure>}
+                  {item.image_after&&<figure><img src={item.image_after} alt={item.title+' — depois'} loading="lazy"/><figcaption>Depois</figcaption></figure>}
                 </div>}
                 {item.image&&<img src={item.image} alt={item.title||''} loading="lazy"/>}
                 <div><h3>{item.title}</h3>

@@ -1,4 +1,6 @@
 import {useCallback,useEffect,useState} from 'react'
+import {CmsWorkImport} from './CmsWorkImport.jsx'
+import {CmsPortfolioDossier} from './CmsPortfolioDossier.jsx'
 import {CmsWorkEditor} from './CmsWorkEditor.jsx'
 import {CmsTenantWorkCover} from './CmsTenantMedia.jsx'
 import {useCmsSite} from './CmsSiteContext.js'
@@ -15,7 +17,9 @@ async function api(url,method='GET',payload,signal){
 }
 
 export function CmsTenantWorks({overview,onChanged,categoriesHref}){
- const {endpoint}=useCmsSite(),base=endpoint('works/')
+ const {site,endpoint}=useCmsSite(),base=endpoint('works/')
+ const [dossierOpen,setDossierOpen]=useState(false)
+ const [importOpen,setImportOpen]=useState(false)
  const [addedCategories,setAddedCategories]=useState([])
  const categories=[...(overview.categoryOptions||[]),...addedCategories.filter(item=>!(overview.categoryOptions||[]).some(c=>c.id===item.id))]
  const canCreateCategory=Boolean(overview.permissions?.canCreateCategory)
@@ -78,7 +82,8 @@ export function CmsTenantWorks({overview,onChanged,categoriesHref}){
   const uploadCover=async file=>{const result=await uploadFile(base+selected.id+'/cloudinary-cover/',file);setSelected(current=>current?.id===selected.id?{...current,image:result.image,image_url:''}:current);refresh();return result}
   return <>{selected.r2MediaRetained&&overview.permissions?.cloudinaryMediaEnabled&&<p role="status">As imagens existentes no R2 foram preservadas. Crie uma nova obra para usar o envio Cloudinary; a migração dessas imagens será feita separadamente.</p>}<CmsWorkEditor key={selected.id??'new'} work={selected} categories={categories} isNew={creating} readOnly={!canEdit} mediaEnabled={cloudinary} mediaMaxBytes={10000000} galleryBase={base} onUploadCover={uploadCover} onLoadGallery={loadGallery} onUploadGalleryImage={uploadGallery} onReplaceGalleryImage={replaceGallery} onDeleteGalleryImage={deleteGallery} onReorderGalleryImages={reorderGallery} coverEditor={coverEditor} coverSaving={coverSaving} draftCoverPending={creating&&Boolean(draftCover||draftGallery.length)} onCreateCategory={canCreateCategory?createCategory:undefined} onCancel={()=>{setDraftCover(null);setDraftGallery([]);setSelected(null);setCreating(false);refresh()}} onSave={save} onPublish={publish} publicationQueueEnabled={queueEnabled} onLoadVideos={loadVideos} onAddVideo={addVideo} onUpdateVideo={updateVideo} onDeleteVideo={deleteVideo} onReorderVideos={reorderVideos}/></>
  }
- return <><section className="cms-library-heading"><div><p className="cms-eyebrow">ACERVO DO SITE</p><h1>Biblioteca<span>.</span></h1><p>Organize as obras deste site, independentemente dos demais.</p></div><div className="cms-library-heading-actions"><span className="cms-total-pill">{loading?'Carregando…':error?'—':(pagination.total||0)+' obras'}</span>{canCreate&&<button className="cms-primary-button" disabled={(!categories.length&&!canCreateCategory)||opening} onClick={()=>{setDraftCover(null);setDraftGallery([]);setCreating(true);setSelected(blank(categories[0]))}}>+ Nova obra</button>}</div></section>
+ if(importOpen)return <CmsWorkImport base={base} categories={categories} onClose={()=>setImportOpen(false)} onImported={()=>{refresh()}}/>
+ return <>{dossierOpen&&<CmsPortfolioDossier site={site} base={base} onClose={()=>setDossierOpen(false)}/>}<section className="cms-library-heading"><div><p className="cms-eyebrow">ACERVO DO SITE</p><h1>Biblioteca<span>.</span></h1><p>Organize as obras deste site, independentemente dos demais.</p></div><div className="cms-library-heading-actions">{canCreate&&site&&categories.length>0&&<button type="button" className="cms-secondary-link" onClick={()=>setImportOpen(true)}>Importar CSV</button>}{canEdit&&site&&<button type="button" className="cms-secondary-link" onClick={()=>setDossierOpen(true)}>Criar dossiê PDF</button>}<span className="cms-total-pill">{loading?'Carregando…':error?'—':(pagination.total||0)+' obras'}</span>{canCreate&&<button className="cms-primary-button" disabled={(!categories.length&&!canCreateCategory)||opening} onClick={()=>{setDraftCover(null);setDraftGallery([]);setCreating(true);setSelected(blank(categories[0]))}}>+ Nova obra</button>}</div></section>
  {canCreate&&!categories.length&&<div className="cms-library-prerequisite"><p>{canCreateCategory?'Crie a primeira categoria dentro da nova obra.':'Peça a um editor para criar uma categoria.'}</p></div>}
  <section className="cms-library-tools" aria-label="Filtros da biblioteca"><label className="cms-search"><input aria-label="Buscar obras" placeholder="Buscar por nome, descrição…" value={query} onChange={e=>{setQuery(e.target.value);setOffset(0)}}/></label><select aria-label="Filtrar por publicação" value={status} onChange={e=>{setStatus(e.target.value);setOffset(0)}}><option value="all">Todas as obras</option><option value="published">Publicadas</option><option value="draft">Rascunhos</option></select><select aria-label="Filtrar por categoria" value={category} onChange={e=>{setCategory(e.target.value);setOffset(0)}}><option value="">Todas as categorias</option>{categories.map(c=><option key={c.id} value={c.key}>{c.title}</option>)}</select></section>
  {error&&<p role="alert" className="cms-error">{error} <button onClick={refresh}>Tentar novamente</button></p>}

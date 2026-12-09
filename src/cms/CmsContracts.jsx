@@ -1,0 +1,31 @@
+import {useEffect,useState} from 'react'
+import {useCmsDraftGuard} from './useCmsDraftGuard.js'
+import './CmsContracts.css'
+const blank={title:'',body:'',isTemplate:true}
+const tokens=['cliente','profissional','servico','valor','prazo','data']
+const tokenPattern=/\{\{([a-z_]+)\}\}/g
+const token=name=>'{{'+name+'}}'
+const render=(body,values)=>body.replace(tokenPattern,(match,name)=>Object.hasOwn(values,name)?values[name]:match)
+async function api(url,method='GET',data,signal){
+ const csrf=decodeURIComponent(document.cookie.split('; ').find(v=>v.startsWith('csrftoken='))?.slice(10)||'')
+ const res=await fetch(url,{method,credentials:'same-origin',cache:'no-store',signal,headers:{Accept:'application/json',...(method==='GET'?{}:{'Content-Type':'application/json','X-CSRFToken':csrf})},...(data?{body:JSON.stringify(data)}:{})})
+ if(!res.ok)throw Error('Não foi possível concluir. Confira os dados e suas permissões.')
+ return res.json()
+}
+export function CmsContracts({site,canEdit}){
+ const base='/api/cms/sites/'+encodeURIComponent(site.id)+'/contracts/'
+ const [rows,setRows]=useState([]),[offset,setOffset]=useState(0),[more,setMore]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[version,setVersion]=useState(0)
+ const [draft,setDraft]=useState(null),[original,setOriginal]=useState(null),[busy,setBusy]=useState(false),[remove,setRemove]=useState(false),[preview,setPreview]=useState(false),[values,setValues]=useState({})
+ const dirty=Boolean(draft&&JSON.stringify(draft)!==JSON.stringify(original));useCmsDraftGuard(dirty||Boolean(Object.values(values).some(Boolean)),busy)
+ useEffect(()=>{const c=new AbortController();setLoading(true);api(base+'?'+new URLSearchParams({offset}),'GET',undefined,c.signal).then(d=>{if(!c.signal.aborted){setRows(d.results||[]);setMore(d.hasMore)}}).catch(e=>{if(!c.signal.aborted)setError(e.message)}).finally(()=>{if(!c.signal.aborted)setLoading(false)});return()=>c.abort()},[base,offset,version])
+ const open=item=>{const d=item||blank;setDraft(d);setOriginal(d);setValues({});setRemove(false);setPreview(false);setError('')}
+ const close=()=>{setDraft(null);setOriginal(null);setValues({});setVersion(v=>v+1)}
+ const patch=(k,v)=>setDraft(d=>({...d,[k]:v}))
+ const fields=[...new Set([...String(draft?.body||'').matchAll(tokenPattern)].map(m=>m[1]))]
+ const filled=render(draft?.body||'',values)
+ const valid=Boolean(draft?.title.trim()&&draft?.body.trim())
+ const save=async e=>{e.preventDefault();if(!valid||!canEdit||busy)return;setBusy(true);setError('');try{await api(draft.id?base+draft.id+'/':base,draft.id?'PUT':'POST',{title:draft.title,body:draft.body,isTemplate:draft.isTemplate});close()}catch(e){setError(e.message)}finally{setBusy(false)}}
+ const clone=()=>{if(!canEdit||busy)return;setDraft({title:(draft.title+' — cópia').slice(0,160),body:filled,isTemplate:false});setOriginal(null);setValues({});setPreview(false);setRemove(false)}
+ const erase=async()=>{if(!canEdit||busy||!draft?.id)return;setBusy(true);try{await api(base+draft.id+'/','DELETE');close()}catch(e){setError(e.message)}finally{setBusy(false)}}
+ return <section className="cms-workspace-modules cms-contracts"><header><p className="cms-eyebrow">GESTÃO · DOCUMENTOS</p><h1>Contratos.</h1><p>Modelos e rascunhos privados, com campos reutilizáveis. Revise o conteúdo antes de usar; não há assinatura eletrônica ou envio ao destinatário.</p></header>{error&&<p role="alert">{error}</p>}{!draft?<>{canEdit&&<button className="cms-primary-button" onClick={()=>open(null)}>Novo modelo</button>}{loading?<p role="status">Carregando…</p>:rows.length?<div className="cms-module-grid">{rows.map(row=><button className="cms-module-option" key={row.id} onClick={()=>open(row)}><span><strong>{row.title}</strong><small>{row.isTemplate?'Modelo reutilizável':'Rascunho de contrato'}</small></span></button>)}</div>:<p>Nenhum documento cadastrado.</p>}<button disabled={!offset||loading} onClick={()=>setOffset(v=>Math.max(0,v-20))}>Anterior</button> <button disabled={!more||loading} onClick={()=>setOffset(v=>v+20)}>Próxima</button></>:<><form className="cms-contract-fields" onSubmit={save}><label>Título<input required maxLength={160} value={draft.title} disabled={!canEdit||busy} onChange={e=>patch('title',e.target.value)}/></label><label>Tipo<select value={draft.isTemplate?'template':'draft'} disabled={!canEdit||busy} onChange={e=>patch('isTemplate',e.target.value==='template')}><option value="template">Modelo reutilizável</option><option value="draft">Rascunho de contrato</option></select></label><label>Texto do documento<textarea required rows={16} maxLength={24000} value={draft.body} disabled={!canEdit||busy} onChange={e=>patch('body',e.target.value)}/></label>{canEdit&&<fieldset><legend>Inserir campo no final do texto</legend>{tokens.map(t=><button type="button" key={t} disabled={busy||draft.body.length+token(t).length>24000} onClick={()=>patch('body',draft.body+' '+token(t))}>{t}</button>)}</fieldset>}<div>{canEdit&&<button className="cms-primary-button" disabled={!valid||busy}>Salvar documento</button>} <button type="button" disabled={!valid||busy} onClick={()=>setPreview(v=>!v)}>{preview?'Fechar prévia':'Visualizar documento'}</button> <button type="button" disabled={busy} onClick={()=>{if(!dirty&&!Object.values(values).some(Boolean)||window.confirm('Descartar alterações?'))close()}}>Voltar</button> {canEdit&&draft.id&&<button type="button" disabled={busy} onClick={()=>setRemove(true)}>Excluir</button>}{remove&&<p>Excluir documento? <button type="button" disabled={busy} onClick={erase}>Confirmar exclusão</button> <button type="button" onClick={()=>setRemove(false)}>Cancelar</button></p>}</div></form>{preview&&valid&&<section className="cms-contract-preview"><h2>Prévia do documento</h2>{fields.map(name=><label key={name}>{name}<input maxLength={400} value={values[name]||''} onChange={e=>setValues(v=>({...v,[name]:e.target.value}))}/></label>)}<article><h3>{draft.title}</h3><p>{filled}</p></article>{canEdit&&<button type="button" disabled={busy||filled.length>24000} onClick={clone}>Criar cópia como rascunho</button>}<p>Os campos preenchidos não são salvos no modelo original.</p></section>}</>}</section>
+}
