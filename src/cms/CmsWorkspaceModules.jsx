@@ -6,12 +6,13 @@ export const WORKSPACE_MODULES=[
  {id:'proposals',label:'Propostas e orçamentos',description:'Crie propostas comerciais com itens e valores.',views:['proposals']},
  {id:'clients',label:'Clientes',description:'Cadastre contatos, acompanhe oportunidades e organize seu atendimento.',views:['clients']},
  {id:'agenda',label:'Agenda',description:'Organize seus horários e compromissos internos.',views:['agenda']},
+ {id:'catalog',label:'Catálogo comercial',description:'Organize produtos físicos, digitais e serviços.',views:['catalog']},
  {id:'analytics',label:'Estatísticas',description:'Acompanhe visitas e desempenho do site.',views:['analytics']},
 ]
 const PROFILES=[
  ['artist','Artista'],['photo','Fotografia'],['design','Design e criação'],['service','Serviços e profissionais'],['business','Empresa'],['other','Outro'],
 ]
-const suggestions={artist:['portfolio','content','analytics'],photo:['portfolio','content','analytics'],design:['portfolio','content','analytics'],service:['content','analytics','proposals','clients','agenda'],business:['content','analytics','proposals','clients','agenda'],other:['content']}
+const suggestions={artist:['portfolio','content','analytics'],photo:['portfolio','content','analytics'],design:['portfolio','content','analytics'],service:['content','analytics','proposals','clients','agenda','catalog'],business:['content','analytics','proposals','clients','agenda','catalog'],other:['content']}
 const planned=[['Reservas online','Solicitações externas de agendamento'],['Loja','Produtos, pedidos e pagamentos'],['Contatos','Formulários e caixa de entrada'],['Blog','Artigos e publicações'],['SEO','Gestão avançada de visibilidade']]
 const defaults=WORKSPACE_MODULES.map(m=>m.id)
 const clean=value=>Array.isArray(value)?defaults.filter(id=>value.includes(id)):defaults
