@@ -18,3 +18,6 @@ O fluxo atual de capa/galeria (#235/#236) ainda usa URLs públicas para rascunho
 Referências: https://cloudinary.com/documentation/control_access_to_media ; https://cloudinary.com/documentation/using_oauth_to_access_cloudinary_apis
 
 Não mesclar nem implantar automaticamente. Base temporária: branch de #236.
+
+## Fase 2 — cofre privado por obra
+A API opt-in `TENANT_CLOUDINARY_PRIVATE_ORIGINALS_ENABLED` (desligada por padrão) registra originais separadamente de Work.image e WorkImage, com SHA-256, tamanho, autor e data. Lista, upload e download exigem membro editor/admin/proprietário e escopo exato de site/obra, inclusive entre sites da mesma conta. Não expõe referências internas na listagem. Download usa redirecionamento sem cache e assinatura efêmera. Não substitui o fluxo de capa/galeria nem publica derivados. A remoção remota e compensação de uploads órfãos exigem auditoria posterior; nenhum dado real deve ser enviado.

@@ -261,3 +261,6 @@ TENANT_MEDIA_QUEUE_ENABLED = os.environ.get("TENANT_MEDIA_QUEUE_ENABLED", "false
 STUDIO_GOOGLE_CLIENT_ID = os.environ.get("STUDIO_GOOGLE_CLIENT_ID", "")
 STUDIO_GOOGLE_CLIENT_SECRET = os.environ.get("STUDIO_GOOGLE_CLIENT_SECRET", "")
 STUDIO_GOOGLE_ORIGIN = os.environ.get("STUDIO_GOOGLE_ORIGIN", "")
+
+# Staging-only private original vault; never enable before real isolation tests.
+TENANT_CLOUDINARY_PRIVATE_ORIGINALS_ENABLED = os.environ.get("TENANT_CLOUDINARY_PRIVATE_ORIGINALS_ENABLED", "false").lower() == "true"

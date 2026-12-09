@@ -18,6 +18,7 @@ from tenancy.workspace_preview import published_preview
 from tenancy.image_queue_api import image_intake, image_status
 from tenancy.media_api import media_library, media_preview, work_cover, work_gallery, media_edit
 from tenancy.cloudinary_media_api import cloudinary_cover, cloudinary_gallery, cloudinary_gallery_item, cloudinary_gallery_delete
+from tenancy.cloudinary_original_api import originals, original_download
 from tenancy.private_api import (
     site_overview, site_profile, site_layout, site_layout_history, site_works, site_analytics,
     site_work_detail, site_work_create, site_work_publish, site_work_bulk_publish,
@@ -81,6 +82,8 @@ urlpatterns = [
     path("cms/sites/<int:site_id>/works/<int:work_id>/", site_work_detail, name="tenant-work-detail"),
     path("cms/sites/<int:site_id>/works/<int:work_id>/cover/", work_cover, name="tenant-work-cover"),
     path("cms/sites/<int:site_id>/works/<int:work_id>/cloudinary-cover/", cloudinary_cover, name="tenant-cloudinary-cover"),
+    path("cms/sites/<int:site_id>/works/<int:work_id>/originals/", originals, name="tenant-cloudinary-originals"),
+    path("cms/sites/<int:site_id>/works/<int:work_id>/originals/<int:original_id>/download/", original_download, name="tenant-cloudinary-original-download"),
     path("cms/sites/<int:site_id>/works/<int:work_id>/gallery/", cloudinary_gallery, name="tenant-cloudinary-gallery"),
     path("cms/sites/<int:site_id>/works/<int:work_id>/gallery/<int:image_id>/", cloudinary_gallery_item, name="tenant-cloudinary-gallery-item"),
     path("cms/sites/<int:site_id>/works/<int:work_id>/gallery/<int:image_id>/delete/", cloudinary_gallery_delete, name="tenant-cloudinary-gallery-delete"),
