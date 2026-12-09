@@ -4,6 +4,7 @@ from django.views.decorators.cache import never_cache
 from functools import wraps
 from .tenant_content import legacy_cms_allowed
 from tenancy.views import site_registry
+from studio_exhibitions.views import exhibitions, exhibition_detail
 from studio_commerce.views import products, product_detail
 from studio_agenda.views import appointments, appointment_detail
 from studio_clients.views import clients, client_detail
@@ -46,6 +47,8 @@ urlpatterns = [
     path("cms/sites/<int:site_id>/appointments/<int:appointment_id>/", appointment_detail, name="tenant-appointment-detail"),
     path("cms/sites/<int:site_id>/products/", products, name="tenant-products"),
     path("cms/sites/<int:site_id>/products/<int:product_id>/", product_detail, name="tenant-product-detail"),
+    path("cms/sites/<int:site_id>/exhibitions/", exhibitions, name="tenant-exhibitions"),
+    path("cms/sites/<int:site_id>/exhibitions/<int:exhibition_id>/", exhibition_detail, name="tenant-exhibition-detail"),
     path("cms/sites/<int:site_id>/overview/", site_overview, name="tenant-overview"),
     path("cms/sites/<int:site_id>/analytics/", site_analytics, name="tenant-analytics"),
     path("cms/sites/<int:site_id>/content/", site_content, name="tenant-content"),
