@@ -2564,3 +2564,24 @@ test('inspector recupera o título e a descrição reais da obra em destaque sem
  await expect(frame.locator('#destaque h2')).toHaveText('Novo título desta seção')
  expect(writes()).toBe(0)
 })
+
+for (const width of [320, 1024]) {
+ test('menu longo mantém foco e rolagem vertical em '+width+'px',async({page})=>{
+  await page.setViewportSize({width,height:480})
+  await page.route('**/api/cms/sites/',route=>route.fulfill({json:{sites:[{id:21,name:'Site Alfa',account:'A',role:'owner',domains:[]}]}}))
+  await page.route('**/api/cms/sites/21/overview/',route=>route.fulfill({json:{works:{total:0},permissions:{canEditLayout:true,mediaLibraryEnabled:true}}}))
+  await page.goto('/painel/?workspace=sites&site=21')
+  if(width===320)await page.getByRole('button',{name:'Menu do espaço'}).click()
+  const region=page.locator('.cms-workspace-navigation')
+  const bottom=region.getByRole('link',{name:'Todos os meus sites'})
+  await bottom.focus()
+  await expect(bottom).toBeInViewport()
+  await expect.poll(()=>region.evaluate(el=>el.scrollTop)).toBeGreaterThan(0)
+  expect(await region.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1)
+  const home=region.getByRole('link',{name:'Visão geral'})
+  await home.focus()
+  await expect(home).toBeInViewport()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading',{name:'Site Alfa.'})).toBeVisible()
+ })
+}
