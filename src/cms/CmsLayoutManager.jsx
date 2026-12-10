@@ -18,6 +18,22 @@ import { adaptInitialTemplate } from '../layout/templateGoals.js'
 import { ADAPTIVE_VARIANTS, GOALS, recommendModel, cleanContentField } from '../layout/adaptiveLibrary.js'
 import { FIELDS, GALLERY_FIELDS, supportsGalleryMode, hasExplorableGallery, inheritGalleryModes, GALLERY_VIEW_OPTIONS, COLUMN_GALLERY_MODES, SIDE_CAPTION_MODES, VISUAL_SECTION_TYPES, LOCAL_FIELDS, TYPE_FIELDS, patchSectionDesign, SECTION_TEMPLATES, SECTION_DESIGNS } from '../layout/visualDesignOptions.js'
 
+const comparisonFor=(settings,pageId,sectionId)=>{
+ const schema=settings.page_schema
+ if(schema?.engine!=='modular')return null
+ const section=schema.pages?.find(page=>page.id===pageId)?.sections?.find(item=>item.id===sectionId)
+ if(section?.type!=='custom')return null
+ return settings.custom_sections?.find(item=>item.id===section.settings?.custom_section_id&&item.type==='comparison')||null
+}
+const COMPARISON_FIELDS=['image_before','image_after']
+const updateComparison=(settings,target,edit)=>{
+ const custom=comparisonFor(settings,target.pageId,target.sectionId)
+ if(!custom)return settings
+ const items=Array.isArray(custom.items)?custom.items:[]
+ const next=edit(items)
+ if(next===items)return settings
+ return {...settings,custom_sections:settings.custom_sections.map(item=>item.id===custom.id?{...item,items:next}:item)}
+}
 const EDITOR_HINTS=[
  {title:'Edite direto no site',body:'Clique em um texto, imagem ou botão para encontrar as opções daquele elemento.'},
  {title:'Adicione o que precisar',body:'Use o + entre as seções para inserir conteúdo exatamente onde quiser.'},
@@ -961,6 +977,27 @@ export function CmsLayoutManager({initialWorkspace='models'}){
       }
       if(!page)return
       if(action==='choose-image'&&['image','hero'].includes(section?.type)&&contentMode!=='example'&&settings.page_schema?.engine==='modular'){closeOptionPreview();setImageTarget({pageId,sectionId});return}
+      if(['comparison-add','comparison-title','comparison-remove','comparison-clear','comparison-choose'].includes(action)){
+        if(contentMode==='example')return
+        const target={pageId,sectionId},custom=comparisonFor(settings,pageId,sectionId),index=message.itemIndex
+        if(!custom)return
+        if(action==='comparison-add'){
+          setSettings(current=>updateComparison(current,target,items=>items.length>=20?items:[...items,{title:'Nova comparação',description:'',image_before:'',image_after:''}]))
+          return
+        }
+        if(!Number.isInteger(index)||index<0||!custom.items?.[index])return
+        if(['comparison-choose','comparison-clear'].includes(action)&&!COMPARISON_FIELDS.includes(name))return
+        if(action==='comparison-title'&&(typeof value!=='string'||!value.trim()||value.length>120))return
+        if(action==='comparison-choose'){
+          closeOptionPreview();setImageTarget({...target,itemIndex:index,field:name,snapshot:JSON.stringify(custom.items[index])});return
+        }
+        setSettings(current=>updateComparison(current,target,items=>{
+          if(!items[index])return items
+          if(action==='comparison-remove')return items.filter((_,i)=>i!==index)
+          return items.map((item,i)=>i!==index?item:action==='comparison-title'?{...item,title:value.trim()}:{...item,[name]:''})
+        }))
+        return
+      }
       if(action==='custom-design'&&section){
         const custom=settings.custom_sections?.find(item=>item.id===section.settings?.custom_section_id)
         if(!custom)return
@@ -1044,7 +1081,21 @@ export function CmsLayoutManager({initialWorkspace='models'}){
   return <section ref={focusDialogRef} className={"cms-layout-page"+(focusMode?" cms-layout-focus-mode":"")+(focusMode&&!focusSidebarOpen?" cms-layout-focus-collapsed":"")+(focusMode&&focusSidebarOpen&&activeWorkspace==='models'?" cms-model-gallery-open":"")} role={focusMode?"dialog":undefined} aria-modal={focusMode?true:undefined} aria-label={focusMode?"Editor em foco":undefined}>
     {focusMode&&<header className="cms-layout-focus-header"><div className="cms-layout-focus-title"><button type="button" ref={focusExitRef} className="cms-secondary-link" aria-label="Voltar ao dashboard" title="Voltar ao dashboard" onClick={exitFocus}><ControlIcon id="back"/></button><div><strong>Editor em foco</strong><small role="status" aria-live="polite">{onboardingTest?"Modo de teste · publicação bloqueada":saving?"Salvando…":hasChanges?"Alterações não salvas":"Tudo salvo"}</small>{error&&<p className="cms-focus-feedback error" role="alert">{error}</p>}{notice&&<p className="cms-focus-feedback" role="status">{notice}</p>}</div></div><div className="cms-layout-focus-actions">{onboardingTest?<button type="button" className="cms-onboarding-test-exit cms-secondary-link" aria-label="Encerrar teste" title="Encerrar teste" onClick={endOnboardingTest}><ControlIcon id="stop"/></button>:<button type="button" className="cms-onboarding-test-launch cms-secondary-link" disabled={!canChange||saving} aria-label={canResumeOnboarding?'Retomar criação guiada':'Testar primeiro acesso'} title={canResumeOnboarding?'Retomar criação guiada':'Testar primeiro acesso'} onClick={canResumeOnboarding?resumeOnboarding:reopenOnboarding}><ControlIcon id="test"/></button>}<button type="button" className="cms-mobile-tools-toggle cms-secondary-link" aria-expanded={mobileToolsOpen} aria-controls="cms-mobile-editor-tools" onClick={()=>setMobileToolsOpen(v=>!v)}>Mais</button><div id="cms-mobile-editor-tools" className={"cms-mobile-editor-tools"+(mobileToolsOpen?" is-open":"")}><button type="button" className="cms-secondary-link" aria-label="Buscar ferramentas" onClick={()=>{setCommandQuery('');setCommandOpen(true)}}>⌕</button><button type="button" className="cms-secondary-link" aria-label="Desfazer alteração" disabled={!canChange||saving||!history.past.length} onClick={()=>restoreDraft('undo')}>↶</button><button type="button" className="cms-secondary-link" aria-label="Refazer alteração" disabled={!canChange||saving||!history.future.length} onClick={()=>restoreDraft('redo')}>↷</button><button type="button" className="cms-secondary-link" aria-controls="cms-layout-focus-sidebar" aria-expanded={focusSidebarOpen} aria-label={focusSidebarOpen?"Recolher menu":"Mostrar menu"} title={focusSidebarOpen?"Recolher menu":"Mostrar menu"} onClick={()=>{closeOptionPreview();setFocusSidebarOpen(value=>!value)}}><ControlIcon id="menu"/></button></div><button type="button" className="cms-primary-button" disabled={onboardingTest||showPublished||!canChange||saving||!hasChanges} aria-label={saving?"Salvando":"Salvar design"} title={saving?"Salvando":"Salvar design"} onClick={save}><ControlIcon id="save"/><span className="cms-save-label">{saving?"Salvando…":"Salvar"}</span></button></div></header>}
     {focusMode&&commandOpen&&<div className="cms-command-overlay" onClick={event=>{if(event.target===event.currentTarget)setCommandOpen(false)}}><section className="cms-command-panel" role="dialog" aria-label="Buscar ferramentas" onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();setCommandOpen(false);requestAnimationFrame(()=>focusDialogRef.current?.querySelector('button[aria-label="Buscar ferramentas"]')?.focus())}}}><header><strong>Buscar ferramentas</strong><button type="button" onClick={()=>setCommandOpen(false)} aria-label="Fechar busca">×</button></header><input autoFocus aria-label="Buscar ferramenta de design" placeholder="Ex.: cores, fontes, modelos, largura" value={commandQuery} onChange={event=>setCommandQuery(event.target.value)}/>{[...workspaceNames.map(([id,label,description])=>({label,description,id})),...FIELDS.map(field=>({label:field.title,description:field.description,id:field.group==='typography'?'identity':field.group,field:field.name}))].filter(item=>[item.label,item.description].join(' ').toLowerCase().includes(commandQuery.toLowerCase())).slice(0,12).map((item,index)=><button type="button" key={index} onClick={()=>{setActiveWorkspace(item.id);if(item.id==='identity')setIdentityTab('type');setFocusSidebarOpen(true);if(item.field){setExpandedFields(current=>({...current,[item.field]:true}));requestAnimationFrame(()=>document.getElementById('design-field-'+item.field)?.scrollIntoView({block:'nearest'}))}setCommandOpen(false)}}>{item.label}<small>{item.description}</small></button>)}</section></div>}
-    {imageTarget&&<div className="cms-command-overlay" onClick={event=>{if(event.target===event.currentTarget)setImageTarget(null)}}><section className="cms-command-panel" role="dialog" aria-label="Biblioteca de imagens" ref={imagePickerRef} tabIndex={-1} onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();setImageTarget(null)}}}><header><strong>Escolher imagem</strong><button type="button" aria-label="Fechar biblioteca de imagens" onClick={()=>setImageTarget(null)}>×</button></header><CmsImagePicker initiallyOpen onSelect={url=>{const clean=cleanContentField('image','image_url',url);if(clean!==null&&!showPublished&&visualEditing&&canChange&&!saving&&contentMode!=='example'){setSettings(current=>{const target=current.page_schema?.pages?.find(p=>p.id===imageTarget.pageId)?.sections?.find(s=>s.id===imageTarget.sectionId);if(!['image','hero'].includes(target?.type)||current.page_schema?.engine!=='modular')return current;return {...current,page_schema:{...current.page_schema,pages:current.page_schema.pages.map(p=>p.id!==imageTarget.pageId?p:{...p,sections:p.sections.map(s=>s.id!==imageTarget.sectionId?s:{...s,settings:{...s.settings,image_url:clean}})})}}})}setImageTarget(null);inlinePreviewIframeRef.current?.focus()}}/></section></div>}
+    {imageTarget&&<div className="cms-command-overlay" onClick={event=>{if(event.target===event.currentTarget)setImageTarget(null)}}><section className="cms-command-panel" role="dialog" aria-label="Biblioteca de imagens" ref={imagePickerRef} tabIndex={-1} onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();setImageTarget(null)}}}><header><strong>{imageTarget.field==='image_before'?'Escolher imagem de antes':imageTarget.field==='image_after'?'Escolher imagem de depois':'Escolher imagem'}</strong><button type="button" aria-label="Fechar biblioteca de imagens" onClick={()=>setImageTarget(null)}>×</button></header><CmsImagePicker initiallyOpen onSelect={url=>{
+       const clean=cleanContentField('image','image_url',url)
+       if(clean&&imageTarget&&!showPublished&&visualEditing&&canChange&&!saving&&contentMode!=='example'){
+        if(COMPARISON_FIELDS.includes(imageTarget.field)){
+         setSettings(current=>updateComparison(current,imageTarget,items=>{
+          const index=imageTarget.itemIndex
+          if(!items[index]||JSON.stringify(items[index])!==imageTarget.snapshot)return items
+          return items.map((item,i)=>i===index?{...item,[imageTarget.field]:clean}:item)
+         }))
+        }else{
+         setSettings(current=>{const target=current.page_schema?.pages?.find(p=>p.id===imageTarget.pageId)?.sections?.find(s=>s.id===imageTarget.sectionId);if(!['image','hero'].includes(target?.type)||current.page_schema?.engine!=='modular')return current;return {...current,page_schema:{...current.page_schema,pages:current.page_schema.pages.map(p=>p.id!==imageTarget.pageId?p:{...p,sections:p.sections.map(s=>s.id!==imageTarget.sectionId?s:{...s,settings:{...s.settings,image_url:clean}})})}}})
+        }
+       }
+       setImageTarget(null);inlinePreviewIframeRef.current?.focus()
+      }}/></section></div>}
     <dialog ref={onboardingDialogRef} className="cms-start-dialog" aria-labelledby="cms-start-title" onCancel={event=>{event.preventDefault();setOnboardingOpen(false)}}>
       <header><span className="cms-eyebrow">{onboardingTest?'SIMULAÇÃO · ':''}{onboardingStep===0?'SEU SITE COMEÇA AQUI':'COMECE DO SEU JEITO · '+onboardingStep+' DE '+(onboardingPath==='blank'?4:2)}</span><button type="button" className="cms-secondary-link" aria-label="Pular criação guiada" onClick={()=>setOnboardingOpen(false)}>×</button></header>
       {onboardingStep===0?<><h2 id="cms-start-title">Como você quer criar seu site?</h2><p>{onboardingTest?'Você está testando a experiência inicial em um rascunho temporário. Seu site atual e suas alterações anteriores ficam preservados.':'Escolha seu ponto de partida. Você poderá personalizar tudo, sem precisar publicar agora.'}</p><div className="cms-start-paths"><button type="button" className="cms-start-path" onClick={()=>{setOnboardingPath('template');setOnboardingStep(1)}}><span className="cms-start-path-illustration cms-start-path-template" aria-hidden="true"><i/><i/><i/><i/></span><strong>Começar com um modelo</strong><small>Encontre um estilo para sua área, navegue por sites completos e adapte ao seu trabalho.</small><span className="cms-start-path-link">Encontrar meu modelo →</span></button><button type="button" className="cms-start-path" onClick={()=>{setOnboardingPath('blank');setOnboardingStep(1);setOnboardingOpen(true)}}><span className="cms-start-path-illustration cms-start-path-blank" aria-hidden="true">＋</span><strong>Criar do zero</strong><small>Escolha uma página vazia ou receba sugestões de seções para sua atividade.</small><span className="cms-start-path-link">Começar a criar →</span></button></div><button type="button" className="cms-secondary-link cms-start-skip" onClick={()=>{setOnboardingOpen(false);setGuidedModels(false);setModelFamily('all');setGoal('all');setActiveWorkspace('models');setFocusSidebarOpen(true)}}>Explorar todos os modelos sem responder</button></>:<>
