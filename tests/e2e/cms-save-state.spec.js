@@ -2585,3 +2585,26 @@ for (const width of [320, 1024]) {
   await expect(page.getByRole('heading',{name:'Site Alfa.'})).toBeVisible()
  })
 }
+
+
+test('biblioteca encontra antes/depois por apelido e aceita busca sem acentos',async({page})=>{
+ const {frame,writes}=await mockCanvasInteractionEditor(page)
+ await frame.getByRole('button',{name:'Abrir biblioteca de seções'}).click()
+ const dialog=frame.getByRole('dialog',{name:'Biblioteca visual de seções'})
+ const search=dialog.getByRole('searchbox',{name:'Buscar seção'})
+ const types=dialog.getByRole('group',{name:'Tipos de seção',exact:true})
+ await search.fill('antes/depois')
+ await expect(types.getByRole('button',{name:'Antes e depois',exact:true})).toBeVisible()
+ await types.getByRole('button',{name:'Antes e depois',exact:true}).click()
+ await expect(dialog.getByRole('button',{name:'Comparador interativo',exact:true})).toBeVisible()
+ await search.fill('referencias')
+ await expect(types.getByRole('button',{name:'Referências',exact:true})).toBeVisible()
+ await search.fill('zz-sem-resultado-zz')
+ await expect(dialog.getByRole('heading',{name:'Nenhuma seção encontrada'})).toBeVisible()
+ await expect(dialog.getByRole('button',{name:'Adicionar ao rascunho'})).toBeDisabled()
+ await dialog.getByRole('button',{name:'Limpar busca'}).click()
+ await expect(search).toBeFocused()
+ await expect(search).toHaveValue('')
+ await expect(types.getByRole('button',{name:'Texto editorial',exact:true})).toBeVisible()
+ expect(writes()).toBe(0)
+})

@@ -2,7 +2,7 @@ import {useEffect,useState,useRef} from 'react'
 import {createPortal} from 'react-dom'
 import {FIELDS,supportsGalleryMode,COLUMN_GALLERY_MODES,SIDE_CAPTION_MODES,LOCAL_FIELDS,TYPE_FIELDS,GLOBAL_FIELDS_BY_SECTION,VISUAL_SECTION_TYPES,SECTION_TEMPLATES,SECTION_DESIGNS} from './visualDesignOptions.js'
 import './visual-editor.css'
-import { SectionCatalog, catalogVariants } from './SectionCatalog.jsx'
+import { SectionCatalog, catalogVariants, matchesCatalogSearch } from './SectionCatalog.jsx'
 import {supportsCatalogExamples} from './catalogSeed.js'
 import { SITE_BLOCKS, BLOCK_LAYOUT_LABELS } from './siteLibrary.js'
 import { ADAPTIVE_VARIANTS, SECTION_CONTENT_FIELDS, CONTENT_FIELDS } from './adaptiveLibrary.js'
@@ -83,7 +83,7 @@ export function VisualEditor({layout,focusedCanvas=false,contentMode='real',cata
  const hoveredSection=sections.find(section=>section.id===hovered)
  const focused=active||hoveredSection
  const sectionCommand=(action,detail={})=>send(action,{pageId:page?.id,sectionId:active?.id,...detail})
- const availableSections=[...Object.entries(VISUAL_SECTION_TYPES).filter(([type])=>type!=='custom'&&(modular||type!=='footer')).map(([type,title])=>({type,title,description:SITE_BLOCKS[type]?.description||''})),...SECTION_TEMPLATES.filter(item=>item.type!=='tattoo-flash').map(item=>({type:item.type,title:item.title,description:item.intro}))].filter(item=>(libraryGroup==='all'||LIBRARY_GROUPS.find(([id])=>id===libraryGroup)?.[2].includes(item.type))&&[item.title,item.description].join(' ').toLocaleLowerCase().includes(sectionSearch.toLocaleLowerCase()))
+ const availableSections=[...Object.entries(VISUAL_SECTION_TYPES).filter(([type])=>type!=='custom'&&(modular||type!=='footer')).map(([type,title])=>({type,title,description:SITE_BLOCKS[type]?.description||''})),...SECTION_TEMPLATES.filter(item=>item.type!=='tattoo-flash').map(item=>({type:item.type,title:item.title,description:item.intro}))].filter(item=>(libraryGroup==='all'||LIBRARY_GROUPS.find(([id])=>id===libraryGroup)?.[2].includes(item.type))&&matchesCatalogSearch(item,sectionSearch))
  const libraryType=availableSections.some(item=>item.type===newType)?newType:availableSections[0]?.type||''
  const libraryVariants=catalogVariants(libraryType,modular)
  const openLibrary=(target=null)=>{setInsertTarget(target);setAdding(true);setCatalogExamples(true);setSectionSearch('');setLibraryGroup('intro');setNewType('rich-text');setNewVariant('');if(target){setRemoveConfirm(null)}send('canvas-select')}

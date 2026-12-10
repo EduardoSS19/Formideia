@@ -5,6 +5,25 @@ import {SITE_BLOCKS,BLOCK_LAYOUT_LABELS} from './siteLibrary.js'
 import {SECTION_DESIGNS,SECTION_TEMPLATES,TYPE_FIELDS,GALLERY_VIEW_OPTIONS} from './visualDesignOptions.js'
 import {catalogSeed,supportsCatalogExamples} from './catalogSeed.js'
 
+const SEARCH_ALIASES={
+ comparison:'antes depois antes/depois comparador comparação slider transformação',
+ gallery:'galeria fotos imagens portfólio obras coleção',
+ image:'foto fotografia imagem mídia',
+ hero:'capa início banner apresentação',
+ 'rich-text':'texto editorial parágrafo descrição',
+ about:'sobre biografia perfil',
+ 'tattoo-booking':'agenda agendar reserva horário tatuagem',
+ contact:'contato formulário email telefone mensagem',
+ 'featured-work':'projeto obra destaque',
+ 'healed-work':'cicatrização resultado tatuagem'
+}
+const searchWords=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+export function matchesCatalogSearch(item,query){
+ const terms=searchWords(query).split(' ').filter(Boolean)
+ const text=searchWords([item.type,item.title,item.description,SEARCH_ALIASES[item.type]].filter(Boolean).join(' '))
+ return terms.every(term=>text.includes(term))
+}
+
 export function catalogVariants(type,modular){
  if(!modular)return []
  if(type==='hero')return TYPE_FIELDS.hero[0].options.filter(([id])=>id)
@@ -42,10 +61,11 @@ export function SectionCatalog({layout,theme,data,examples,onExamples,modular,gr
  <div className="visual-catalog-header"><div><small>CONSTRUTOR DO SITE</small><h2>Adicionar seção</h2><p>{target||'Escolha uma composição para a página atual.'}</p></div><button type="button" aria-label="Fechar biblioteca" onClick={onCancel}>×</button></div>
  <div className="visual-catalog-body">
  <div className="visual-catalog-nav" role="navigation" aria-label="Tipos de seção">
- <label>Buscar<input ref={searchRef} aria-label="Buscar seção" placeholder="Buscar seção…" value={search} onChange={event=>{onGroup('all');onSearch(event.target.value)}}/></label>
+ <label>Buscar<input ref={searchRef} type="search" aria-label="Buscar seção" placeholder="Ex.: galeria, antes/depois" value={search} onChange={event=>{const value=event.target.value;onGroup(value.trim()?'all':'intro');onSearch(value)}}/></label>
+ {search&&<div className="visual-catalog-search-feedback"><small role="status">{sections.length} {sections.length===1?'tipo encontrado':'tipos encontrados'}</small><button type="button" onClick={()=>{onSearch('');onGroup('intro');searchRef.current?.focus()}}>Limpar busca</button></div>}
  <div className="visual-catalog-groups" role="group" aria-label="Finalidades das seções">{groups.map(([id,label])=><button type="button" key={id} aria-pressed={group===id} onClick={()=>{onSearch('');onGroup(id)}}><span>{label}</span><span aria-hidden="true">›</span></button>)}</div>
  </div>
- <div className="visual-catalog-results" role="region" aria-label="Composições disponíveis"><div className="visual-catalog-types" role="group" aria-label="Tipos de seção">{sections.map(item=><button type="button" key={item.type} aria-pressed={item.type===type} onClick={()=>onType(item.type)}>{item.title}</button>)}</div><div className="visual-catalog-results-heading"><div><h3>{selected?.title||'Nenhuma seção encontrada'}</h3><p>{selected?.description||'Escolha a composição que combina com o seu site.'}</p></div><small>{type?options.length+' opções':''}</small></div>
+ <div className="visual-catalog-results" role="region" aria-label="Composições disponíveis"><div className="visual-catalog-types" role="group" aria-label="Tipos de seção">{sections.map(item=><button type="button" key={item.type} aria-pressed={item.type===type} onClick={()=>onType(item.type)}>{item.title}</button>)}</div><div className="visual-catalog-results-heading"><div><h3>{selected?.title||'Nenhuma seção encontrada'}</h3><p>{!type?'Tente outro termo ou limpe a busca para explorar por categoria.':selected?.description||'Escolha a composição que combina com o seu site.'}</p></div><small>{type?options.length+' opções':''}</small></div>
  {type&&<><div className="visual-catalog-grid" role="group" aria-label="Modelos de seção">{options.slice(0,limit).map(([id,label])=><div key={id} className={'visual-catalog-card'+((variant||'')===id?' selected':'')} onClick={()=>onVariant(id)}><PreviewCard type={type} variant={id} title={selected?.title||label} layout={layout} theme={theme} data={data} examples={examples} modular={modular} renderCustomSection={renderCustomSection}/><button type="button" aria-pressed={(variant||'')===id} onClick={()=>onVariant(id)}><span>{label}</span><span aria-hidden="true">{variant===id?'✓':'＋'}</span></button></div>)}</div>{options.length>limit&&<button className="visual-catalog-more" type="button" onClick={()=>setLimit(value=>value+9)}>Ver mais composições</button>}</>}
  </div></div>
  <div className="visual-catalog-footer"><div className="visual-catalog-examples">{supportsCatalogExamples(type)?<label><input type="checkbox" checked={examples} onChange={event=>onExamples(event.target.checked)}/> Inserir com conteúdo de exemplo</label>:<small>Esta seção usa o conteúdo do seu site. Adicione os itens que faltarem.</small>}</div><div><button type="button" onClick={onCancel}>Voltar à edição</button><button type="button" className="visual-catalog-confirm" disabled={!type} onClick={onConfirm}>Adicionar ao rascunho</button></div></div>
