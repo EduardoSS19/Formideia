@@ -71,6 +71,7 @@ function DayTimeline({date,items,onOpen,onCreate,canEdit}){
  const hourFor=item=>Math.max(0,new Date(item.startsAt)<first?0:new Date(item.startsAt).getHours())
  const hours=Array.from({length:24},(_,hour)=>hour)
  return <div className="cms-agenda-timeline" aria-label="Calendário diário">
+ {!dayItems.length&&<p role="status" className="cms-agenda-empty-day">Nenhum compromisso neste dia. {canEdit?'Escolha um horário para adicionar.':''}</p>}
  {hours.map(hour=><section className="cms-agenda-hour" key={hour} aria-label={String(hour).padStart(2,'0')+':00'}>
   <time>{String(hour).padStart(2,'0')}:00</time><div>{dayItems.filter(item=>hourFor(item)===hour).map(item=><EventButton key={item.id} item={item} onOpen={onOpen}/>)}
   {canEdit&&<button type="button" className="cms-agenda-slot" aria-label={'Novo compromisso às '+String(hour).padStart(2,'0')+':00'} onClick={()=>onCreate(hour)}>＋</button>}</div>
