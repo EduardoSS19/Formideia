@@ -41,6 +41,14 @@ function Section({ section, data, preview, galleryMode, onGalleryModeChange, ren
   if(section.type==='hero')style.alignItems=({left:'flex-start',center:'center',right:'flex-end'})[sectionAlignment]
   const sectionDesign={'data-mobile-align':settings.mobile_align,'data-mobile-spacing':settings.mobile_spacing,'data-section-layout':settings.layout||undefined,'data-visual-section':section.id,'data-section-artwork-ratio':settings.artwork_ratio,'data-section-artwork-fit':settings.artwork_fit}
   const modular=data.layout?.page_schema?.engine==='modular'
+  if(modular&&/^(?:[3-9][0-9]|100)$/.test(settings.width_percent||'')&&Number(settings.width_percent)>=35){
+    style['--designer-section-width']=settings.width_percent+'%'
+    sectionDesign['data-designer-width']=settings.width_percent
+  }
+  if(modular&&/^[1-9][0-9]{2,3}$/.test(settings.min_height||'')&&Number(settings.min_height)>=120&&Number(settings.min_height)<=1600){
+    style['--designer-section-height']=settings.min_height+'px'
+    sectionDesign['data-designer-height']=settings.min_height
+  }
   const title = text(settings.title, section.type === 'gallery' ? category?.titulo || 'Trabalhos' : '')
   if (!SECTION_TYPES.has(section.type)) return null
   if(SITE_BLOCKS[section.type]){

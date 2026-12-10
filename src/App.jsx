@@ -118,6 +118,13 @@ function parseLayoutPreview(raw) {
           ;['email','phone','address','hours','booking_url','map_url','mobile_align','mobile_spacing','variant','background_style','gallery_mode','gallery_columns','title','eyebrow','body','align','width','position','spacing','artwork_ratio','artwork_fit','layout','category_key','work_title','cta_label','cta_url','image_url','alt','caption','ratio','custom_section_id'].forEach(key => {
             if (typeof source[key] === 'string' && source[key].length <= 5000 && (!['cta_url','image_url','booking_url','map_url'].includes(key) || safeUrl(source[key]))) settings[key] = source[key]
           })
+          // Match the backend section dimension allow-list exactly. Reject arbitrary CSS.
+          if (candidate.page_schema.engine === 'modular') {
+            for (const [key, min, max] of [['width_percent',35,100],['min_height',120,1600]]) {
+              const value=source[key]
+              if (typeof value==='string' && /^[1-9][0-9]{1,3}$/.test(value) && Number(value)>=min && Number(value)<=max) settings[key]=value
+            }
+          }
           ;['show_description','show_image','show_bio'].forEach(key => { if (typeof source[key] === 'boolean') settings[key] = source[key] })
           const items = Array.isArray(section.items) ? section.items.slice(0,30).filter(item => item && typeof item.title === 'string' && item.title.trim()).map(item => {
             const clean = {title:item.title.slice(0,120)}

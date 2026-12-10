@@ -478,7 +478,7 @@ export function CmsLayoutManager({initialWorkspace='models'}){
     let active=true
     fetch(endpoint('layout/'),{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'})
       .then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(response.status===403?'Sua conta não tem permissão para acessar o layout.':'Não foi possível carregar as opções de layout.');return data})
-      .then(data=>{if(!active)return;const next=normalizeLayoutSettings(data.settings||{});dispatchHistory({type:'reset',value:next});setSaved(next);setPreviewingPresetId(next.page_schema?.recipe||null);setPreviewSecondary(false);setCanChange(Boolean(data.permissions?.canChange))})
+      .then(data=>{if(!active)return;const next=normalizeLayoutSettings(data.settings||{});dispatchHistory({type:'reset',value:next});setSaved(next);setEditingTheme(next.default_theme==='claro'?'light':'dark');setPreviewingPresetId(next.page_schema?.recipe||null);setPreviewSecondary(false);setCanChange(Boolean(data.permissions?.canChange))})
       .catch(err=>{if(active)setError(err.message)}).finally(()=>{if(active)setLoading(false)})
     return()=>{active=false}
   },[])
@@ -510,7 +510,7 @@ export function CmsLayoutManager({initialWorkspace='models'}){
     if(['presentation_mode','gallery_secondary_mode','gallery_view_count'].includes(option.name)&&nextSettings.page_schema?.engine==='modular')nextSettings.page_schema=inheritGalleryModes(nextSettings.page_schema)
     const nextMode=option.name==='gallery_columns'?(columnGalleryMode||previewMode):['presentation_mode','default_gallery_view','gallery_secondary_mode'].includes(option.name)?option.value:option.name==='gallery_view_count'&&option.value==='1'?nextSettings.presentation_mode:previewMode
     const focus=['gallery_columns','presentation_mode','gallery_view_count','gallery_secondary_mode','content_width','content_position','page_gutter','artwork_ratio','artwork_fit','artwork_scale','artwork_gap','caption_style','section_spacing','heading_font'].includes(option.name)?'gallery':['hero_alignment','hero_size','heading_scale'].includes(option.name)?'hero':['show_bio','show_bio_image','body_font','body_scale'].includes(option.name)?'bio':option.name==='show_references'?'references':option.name==='show_contact'?'contact':['navigation_mode','navigation_font'].includes(option.name)?'navigation':'page'
-    return {settings:nextSettings,focus:option.sectionId?'section':focus,focusSectionId:option.sectionId,previewMode:nextMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):nextSettings.default_theme,previewPresetId:previewingPresetId,previewContentMode:contentMode,previewDemo:contentMode==='example',previewIsolated:onboardingTest,animatePreview:true}
+    return {settings:nextSettings,focus:option.sectionId?'section':focus,focusSectionId:option.sectionId,previewMode:nextMode,previewTheme:(editingTheme==='light'?'claro':'escuro'),previewPresetId:previewingPresetId,previewContentMode:contentMode,previewDemo:contentMode==='example',previewIsolated:onboardingTest,animatePreview:true}
   }
   const hoverBeforeLabel=hoveredOption
     ?(FIELDS.find(field=>field.name===hoveredOption.name)?.options.find(([value])=>value===settings[hoveredOption.name])?.[1]
@@ -555,7 +555,7 @@ export function CmsLayoutManager({initialWorkspace='models'}){
   }
   const previewRevisionRef=useRef(0)
   const inlinePreviewPayloadRef=useRef(null)
-  const inlinePreviewPayload=showPublished?{settings:saved,visualEditing:false,visualFocus:false,focus:'page',previewMode:saved.presentation_mode,previewTheme:saved.default_theme,previewPresetId:saved.page_schema?.recipe||null,previewContentMode:'real',previewDemo:false,animatePreview:false,snapshot:true}:{settings,visualEditing:visualEditing&&canChange,visualFocus:focusMode,focus:previewFocus,previewMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):settings.default_theme,previewPresetId:previewingPresetId,previewContentMode:contentMode,previewDemo:contentMode==='example',previewIsolated:onboardingTest,animatePreview:false,snapshot:true}
+  const inlinePreviewPayload=showPublished?{settings:saved,visualEditing:false,visualFocus:false,focus:'page',previewMode:saved.presentation_mode,previewTheme:saved.default_theme,previewPresetId:saved.page_schema?.recipe||null,previewContentMode:'real',previewDemo:false,animatePreview:false,snapshot:true}:{settings,visualEditing:visualEditing&&canChange,visualFocus:focusMode,focus:previewFocus,previewMode,previewTheme:(editingTheme==='light'?'claro':'escuro'),previewPresetId:previewingPresetId,previewContentMode:contentMode,previewDemo:contentMode==='example',previewIsolated:onboardingTest,animatePreview:false,snapshot:true}
   // Mantém o último payload efetivamente publicado, com revisão atribuída
   // somente após o commit do React (nunca durante uma renderização interrompida).
   const restorePreviewRoute=frame=>{
@@ -660,7 +660,7 @@ export function CmsLayoutManager({initialWorkspace='models'}){
     const comparisonId=++hoverComparisonIdRef.current
     const after=buildHoverPreviewState(hoveredOption)
     const beforeMode=hoveredOption.name==='gallery_columns'?(columnGalleryMode||previewMode):hoveredOption.name==='gallery_secondary_mode'&&settings.gallery_view_count==='2'?settings.gallery_secondary_mode:previewMode
-    const before={...after,settings,previewMode:beforeMode,previewTheme:activeWorkspace==='identity'?(editingTheme==='light'?'claro':'escuro'):settings.default_theme}
+    const before={...after,settings,previewMode:beforeMode,previewTheme:(editingTheme==='light'?'claro':'escuro')}
     const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const changed=Object.entries(after.settings).some(([name,value])=>name!=='palette'&&value!==before.settings[name])||before.previewMode!==after.previewMode
     let phase=changed?'before':'after'
@@ -832,6 +832,7 @@ export function CmsLayoutManager({initialWorkspace='models'}){
   const updateCustomSectionItem=(sectionId,index,patch)=>setSettings(current=>({...current,custom_sections:(current.custom_sections||[]).map(section=>section.id===sectionId?{...section,items:section.items.map((item,itemIndex)=>itemIndex===index?{...item,...patch}:item)}:section)}))
   const removeCustomSectionItem=(sectionId,index)=>setSettings(current=>({...current,custom_sections:(current.custom_sections||[]).map(section=>section.id===sectionId?{...section,items:section.items.filter((_,itemIndex)=>itemIndex!==index)}:section)}))
   const change=(name,value)=>{
+    if(name==='default_theme')setEditingTheme(value==='claro'?'light':'dark')
     const key=COLOR_FIELDS.some(([field])=>field===name)?colorKey(name):name
     setSettings(current=>{
       const next={...current,[key]:value}
@@ -958,6 +959,17 @@ export function CmsLayoutManager({initialWorkspace='models'}){
       if(action==='content'&&section&&contentMode!=='example'){
         const clean=cleanContentField(section.type,name,value);if(clean===null)return
         setSettings(current=>({...current,page_schema:{...current.page_schema,pages:current.page_schema.pages.map(p=>p.id!==pageId?p:{...p,sections:p.sections.map(s=>s.id!==sectionId?s:{...s,settings:{...s.settings,[name]:clean}})})}}));return
+      }
+      if(action==='resize-section'&&section&&settings.page_schema?.engine==='modular'){
+        const isReset=name==='reset'&&value===''
+        if(!isReset&&(!['width_percent','min_height'].includes(name)||typeof value!=='string'||!/^[1-9][0-9]{1,3}$/.test(value)||(name==='width_percent'?(Number(value)<35||Number(value)>100):(Number(value)<120||Number(value)>1600))))return
+        setSettings(current=>({...current,page_schema:{...current.page_schema,pages:current.page_schema.pages.map(p=>p.id!==pageId?p:{...p,sections:p.sections.map(s=>{
+          if(s.id!==sectionId)return s
+          const next={...s.settings}
+          if(isReset){delete next.width_percent;delete next.min_height}else next[name]=value
+          return {...s,settings:next}
+        })})}}))
+        closeOptionPreview();return
       }
       if(action==='section'&&section){
         setSettings(current=>({...current,page_schema:patchSectionDesign(current.page_schema,pageId,sectionId,name,value)}))
