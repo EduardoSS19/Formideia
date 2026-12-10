@@ -15,7 +15,7 @@ import { LAYOUT_PRESETS, buildPresetPageSchema } from '../layout/layoutPresets.j
 import { mergeRecipe } from '../layout/modularRecipes.js'
 import { adaptInitialTemplate } from '../layout/templateGoals.js'
 import { ADAPTIVE_VARIANTS, GOALS, recommendModel, cleanContentField } from '../layout/adaptiveLibrary.js'
-import { FIELDS, GALLERY_FIELDS, supportsGalleryMode, hasExplorableGallery, inheritGalleryModes, GALLERY_VIEW_OPTIONS, COLUMN_GALLERY_MODES, SIDE_CAPTION_MODES, VISUAL_SECTION_TYPES, LOCAL_FIELDS, patchSectionDesign, SECTION_TEMPLATES, SECTION_DESIGNS } from '../layout/visualDesignOptions.js'
+import { FIELDS, GALLERY_FIELDS, supportsGalleryMode, hasExplorableGallery, inheritGalleryModes, GALLERY_VIEW_OPTIONS, COLUMN_GALLERY_MODES, SIDE_CAPTION_MODES, VISUAL_SECTION_TYPES, LOCAL_FIELDS, TYPE_FIELDS, patchSectionDesign, SECTION_TEMPLATES, SECTION_DESIGNS } from '../layout/visualDesignOptions.js'
 
 const EDITOR_HINTS=[
  {title:'Edite direto no site',body:'Clique em um texto, imagem ou botão para encontrar as opções daquele elemento.'},
@@ -993,9 +993,9 @@ export function CmsLayoutManager({initialWorkspace='models'}){
             const template=SECTION_TEMPLATES.find(item=>item.type===value)
             if(template&&value!=='tattoo-flash'){
               if(customSections.length>=10)return item
-              customSections.push({id:newId,type:template.type,title:template.title,intro:'',design:{layout:SECTION_DESIGNS[template.type]?.[0]?.[0]||'cards',columns:'2',image_ratio:'landscape',density:'comfortable'},items:[]})
+              customSections.push({id:newId,type:template.type,title:template.title,intro:'',design:{layout:SECTION_DESIGNS[template.type]?.some(([id])=>id===message.variant)?message.variant:SECTION_DESIGNS[template.type]?.[0]?.[0]||'cards',columns:'2',image_ratio:'landscape',density:'comfortable'},items:[]})
               sections.splice(insertAt,0,{id:newId,type:'custom',settings:{custom_section_id:newId}})
-            }else sections.splice(insertAt,0,{id:newId,type:value,settings:{...initial,...((ADAPTIVE_VARIANTS[value]?.some(([id])=>id===message.variant)||SITE_BLOCKS[value]?.layouts.includes(message.variant))?{layout:message.variant}:{})}})
+            }else sections.splice(insertAt,0,{id:newId,type:value,settings:{...initial,...((ADAPTIVE_VARIANTS[value]?.some(([id])=>id===message.variant)||SITE_BLOCKS[value]?.layouts.includes(message.variant))?{layout:message.variant}:{}),...(value==='hero'&&TYPE_FIELDS.hero.find(field=>field.name==='variant')?.options.some(([id])=>id===message.variant)?{variant:message.variant}:{}),...(['gallery','tattoo-flash'].includes(value)&&GALLERY_VIEW_OPTIONS.some(([id])=>id===message.variant)&&supportsGalleryMode(message.variant,schema)?{gallery_mode:message.variant}:{})}})
           }else if(action==='duplicate'&&index>=0&&sections.length<40){
             const copy={...structuredClone(sections[index]),id:newId}
             const original=customSections.find(item=>item.id===copy.settings?.custom_section_id)

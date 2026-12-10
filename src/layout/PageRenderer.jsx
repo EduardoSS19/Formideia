@@ -12,7 +12,7 @@ import { ModularHero, ModularGallery, ModularAbout, ModularReferences, ModularFo
 const SECTION_TYPES = new Set([...Object.keys(SITE_BLOCKS),'hero','about','gallery','featured-work','rich-text','image','references','contact','footer','tattoo-flash','custom'])
 const text = (value, fallback = '') => typeof value === 'string' ? value : fallback
 
-function Section({ section, data, preview, galleryMode, onGalleryModeChange, renderCustomSection }) {
+export function Section({ section, data, preview, galleryMode, onGalleryModeChange, renderCustomSection }) {
   const rawSettings=section.settings||{}
   const settings={...rawSettings}
   if(preview&&data.previewContentMode!=='real'){
