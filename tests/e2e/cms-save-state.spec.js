@@ -1497,6 +1497,8 @@ test('inserção visual entre seções mantém a posição escolhida no rascunho
  await panel.getByLabel('Tipo de seção').selectOption('pricing')
  await expect(panel.locator('.visual-catalog-card')).toHaveCount(2)
  await expect(panel.locator('.visual-catalog-preview .business-pricing').first()).toBeVisible()
+ await expect.poll(()=>panel.locator('.visual-catalog-nav').evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true)
+ await expect(panel.getByRole('checkbox',{name:'Inserir com conteúdo de exemplo'})).toBeChecked()
  await panel.getByRole('button',{name:'Voltar à edição'}).click()
  await expect(frame.getByRole('dialog',{name:'Biblioteca visual de seções'})).toHaveCount(0)
  await expect(preview.locator('.cms-layout-canvas-toolbar')).toBeVisible()
@@ -2250,15 +2252,16 @@ test('CMS acessível: entrada direta em páginas preserva a intenção e oferece
  expect(writes).toEqual([])
 })
 
-async function mockCanvasInteractionEditor(page){
+async function mockCanvasInteractionEditor(page,{featured=false}={}){
  await mockDashboard(page)
  let writes=0
  const schema={version:1,engine:'modular',pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'intro',type:'rich-text',settings:{title:'Introdução',body:'Texto inicial'}},{id:'contato',type:'contact',settings:{title:'Contato'}},{id:'final',type:'rich-text',settings:{title:'Final',body:'Texto final'}}]}]}
+ if(featured)schema.pages[0].sections.splice(1,0,{id:'destaque',type:'featured-work',settings:{}})
  await page.route('**/api/cms/layout/',route=>{
   if(route.request().method()!=='GET')writes++
   return route.fulfill({json:{settings:{page_schema:schema},permissions:{canChange:true}}})
  })
- await page.route('**/api/portfolio/',route=>route.fulfill({json:{categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Meu site'},layout:{page_schema:schema}}}))
+ await page.route('**/api/portfolio/',route=>route.fulfill({json:{categorias:featured?[{chave:'teste',titulo:'Projetos',obras:[{id:1,titulo:'Obra existente',descricao:'Descrição real da obra',imagem:'/static/catalog-example.svg'}]}]:[],referencias:[],frames:[],redes:[],sobre:{nome:'Meu site'},layout:{page_schema:schema}}}))
  await page.goto('/painel',{waitUntil:'domcontentloaded'})
  await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
  return {frame:page.frameLocator('iframe[title^="Prévia completa do portfólio"]'),writes:()=>writes}
@@ -2308,6 +2311,7 @@ test('editor visual seleciona o texto interno sem exigir o menu genérico',async
  const panel=frame.getByRole('complementary',{name:'Design da seção'})
  await expect(panel.getByText('Editar conteúdo',{exact:true})).toBeVisible()
  const title=panel.getByLabel('Título',{exact:true})
+ await expect(title).toHaveValue('Introdução')
  await title.fill('Introdução revisada')
  await title.press('Tab')
  await expect(frame.locator('#intro h2')).toHaveText('Introdução revisada')
@@ -2505,5 +2509,47 @@ test('Designer redimensiona largura e altura com ponteiro sem publicar',async({p
  await page.mouse.up()
  await expect(frame.locator('#intro')).toHaveAttribute('data-designer-height',/^[0-9]+$/)
  await expect.poll(()=>frame.locator('#intro').evaluate(el=>el.style.getPropertyValue('--designer-section-height'))).toMatch(/^[0-9]+px$/)
+ expect(writes()).toBe(0)
+})
+
+test('biblioteca insere a mesma imagem de exemplo mostrada na prévia e recupera o texto herdado',async({page})=>{
+ const {frame,writes}=await mockCanvasInteractionEditor(page)
+ await frame.getByLabel('Selecionar seção').selectOption('intro')
+ const panel=frame.getByRole('complementary',{name:'Design da seção'})
+ await panel.getByText('Organização e ações',{exact:true}).click()
+ await panel.getByRole('button',{name:'Adicionar seção'}).click()
+ await panel.getByLabel('Tipo de seção').selectOption('image')
+ await expect(panel.getByRole('checkbox',{name:'Inserir com conteúdo de exemplo'})).toBeChecked()
+ const card=panel.locator('.visual-catalog-preview img').first()
+ await expect(card).toHaveAttribute('src','/static/catalog-example.svg')
+ await expect.poll(()=>card.evaluate(el=>el.complete&&el.naturalWidth>0)).toBe(true)
+ await panel.getByRole('button',{name:'Adicionar ao rascunho'}).click()
+ await expect(frame.locator('figure.composer-image img')).toHaveAttribute('src','/static/catalog-example.svg')
+ await frame.getByLabel('Selecionar seção').selectOption('contato')
+ await expect(panel.getByLabel('Título',{exact:true})).toHaveValue('Contato')
+ const description=panel.getByRole('textbox',{name:'Texto / descrição',exact:true})
+ await expect(description).toHaveValue('Envie uma mensagem pelo formulário.')
+ await expect(frame.locator('#contato [data-visual-field="body"]')).toHaveText('Envie uma mensagem pelo formulário.')
+ await description.fill('Descrição revisada pelo painel')
+ await description.press('Tab')
+ await expect(frame.locator('#contato [data-visual-field="body"]')).toHaveText('Descrição revisada pelo painel')
+ expect(writes()).toBe(0)
+})
+
+test('inspector recupera o título e a descrição reais da obra em destaque sem gravar valores herdados',async({page})=>{
+ const {frame,writes}=await mockCanvasInteractionEditor(page,{featured:true})
+ await frame.getByLabel('Selecionar seção').selectOption('destaque')
+ const panel=frame.getByRole('complementary',{name:'Design da seção'})
+ await expect(frame.locator('#destaque h2')).toHaveText('Obra existente')
+ const title=panel.getByRole('textbox',{name:'Título',exact:true})
+ const body=panel.getByRole('textbox',{name:'Texto / descrição',exact:true})
+ await expect(title).toHaveValue('Obra existente')
+ await expect(body).toHaveValue('Descrição real da obra')
+ await title.focus()
+ await title.press('Tab')
+ await expect(page.getByRole('button',{name:'Salvar design',exact:true})).toBeDisabled()
+ await title.fill('Novo título desta seção')
+ await title.press('Tab')
+ await expect(frame.locator('#destaque h2')).toHaveText('Novo título desta seção')
  expect(writes()).toBe(0)
 })
