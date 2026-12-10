@@ -10,4 +10,6 @@ dist
 staticfiles
 media
 *.sqlite3
-public
+# Only the versioned catalog illustration is required by the frontend build.
+public/*
+!public/catalog-example.svg
