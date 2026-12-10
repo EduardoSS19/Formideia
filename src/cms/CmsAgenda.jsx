@@ -34,9 +34,10 @@ function stepDate(date,view,delta){
  return monthStart(date,delta)
 }
 const overlaps=(item,start,end)=>new Date(item.startsAt)<end&&new Date(item.endsAt)>start
-function blank(date=new Date()){
+const maskDateTime=(value,date)=>{const digits=value.replace(/\D/g,'').slice(0,date?8:4);return date?[digits.slice(0,2),digits.slice(2,4),digits.slice(4)].filter(Boolean).join('/'):[digits.slice(0,2),digits.slice(2)].filter(Boolean).join(':')}
+function blank(date=new Date(),hour=null){
  const start=dayStart(date),now=new Date()
- start.setHours(sameDay(date,now)?Math.min(now.getHours()+1,23):9,0,0,0)
+ start.setHours(hour??(sameDay(date,now)?Math.min(now.getHours()+1,23):9),0,0,0)
  return {title:'',...dateFields(start,new Date(start.getTime()+3600000)),notes:'',cancelled:false}
 }
 async function api(url,method='GET',data,signal){
@@ -50,7 +51,7 @@ function EventButton({item,onOpen,compact=false}){
  return <button type="button" className={'cms-agenda-event'+(item.cancelled?' is-cancelled':'')} onClick={()=>onOpen(item)} aria-label={item.title+', '+label(item.startsAt)+(item.cancelled?', cancelado':'')}><time dateTime={item.startsAt}>{compact?timeFormat.format(new Date(item.startsAt)):label(item.startsAt)}</time><strong>{item.title}</strong>{!compact&&<small>Até {label(item.endsAt)}</small>}{item.cancelled&&<small>Cancelado</small>}</button>
 }
 function CalendarGrid({date,view,items,onOpen,onDay}){
- const [start,end]=rangeFor(date,view)
+ const [start]=rangeFor(date,view)
  const days=Array.from({length:view==='month'?42:7},(_,i)=>addDays(start,i))
  return <div className={'cms-agenda-calendar is-'+view} aria-label={view==='month'?'Calendário mensal':'Calendário semanal'}>
  {['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(day=><div key={day} className="cms-agenda-weekday" aria-hidden="true">{day}</div>)}
@@ -62,6 +63,18 @@ function CalendarGrid({date,view,items,onOpen,onDay}){
    {view==='month'&&events.length>3&&<button type="button" className="cms-agenda-more" onClick={()=>onDay(day)}>+{events.length-3}</button>}
   </section>
  })}
+ </div>
+}
+function DayTimeline({date,items,onOpen,onCreate,canEdit}){
+ const first=dayStart(date),last=addDays(first,1)
+ const dayItems=items.filter(item=>overlaps(item,first,last))
+ const hourFor=item=>Math.max(0,new Date(item.startsAt)<first?0:new Date(item.startsAt).getHours())
+ const hours=Array.from({length:24},(_,hour)=>hour)
+ return <div className="cms-agenda-timeline" aria-label="Calendário diário">
+ {hours.map(hour=><section className="cms-agenda-hour" key={hour} aria-label={String(hour).padStart(2,'0')+':00'}>
+  <time>{String(hour).padStart(2,'0')}:00</time><div>{dayItems.filter(item=>hourFor(item)===hour).map(item=><EventButton key={item.id} item={item} onOpen={onOpen}/>)}
+  {canEdit&&<button type="button" className="cms-agenda-slot" aria-label={'Novo compromisso às '+String(hour).padStart(2,'0')+':00'} onClick={()=>onCreate(hour)}>＋</button>}</div>
+ </section>)}
  </div>
 }
 export function CmsAgenda({site,canEdit}){
@@ -78,7 +91,7 @@ export function CmsAgenda({site,canEdit}){
   api(base+'?'+params,'GET',undefined,controller.signal).then(data=>{if(!controller.signal.aborted){setItems(data.results||[]);setTruncated(Boolean(data.truncated))}}).catch(e=>{if(!controller.signal.aborted)setError(e.message)}).finally(()=>{if(!controller.signal.aborted)setLoading(false)})
   return()=>controller.abort()
  },[base,from,to,revision])
- const open=item=>{const value=item?{...item,...dateFields(item.startsAt,item.endsAt)}:blank(date);setDraft(value);setOriginal(value);setError('');setRemove(false)}
+ const open=(item,hour=null)=>{const value=item?{...item,...dateFields(item.startsAt,item.endsAt)}:blank(date,hour);setDraft(value);setOriginal(value);setError('');setRemove(false)}
  const close=()=>{setDraft(null);setOriginal(null);setRemove(false);setRevision(v=>v+1)}
  const save=async e=>{
   e.preventDefault();if(!canEdit||busy)return
@@ -94,7 +107,7 @@ export function CmsAgenda({site,canEdit}){
  {draft?<form className="cms-agenda-fields" onSubmit={save}>
  <h2>{draft.id?'Editar compromisso':'Novo compromisso'}</h2>
  <label>Título<input required maxLength={160} value={draft.title} disabled={!canEdit||busy} onChange={e=>setDraft({...draft,title:e.target.value})}/></label>
- <div className="cms-agenda-date-fields">{[['startDate','Data de início','DD/MM/AAAA'],['startTime','Hora de início','HH:mm'],['endDate','Data de fim','DD/MM/AAAA'],['endTime','Hora de fim','HH:mm']].map(([key,name,placeholder])=><label key={key}>{name}<input required inputMode="numeric" placeholder={placeholder} maxLength={key.endsWith('Date')?10:5} value={draft[key]} disabled={!canEdit||busy} onChange={e=>setDraft({...draft,[key]:e.target.value})}/><small>{placeholder}</small></label>)}</div>
+ <div className="cms-agenda-date-fields">{[['startDate','Data de início','DD/MM/AAAA'],['startTime','Hora de início','HH:mm'],['endDate','Data de fim','DD/MM/AAAA'],['endTime','Hora de fim','HH:mm']].map(([key,name,placeholder])=><label key={key}>{name}<input required inputMode="numeric" placeholder={placeholder} maxLength={key.endsWith('Date')?10:5} value={draft[key]} disabled={!canEdit||busy} onChange={e=>setDraft({...draft,[key]:maskDateTime(e.target.value,key.endsWith('Date'))})}/><small>{placeholder}</small></label>)}</div>
  <label>Anotações privadas<textarea maxLength={4000} value={draft.notes} disabled={!canEdit||busy} onChange={e=>setDraft({...draft,notes:e.target.value})}/></label>
  <label><input type="checkbox" checked={draft.cancelled} disabled={!canEdit||busy} onChange={e=>setDraft({...draft,cancelled:e.target.checked})}/> Cancelado (libera o horário)</label>
  <div className="cms-agenda-actions">{canEdit&&<button className="cms-primary-button" disabled={busy}>Salvar compromisso</button>}<button type="button" disabled={busy} onClick={()=>{if(!dirty||window.confirm('Descartar alterações?'))close()}}>Voltar</button>{canEdit&&draft.id&&<button type="button" disabled={busy} onClick={()=>setRemove(true)}>Excluir</button>}</div>
@@ -103,7 +116,7 @@ export function CmsAgenda({site,canEdit}){
  <div className="cms-agenda-controls"><div className="cms-agenda-view-switch" role="group" aria-label="Visualização da agenda">{VIEWS.map(([id,name])=><button type="button" key={id} aria-pressed={view===id} onClick={()=>setView(id)}>{name}</button>)}</div>{canEdit&&<button type="button" className="cms-primary-button" onClick={()=>open(null)}>＋ Novo compromisso</button>}</div>
  <div className="cms-agenda-nav"><button type="button" onClick={()=>setDate(d=>stepDate(d,view,-1))} aria-label="Período anterior">‹</button><h2 aria-live="polite">{heading}</h2><button type="button" onClick={()=>setDate(d=>stepDate(d,view,1))} aria-label="Próximo período">›</button><button type="button" onClick={()=>setDate(dayStart(new Date()))}>Hoje</button></div>
  {loading?<p role="status">Carregando agenda…</p>:error?<button type="button" onClick={()=>setRevision(v=>v+1)}>Tentar novamente</button>:<>
- {['month','week'].includes(view)?<CalendarGrid date={date} view={view} items={items} onOpen={open} onDay={openDay}/>:<div className={'cms-agenda-list is-'+view} aria-label={view==='day'?'Compromissos do dia':'Lista de compromissos'}>{items.length?items.map(item=><EventButton key={item.id} item={item} onOpen={open}/>):<p>Nenhum compromisso neste período.</p>}</div>}
+ {['month','week'].includes(view)?<CalendarGrid date={date} view={view} items={items} onOpen={open} onDay={openDay}/>:view==='day'?<DayTimeline date={date} items={items} onOpen={open} onCreate={hour=>open(null,hour)} canEdit={canEdit}/>:<div className="cms-agenda-list" aria-label="Lista de compromissos">{items.length?items.map(item=><EventButton key={item.id} item={item} onOpen={open}/>):<p>Nenhum compromisso neste período.</p>}</div>}
  {truncated&&<p role="status">Há mais de 500 compromissos no período. São exibidos os primeiros 500.</p>}
  </>}
  </>}</section>
