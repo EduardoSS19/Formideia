@@ -244,3 +244,13 @@ body:has(.visual-editor-ui) :is(.composer-hero,.composer-image)[data-visual-sect
 .visual-catalog-search-feedback{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0}
 .visual-editor-ui .visual-catalog-search-feedback button{min-height:36px;max-width:100%;white-space:normal;font-size:12px}
 .visual-catalog-search-feedback small{color:#c5d1c1;font-size:12px}
+
+.visual-editor-panel .visual-comparison-item{display:grid;gap:8px;min-width:0;padding:10px;border:1px solid #495346;border-radius:8px;margin:10px 0}
+.visual-comparison-item legend{font-size:12px;padding:0 5px;color:#c5d1c1}
+.visual-comparison-images{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.visual-comparison-images>div{display:grid;gap:5px;min-width:0}
+.visual-editor-ui .visual-comparison-pick{display:grid;gap:5px;width:100%;min-width:0;padding:6px;text-align:left;white-space:normal}
+.visual-comparison-pick img,.visual-comparison-placeholder{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:5px;background:#293328}
+.visual-comparison-placeholder{display:grid;place-items:center;font-size:24px}
+.visual-comparison-pick strong,.visual-comparison-pick small{overflow-wrap:anywhere}
+.visual-comparison-pick small{font-size:11px}
