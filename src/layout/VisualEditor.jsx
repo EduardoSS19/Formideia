@@ -49,6 +49,14 @@ export function VisualEditor({layout,focusedCanvas=false,contentMode='real',cata
  const active=sections.find(section=>section.id===selected)
  const activeIndex=page?.sections.findIndex(section=>section.id===active?.id)??-1
  useEffect(()=>setInspectorFaded(false),[selected,adding])
+ // This is UI state only, separate from the authorized draft-edit commands.
+ // Notify the parent even when this editor unmounts or the catalog is dismissed with Escape.
+ useEffect(()=>{
+  const notify=open=>window.parent.postMessage({type:'cms-section-catalog:visibility',open},window.location.origin)
+  notify(adding)
+  return()=>{if(adding)notify(false)}
+ },[adding])
+
  const modular=layout.page_schema?.engine==='modular'
  const hoveredSection=sections.find(section=>section.id===hovered)
  const focused=active||hoveredSection
