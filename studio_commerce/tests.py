@@ -40,3 +40,33 @@ class CommercialCatalogTests(TestCase):
         self.client.force_login(user)
         self.assertEqual(self.client.delete(detail).status_code,200)
         self.assertTrue(Work.objects.filter(pk=wa.pk).exists())
+
+
+    def test_filters_apply_before_pagination_and_preserve_scope(self):
+        from .models import Product
+        user=get_user_model().objects.create_user(username="catalog-filter-owner")
+        a=ArtistAccount.objects.create(name="A",slug="catalog-filter-a")
+        b=ArtistAccount.objects.create(name="B",slug="catalog-filter-b")
+        sa=ArtistProfile.objects.create(account=a,name="A")
+        sb=ArtistProfile.objects.create(account=b,name="B")
+        ArtistMembership.objects.create(account=a,user=user,role="owner")
+        ArtistMembership.objects.create(account=b,user=user,role="owner")
+        target=Product.objects.create(portfolio=sa,title="Gravura azul",description="Edição especial",kind="physical",stock=0)
+        Product.objects.create(portfolio=sa,title="Gravura verde",kind="physical",stock=3,active=False)
+        Product.objects.bulk_create([Product(portfolio=sa,title=f"Digital {i}",kind="digital") for i in range(35)])
+        Product.objects.create(portfolio=sb,title="Gravura secreta",kind="physical",stock=0)
+        self.client.force_login(user)
+        url=reverse("tenant-products",kwargs={"site_id":sa.pk})
+        def get(**params):
+            response=self.client.get(url,params)
+            self.assertEqual(response.status_code,200)
+            return response.json()
+        self.assertTrue(get()["hasMore"])
+        result=get(q="especial",kind="physical",status="sold-out")
+        self.assertEqual([x["id"] for x in result["results"]],[target.pk])
+        self.assertFalse(result["hasMore"])
+        self.assertEqual(len(get(status="inactive")["results"]),1)
+        self.assertEqual(len(get(kind="digital",offset=30)["results"]),5)
+        self.assertEqual(get(q="secreta")["results"],[])
+        self.assertEqual(self.client.get(url,{"kind":"unknown"}).status_code,400)
+        self.assertEqual(self.client.get(url,{"status":"unknown"}).status_code,400)
