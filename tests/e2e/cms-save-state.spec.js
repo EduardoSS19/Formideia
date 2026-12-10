@@ -2611,9 +2611,8 @@ test('biblioteca encontra antes/depois por apelido e aceita busca sem acentos',a
 
 
 test('CMS acessível: agenda mensal, semanal, diária e lista com CRUD em português',async({page})=>{
- const today=await page.evaluate(()=>new Intl.DateTimeFormat('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date()))
- const [day,month,year]=today.split('/').map(Number)
- const localISO=(hour)=>new Date(year,month-1,day,hour,0).toISOString()
+ const dates=await page.evaluate(()=>{const d=new Date();return {today:new Intl.DateTimeFormat('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'}).format(d),iso:[10,11,14].map(hour=>new Date(d.getFullYear(),d.getMonth(),d.getDate(),hour,0).toISOString())}})
+ const today=dates.today,localISO=hour=>dates.iso[[10,11,14].indexOf(hour)]
  let items=[{id:1,title:'Sessão sintética',startsAt:localISO(10),endsAt:localISO(11),notes:'',cancelled:false}],calls=[]
  await page.route('**/api/cms/sites/',route=>route.fulfill({json:{workspaceUserId:71,sites:[{id:21,name:'Alfa',account:'A',role:'owner',domains:[]}]}}))
  await page.route('**/api/cms/sites/21/overview/',route=>route.fulfill({json:{works:{total:0},permissions:{canEditWork:true}}}))
