@@ -1129,7 +1129,7 @@ export default function App() {
         {layout.page_schema.engine!=='modular'&&<FundoFantasma frames={conteudo.frames} />}
         {layout.page_schema.engine==='modular'&&['atmosphere','horizon'].includes(layout.page_schema.recipe)&&<FundoFantasma frames={conteudo.frames.length?conteudo.frames:(isLayoutPreview?(conteudo.categorias||[]).flatMap(c=>c.obras||[]).map(w=>w.imagem).filter(v=>typeof v==='string'&&v):[])}/>}
         <PageRenderer pages={layout.page_schema.pages} data={{...conteudo, sobre, layout}} preview={isLayoutPreview} renderCustomSection={(section,id)=><PortfolioCustomSections key={id} sections={[{...section,id}]} preview={isLayoutPreview} examples={conteudo.previewSectionExamples} contentMode={conteudo.previewContentMode}/>}/>
-        {visualEditing&&isLayoutPreview&&<VisualEditor layout={layout} focusedCanvas={visualFocus} contentMode={conteudo.previewContentMode} renderCatalogCustom={(section,id)=><PortfolioCustomSections sections={[{...section,id}]} preview examples={null} contentMode="real"/>}/>}
+        {visualEditing&&isLayoutPreview&&<VisualEditor layout={layout} focusedCanvas={visualFocus} contentMode={conteudo.previewContentMode} catalogTheme={layoutColors} renderCatalogCustom={(section,id)=><PortfolioCustomSections sections={[{...section,id}]} preview examples={null} contentMode="real"/>}/>}
       </div>
     )
   }
@@ -1179,7 +1179,7 @@ export default function App() {
       {isLayoutPreview && layout.show_references === false && <div id="Referências" className="layout-preview-hidden-anchor" aria-hidden="true" hidden style={{display:'none'}} />}
       {layout.show_contact !== false && <Contato endpoint={sobre.formulario} email={sobre.email} demoMode={isLayoutPreview} />}
       <Footer nome={sobre.nome} instagram={sobre.instagram} email={sobre.email} redes={conteudo.redes} />
-      {visualEditing&&isLayoutPreview&&<VisualEditor layout={layout} focusedCanvas={visualFocus} contentMode={conteudo.previewContentMode} renderCatalogCustom={(section,id)=><PortfolioCustomSections sections={[{...section,id}]} preview examples={null} contentMode="real"/>}/>}
+      {visualEditing&&isLayoutPreview&&<VisualEditor layout={layout} focusedCanvas={visualFocus} contentMode={conteudo.previewContentMode} catalogTheme={layoutColors} renderCatalogCustom={(section,id)=><PortfolioCustomSections sections={[{...section,id}]} preview examples={null} contentMode="real"/>}/>}
       <div className="controles-flutuantes" role="group" aria-label="Controles de visualização">
         {isLegacyLuliPortfolio && <button
           type="button"

@@ -18,7 +18,7 @@ const illustration=index=>{
 }
 const workExamples=['Forma e matéria','Entre espaços','Linhas do tempo','Estudo de luz'].map((titulo,i)=>({id:9000+i,titulo,imagem:illustration(i),descricao:'Uma composição que explora forma, ritmo e contraste.',fichaTecnica:{tecnica:'Projeto autoral',ano:'2026'}}))
 const itemExamples=['Primeiro projeto','Uma nova perspectiva','Detalhes que importam'].map((title,i)=>({title,description:'Uma breve descrição de exemplo para mostrar a composição.',image:illustration(i),image_url:illustration(i),period:'2026',price:'Sob consulta'}))
-function PreviewCard({type,variant,title,layout,modular,renderCustomSection}){
+function PreviewCard({type,variant,title,layout,theme,modular,renderCustomSection}){
  const host=useRef(null),[scale,setScale]=useState(.4)
  useEffect(()=>{const el=host.current;if(!el)return;const resize=()=>setScale(el.clientWidth/720);resize();const observer=new ResizeObserver(resize);observer.observe(el);return()=>observer.disconnect()},[])
  const custom=SECTION_TEMPLATES.find(item=>item.type===type)&&type!=='tattoo-flash'
@@ -27,10 +27,10 @@ function PreviewCard({type,variant,title,layout,modular,renderCustomSection}){
  const section=custom?{id,type:'custom',settings:{custom_section_id:id}}:{id,type,settings,items:itemExamples}
  const customSections=custom?[{id,type,title,intro:'Conteúdo de exemplo para visualizar a composição.',design:{layout:variant||SECTION_DESIGNS[type]?.[0]?.[0]||'cards',columns:'3',image_ratio:'landscape',density:'compact'},items:itemExamples}]:[]
  const data={layout:{...layout,custom_sections:customSections,page_schema:{version:1,...(modular?{engine:'modular'}:{}),pages:[{id:'catalog',slug:'catalog',title:'Exemplo',sections:[section]}]},show_bio:true,show_bio_image:true,show_contact:true,show_references:true},sobre:{nome:title,frase:'UM NOVO CAPÍTULO',bio:settings.body,foto:illustration(1),email:'contato@example.test'},categorias:[{chave:'catalog',titulo:'Projetos selecionados',obras:workExamples}],referencias:[],redes:[],frames:[],previewContentMode:'real'}
- return <div className="visual-catalog-preview" ref={host} aria-hidden="true" inert=""><div className="visual-catalog-preview-stage" style={{transform:'scale('+scale+')'}}><div className={'composer-site '+(modular?'modular-site ':'')+'spacing-compact width-standard mode-'+(variant||layout.presentation_mode)}><Section section={section} data={data} preview galleryMode={settings.gallery_mode||layout.presentation_mode||'grade'} onGalleryModeChange={()=>{}} renderCustomSection={renderCustomSection}/></div></div></div>
+ return <div className="visual-catalog-preview" ref={host} aria-hidden="true" inert="" style={theme}><div className="visual-catalog-preview-stage" style={{transform:'scale('+scale+')'}}><div className={'composer-site '+(modular?'modular-site ':'')+'spacing-compact width-standard mode-'+(variant||layout.presentation_mode)}><Section section={section} data={data} preview galleryMode={settings.gallery_mode||layout.presentation_mode||'grade'} onGalleryModeChange={()=>{}} renderCustomSection={renderCustomSection}/></div></div></div>
 }
 
-export function SectionCatalog({layout,modular,groups,group,onGroup,search,onSearch,sections,type,onType,variants,variant,onVariant,target,onCancel,onConfirm,renderCustomSection}){
+export function SectionCatalog({layout,theme,modular,groups,group,onGroup,search,onSearch,sections,type,onType,variants,variant,onVariant,target,onCancel,onConfirm,renderCustomSection}){
  const [limit,setLimit]=useState(9)
  const dialog=useRef(null),searchRef=useRef(null)
  useEffect(()=>setLimit(9),[type])
@@ -54,8 +54,8 @@ export function SectionCatalog({layout,modular,groups,group,onGroup,search,onSea
  <div className="visual-catalog-type-list">{sections.map(item=><button key={item.type} type="button" aria-pressed={item.type===type} onClick={()=>onType(item.type)}><span aria-hidden="true">▤</span>{item.title}</button>)}</div>
  </nav>
  <section className="visual-catalog-results" aria-label="Composições disponíveis"><header><div><h3>{selected?.title||'Nenhuma seção encontrada'}</h3><p>{selected?.description||'Escolha a composição que combina com o seu site.'}</p></div><small>{type?options.length+' opções':''}</small></header>
- {type&&<><div className="visual-catalog-grid" role="group" aria-label="Modelos de seção">{options.slice(0,limit).map(([id,label])=><div key={id} className={'visual-catalog-card'+((variant||'')===id?' selected':'')}><PreviewCard type={type} variant={id} title={selected?.title||label} layout={layout} modular={modular} renderCustomSection={renderCustomSection}/><button type="button" aria-pressed={(variant||'')===id} onClick={()=>onVariant(id)}><span>{label}</span><span aria-hidden="true">{variant===id?'✓':'＋'}</span></button></div>)}</div>{options.length>limit&&<button className="visual-catalog-more" type="button" onClick={()=>setLimit(value=>value+9)}>Ver mais composições</button>}</>}
+ {type&&<><div className="visual-catalog-grid" role="group" aria-label="Modelos de seção">{options.slice(0,limit).map(([id,label])=><div key={id} className={'visual-catalog-card'+((variant||'')===id?' selected':'')} onClick={()=>onVariant(id)}><PreviewCard type={type} variant={id} title={selected?.title||label} layout={layout} theme={theme} modular={modular} renderCustomSection={renderCustomSection}/><button type="button" aria-pressed={(variant||'')===id} onClick={()=>onVariant(id)}><span>{label}</span><span aria-hidden="true">{variant===id?'✓':'＋'}</span></button></div>)}</div>{options.length>limit&&<button className="visual-catalog-more" type="button" onClick={()=>setLimit(value=>value+9)}>Ver mais composições</button>}</>}
  </section></div>
- <footer className="visual-catalog-footer"><small>Prévia ilustrativa com conteúdo de exemplo. Seu conteúdo não é alterado.</small><div><button type="button" onClick={onCancel}>Voltar à edição</button><button type="button" className="visual-catalog-confirm" disabled={!type} onClick={()=>{if(variants.length&&!variants.some(([id])=>id===variant)){/* Explicit default remains the model's inherited settings. */}onConfirm()}}>Adicionar ao rascunho</button></div></footer>
+ <footer className="visual-catalog-footer"><small>Prévia ilustrativa com conteúdo de exemplo. Seu conteúdo não é alterado.</small><div><button type="button" onClick={onCancel}>Voltar à edição</button><button type="button" className="visual-catalog-confirm" disabled={!type} onClick={onConfirm}>Adicionar ao rascunho</button></div></footer>
  </div>
 }
