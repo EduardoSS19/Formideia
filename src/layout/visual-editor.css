@@ -240,3 +240,7 @@
 .visual-editor-ui .visual-catalog-groups button[aria-pressed=true],.visual-editor-ui .visual-catalog-types button[aria-pressed=true]{background:#394a32;color:#f3f8ec;border-color:#b5d897}
 body:has(.visual-editor-ui) :is(.composer-hero,.composer-image)[data-visual-section] img{cursor:pointer}
 @media(max-width:760px){.visual-catalog-nav{display:flex;max-height:26dvh;overflow-y:auto;padding:8px 12px}.visual-catalog-groups{display:flex;flex-wrap:wrap;gap:5px}.visual-editor-ui .visual-catalog-groups button{flex:1 1 110px;font-size:11px;min-height:34px;padding:5px 8px}.visual-catalog-groups button>span:last-child{display:none}.visual-catalog-types{gap:5px;padding-bottom:10px;margin-bottom:10px}.visual-editor-ui .visual-catalog-types button{font-size:12px;min-height:38px;padding:6px 9px}}
+
+.visual-catalog-search-feedback{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0}
+.visual-editor-ui .visual-catalog-search-feedback button{min-height:36px;max-width:100%;white-space:normal;font-size:12px}
+.visual-catalog-search-feedback small{color:#c5d1c1;font-size:12px}
