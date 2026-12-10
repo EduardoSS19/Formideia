@@ -1470,3 +1470,9 @@
 
 /* The catalog is modal inside the iframe; suspend the parent overlay until it closes. */
 .cms-layout-page .cms-layout-canvas-toolbar[data-section-library-open=true]{display:none!important;pointer-events:none!important}
+
+/* Do not inherit public-site nav geometry in the workspace rail. */
+.cms-layout-page .cms-layout-workspace-nav{box-sizing:border-box;min-width:0;max-width:100%;margin-inline:0}
+.cms-layout-page .cms-layout-workspace-nav:not(.cms-focus-rail){overflow-x:auto;overscroll-behavior:contain}
+.cms-layout-page .cms-layout-workspace-nav:not(.cms-focus-rail)>button{min-width:0;box-sizing:border-box}
+@media(max-width:900px){.cms-layout-page .cms-layout-workspace{min-width:0;max-width:100%;overflow-x:hidden}}
