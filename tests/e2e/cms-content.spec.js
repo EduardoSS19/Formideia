@@ -140,3 +140,35 @@ test('biblioteca central lista e transfere mídias entre obras', async ({ page }
   await expect(page.getByRole('status').filter({ hasText: 'Mídia transferida para "Obra destino"' })).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: 'Carregando biblioteca de mídias' })).toHaveCount(0)
 })
+
+
+test('catálogo pesquisa e filtra no servidor e mantém acesso à edição',async({page})=>{
+ const products=[{id:1,title:'Gravura azul',description:'Edição especial',kind:'physical',priceCents:15000,stock:0,active:true,workId:null},{id:2,title:'Ensaio',description:'Fotografia',kind:'service',priceCents:20000,stock:null,active:false,workId:null}]
+ let requested=[]
+ await page.route('**/api/cms/sites/',route=>route.fulfill({json:{workspaceUserId:71,sites:[{id:21,name:'Alfa',account:'A',role:'owner',domains:[]}]}}))
+ await page.route('**/api/cms/sites/21/overview/',route=>route.fulfill({json:{works:{total:0},permissions:{canEditWork:true}}}))
+ await page.route('**/api/cms/sites/21/works/?*',route=>route.fulfill({json:{results:[]}}))
+ await page.route('**/api/cms/sites/21/products/?*',route=>{
+  const p=new URL(route.request().url()).searchParams,q=p.get('q')||'',kind=p.get('kind'),status=p.get('status')
+  requested.push(Object.fromEntries(p))
+  return route.fulfill({json:{results:products.filter(row=>(row.title+' '+row.description).toLowerCase().includes(q.toLowerCase())&&(kind==='all'||kind===row.kind)&&(status==='all'||status==='active'&&row.active||status==='inactive'&&!row.active||status==='sold-out'&&row.stock===0)),hasMore:false}})
+ })
+ await page.setViewportSize({width:390,height:844})
+ await page.goto('/painel/?workspace=sites&site=21&view=catalog')
+ const catalog=page.locator('.cms-commercial')
+ await expect(catalog.locator('.cms-commercial-card')).toHaveCount(2)
+ await catalog.getByRole('searchbox',{name:'Buscar no catálogo'}).fill('especial')
+ await expect(catalog.locator('.cms-commercial-card')).toHaveCount(1)
+ await catalog.getByLabel('Tipo de item').selectOption('physical')
+ await catalog.getByLabel('Situação').selectOption('sold-out')
+ await expect.poll(()=>requested.at(-1)).toMatchObject({q:'especial',kind:'physical',status:'sold-out',offset:'0'})
+ await expect(catalog.locator('.cms-commercial-card')).toContainText('Sem estoque')
+ await catalog.getByRole('button',{name:/Gravura azul/}).click()
+ await expect(catalog.getByLabel('Título',{exact:true})).toHaveValue('Gravura azul')
+ await catalog.getByRole('button',{name:'Voltar',exact:true}).click()
+ await catalog.getByRole('searchbox',{name:'Buscar no catálogo'}).fill('inexistente')
+ await expect(catalog.getByText('Nenhum item corresponde aos filtros.')).toBeVisible()
+ await catalog.getByRole('button',{name:'Limpar filtros'}).click()
+ await expect(catalog.locator('.cms-commercial-card')).toHaveCount(2)
+ await expect.poll(()=>catalog.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1)
+})

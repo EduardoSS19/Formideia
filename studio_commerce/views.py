@@ -2,6 +2,7 @@ import json
 
 from django.core.exceptions import RequestDataTooBig
 from django.db import transaction
+from django.db.models import Q
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_http_methods
@@ -52,6 +53,19 @@ def products(request, profile, can_change):
             offset=max(0,min(100000,int(request.GET.get("offset","0"))))
         except ValueError:
             return JsonResponse({"error":"invalid_offset"},status=400)
+        query=request.GET.get("q","").strip()[:160]
+        kind=request.GET.get("kind","all")
+        status=request.GET.get("status","all")
+        if kind not in ("all","physical","digital","service") or status not in ("all","active","inactive","sold-out"):
+            return JsonResponse({"error":"invalid_filter"},status=400)
+        if query:
+            scope=scope.filter(Q(title__icontains=query)|Q(description__icontains=query))
+        if kind!="all":
+            scope=scope.filter(kind=kind)
+        if status in ("active","inactive"):
+            scope=scope.filter(active=status=="active")
+        elif status=="sold-out":
+            scope=scope.filter(kind="physical",stock=0)
         result=list(scope[offset:offset+31])
         return JsonResponse({"results":[row(item,profile) for item in result[:30]],"hasMore":len(result)>30})
     data=clean(request,profile)

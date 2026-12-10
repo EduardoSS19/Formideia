@@ -48,7 +48,7 @@ jobs:
             backend:
               - 'portfolio/**/*.py'
               - 'tenancy/**/*.py'
-              - 'studio_catalog/**/*.py'
+              - 'studio_*/**/*.py'
               - 'config/**/*.py'
               - 'manage.py'
               - 'requirements*.txt'
