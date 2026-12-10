@@ -119,7 +119,7 @@ function Field({ field, value, categories, onChange, readOnly = false }) {
   )
 }
 
-export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSave, onUploadCover, onLoadGallery, onUploadGalleryImage, onReplaceGalleryImage, onDeleteGalleryImage, onReorderGalleryImages, onLoadVideos, onAddVideo, onUpdateVideo, onDeleteVideo, onReorderVideos, onPreview, onPublish, onDelete, canDelete = false, mediaEnabled = true, mediaMaxBytes = 15 * 1024 * 1024, galleryBase = '/api/cms/works/', coverEditor = null, coverSaving = false, draftCoverPending = false, onCreateCategory, publicationQueueEnabled = false, readOnly = false }) {
+export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSave, onUploadCover, onLoadGallery, onUploadGalleryImage, onReplaceGalleryImage, onDeleteGalleryImage, onReorderGalleryImages, onLoadVideos, onAddVideo, onUpdateVideo, onDeleteVideo, onReorderVideos, onPreview, onPublish, onDelete, canDelete = false, mediaEnabled = true, mediaMaxBytes = 15 * 1024 * 1024, galleryBase = '/api/cms/works/', coverEditor = null, coverSaving = false, draftCoverPending = false, onCreateCategory, publicationQueueEnabled = false, automaticLiveUpdates = false, readOnly = false }) {
   const { confirm, dialogNode } = useCmsConfirm()
   const {site}=useCmsSite()
   const [certificateOpen,setCertificateOpen]=useState(false)
@@ -485,14 +485,14 @@ export function CmsWorkEditor({ work, categories, isNew = false, onCancel, onSav
         <div>
           <p className="cms-eyebrow">{isNew ? 'NOVA OBRA' : 'EDIÇÃO DE OBRA · #' + work.id}</p>
           <h1>{work.title || (isNew ? 'Nova obra' : 'Obra')}<span>.</span></h1>
-          <p>Edite os dados da obra. Salvar não altera sua publicação; a prévia mostra a última versão salva.</p>
+          <p>{automaticLiveUpdates ? (work.published ? 'Alterações salvas na ficha e nas mídias atualizam a obra no ar automaticamente, sem republicar.' : 'Salve sua obra como rascunho e publique quando estiver pronta. Salvar não publica o rascunho.') : 'Edite os dados da obra. Salvar não altera sua publicação; a prévia mostra a última versão salva.'}</p>
         </div>
         <div className="cms-editor-heading-actions">
           {!isNew && work.id && (canDelete || mediaEnabled && galleryBase === '/api/cms/works/') && !readOnly && <button className="cms-editor-cancel" type="button" onClick={deleteWork} disabled={saving || !canDelete} title={!canDelete ? 'Sua conta não tem permissão para excluir obras. Solicite a permissão Excluir obra no Django Admin.' : 'Excluir definitivamente esta obra e seus arquivos vinculados.'}>Excluir obra</button>}
           {!isNew && work.id && onPreview && <button className="cms-cover-upload" type="button" onClick={previewWork} disabled={dirty} title={dirty ? 'Salve as alterações antes de abrir a prévia.' : 'Abrir uma prévia privada desta obra.'}>{dirty ? 'Salve para prévia' : 'Visualizar prévia ↗'}</button>}
           {!isNew && work.id && !readOnly && <button className="cms-cover-upload" type="button" onClick={()=>togglePublication()} disabled={publishing || dirty || coverSaving || saving || categoryBusy || publicationPending}>{publishing ? 'Atualizando…' : publicationPending ? 'Publicação em andamento…' : work.published ? 'Despublicar obra' : 'Publicar obra'}</button>}
           {publicationQueueEnabled&&work.published&&!readOnly&&<button type="button" className="cms-cover-upload" disabled={publishing||dirty||coverSaving||saving||categoryBusy||publicationPending} onClick={()=>togglePublication(true)}>Atualizar publicação</button>}
-          <div className={'cms-publication-state ' + (work.published ? 'published' : 'draft')} role="status" aria-live="polite"><span className="cms-publication-state-dot" /><span><strong>{work.published ? 'No ar' : 'Rascunho'}</strong><small>{work.published ? 'Esta obra está visível para visitantes no portfólio público.' : 'Esta obra não aparece no portfólio público até ser publicada.'}</small></span></div>
+          <div className={'cms-publication-state ' + (work.published ? 'published' : 'draft')} role="status" aria-live="polite"><span className="cms-publication-state-dot" /><span><strong>{work.published ? 'No ar' : 'Rascunho'}</strong><small>{work.published ? (automaticLiveUpdates ? 'As alterações salvas ficam disponíveis no site quando a categoria está publicada.' : 'Esta obra está visível para visitantes no portfólio público.') : 'Esta obra não aparece no portfólio público até ser publicada.'}</small></span></div>
         </div>
       </header>
       {dirty && <div className="cms-save-state pending" role="status" aria-live="polite"><span className="cms-save-state-dot" />Alterações não salvas. Salve a ficha para atualizar a prévia e manter tudo no portfólio.</div>}

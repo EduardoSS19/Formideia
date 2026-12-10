@@ -2382,6 +2382,17 @@ test('dossiê seleciona e ordena trabalhos do site sem publicar ou consultar o l
 
 
 test('aplicativos personalizados persistem por usuário e site sem alterar conteúdo',async({page})=>{
+ const persisted=new Map(), preferenceWrites=[]
+ await page.route('**/api/cms/sites/*/preferences/',route=>{
+  const siteId=new URL(route.request().url()).pathname.split('/').filter(Boolean).at(-2)
+  if(route.request().method()==='PUT'){
+   const value=route.request().postDataJSON()
+   persisted.set(siteId,value);preferenceWrites.push(siteId)
+   return route.fulfill({json:{selection:value}})
+  }
+  if(route.request().method()==='GET')return route.fulfill({json:{selection:persisted.get(siteId)||null}})
+  return route.fulfill({status:405,json:{error:'invalid_method'}})
+ })
  await page.route('**/api/cms/sites/',route=>route.fulfill({json:{workspaceUserId:71,sites:[{id:21,name:'Site Alfa',account:'Conta A',role:'owner',domains:[]},{id:22,name:'Site Beta',account:'Conta A',role:'owner',domains:[]}]}}))
  await page.route('**/api/cms/sites/*/overview/',route=>route.fulfill({json:{works:{total:2,published:1,drafts:1},permissions:{canEditLayout:true,canCreateWork:true,mediaLibraryEnabled:true}}}))
  await page.goto('/painel/?workspace=sites&site=21')
@@ -2397,6 +2408,10 @@ test('aplicativos personalizados persistem por usuário e site sem alterar conte
  await page.goto('/painel/?workspace=sites&site=22')
  await expect(page.getByRole('heading',{name:'O que você faz?'})).toBeVisible()
  await expect(page.getByRole('navigation',{name:'Ferramentas do site'}).getByRole('link',{name:'Biblioteca'})).toBeVisible()
+ expect(preferenceWrites).toEqual(['21'])
+ expect(persisted.get('21').profile).toBe('service')
+ expect(persisted.get('21').enabled).not.toContain('portfolio')
+ expect(persisted.has('22')).toBe(false)
 })
 
 
