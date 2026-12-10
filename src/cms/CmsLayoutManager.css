@@ -1467,3 +1467,6 @@
 /* Anchor scaled device frames to their stage, not the unscaled flex box. */
 .cms-layout-inline-preview .cms-layout-preview-stage-inline{position:relative;display:block;overflow:hidden!important;min-height:0!important}
 .cms-layout-inline-preview .cms-layout-preview-stage-inline>iframe{position:absolute!important;inset:0 auto auto 0!important;margin:0!important;max-width:none!important;max-height:none!important;transform-origin:top left!important}
+
+/* The catalog is modal inside the iframe; suspend the parent overlay until it closes. */
+.cms-layout-page .cms-layout-canvas-toolbar[data-section-library-open=true]{display:none!important;pointer-events:none!important}
