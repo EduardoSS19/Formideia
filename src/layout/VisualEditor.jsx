@@ -16,7 +16,7 @@ const legacyTargets=[
  {id:'references',type:'references',selector:'#Referências'},
  {id:'contact',type:'contact',selector:'#Contato'},
 ]
-const LIBRARY_GROUPS=[['all','Todas',[]],['intro','Apresentação e conteúdo',['hero','about','rich-text','image','articles','press','resources','link-hub']],['business','Produtos e serviços',['service-list','services','pricing','features','menu','programs','roadmap']],['work','Projetos e galerias',['gallery','featured-work','process','tattoo-flash','healed-work','comparison']],['trust','Confiança e trajetória',['references','credentials','exhibitions','testimonials','faq','client-stories','partners','milestones','impact','recognition']],['contact','Contato e conversão',['contact','cta','tattoo-booking','footer','locations']],['people','Equipe e eventos',['team','studio-team','events','guest-spots','opportunities']]]
+const LIBRARY_GROUPS=[['all','Todas',[]],['intro','Texto e apresentação',['hero','about','rich-text','articles','press','resources','link-hub']],['media','Imagens e galerias',['image','gallery','featured-work','tattoo-flash','healed-work','comparison']],['business','Produtos e serviços',['service-list','services','pricing','features','menu','programs','roadmap']],['work','Projetos e processos',['process']],['trust','Confiança e trajetória',['references','credentials','exhibitions','testimonials','faq','client-stories','partners','milestones','impact','recognition']],['contact','Contato e conversão',['contact','cta','tattoo-booking','footer','locations']],['people','Equipe e eventos',['team','studio-team','events','guest-spots','opportunities']]]
 const titleFor=section=>section?.settings?.title||VISUAL_SECTION_TYPES[section?.type]||'Navegação'
 const targetFor=section=>section?.selector?document.querySelector(section.selector):document.getElementById(section?.id)
 const contentFieldFor=(target,root,section)=>{
@@ -86,7 +86,7 @@ export function VisualEditor({layout,focusedCanvas=false,contentMode='real',cata
  const availableSections=[...Object.entries(VISUAL_SECTION_TYPES).filter(([type])=>type!=='custom'&&(modular||type!=='footer')).map(([type,title])=>({type,title,description:SITE_BLOCKS[type]?.description||''})),...SECTION_TEMPLATES.filter(item=>item.type!=='tattoo-flash').map(item=>({type:item.type,title:item.title,description:item.intro}))].filter(item=>(libraryGroup==='all'||LIBRARY_GROUPS.find(([id])=>id===libraryGroup)?.[2].includes(item.type))&&[item.title,item.description].join(' ').toLocaleLowerCase().includes(sectionSearch.toLocaleLowerCase()))
  const libraryType=availableSections.some(item=>item.type===newType)?newType:availableSections[0]?.type||''
  const libraryVariants=catalogVariants(libraryType,modular)
- const openLibrary=(target=null)=>{setInsertTarget(target);setAdding(true);setCatalogExamples(true);setSectionSearch('');setLibraryGroup('all');setNewVariant('');if(target){setRemoveConfirm(null)}send('canvas-select')}
+ const openLibrary=(target=null)=>{setInsertTarget(target);setAdding(true);setCatalogExamples(true);setSectionSearch('');setLibraryGroup('intro');setNewType('rich-text');setNewVariant('');if(target){setRemoveConfirm(null)}send('canvas-select')}
  useEffect(()=>{
   if(!page||page.sections.length>=40){setInsertionPoints([]);return}
   let frame=0
@@ -218,6 +218,14 @@ export function VisualEditor({layout,focusedCanvas=false,contentMode='real',cata
     const field=actionLink.dataset.visualField
     if(hit&&['cta_label','booking_url','map_url'].includes(field)&&SECTION_CONTENT_FIELDS[hit.type]?.includes(field)){
      event.preventDefault();setSelectedField(field);setSelected(hit.id);setAdding(false);setRemoveConfirm(null);send('canvas-select');return
+    }
+   }
+   const image=target.closest('img')
+   if(image&&modular&&contentMode!=='example'&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){
+    const section=page?.sections.find(item=>['hero','image'].includes(item.type)&&targetFor(item)?.contains(image))
+    if(section){
+     event.preventDefault();setSelectedField('image_url');setSelected(section.id);setAdding(false);setRemoveConfirm(null)
+     send('canvas-select');send('choose-image',{pageId:page.id,sectionId:section.id});return
     }
    }
    if(target.closest('a,button,input,textarea,select,label,video,audio,iframe,[contenteditable],[role="button"],[role="link"]'))return
