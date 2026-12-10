@@ -154,3 +154,9 @@
 .visual-thumb-copy{display:grid;gap:4px;align-content:center}.visual-thumb-copy i{height:3px;border-radius:1px;background:currentColor;opacity:.6}.visual-thumb-copy i:first-child{height:7px;width:80%;opacity:.9}.visual-thumb-copy i:last-child{width:65%}
 .visual-thumb-grid{display:none;gap:4px;grid-template-columns:repeat(3,1fr)}.thumb-gallery,.thumb-cards{grid-template-columns:1fr}.thumb-gallery .visual-thumb-media,.thumb-cards .visual-thumb-media{display:none}.thumb-gallery .visual-thumb-grid,.thumb-cards .visual-thumb-grid{display:grid}.thumb-cards .visual-thumb-grid i{min-height:16px}.thumb-image{grid-template-columns:1fr}.thumb-image .visual-thumb-media{min-height:36px}.thumb-image .visual-thumb-copy{display:none}.thumb-text{grid-template-columns:1fr;padding-inline:18px}.thumb-text .visual-thumb-media{display:none}
 @media(max-width:600px){.visual-editor-ui .visual-editor-panel[data-library-open=true]{width:calc(100% - 16px);max-height:min(75dvh,calc(100dvh - 100px))}.visual-section-card-grid{max-height:32dvh;gap:7px}}
+
+/* Independent resize handles for modular sections, never part of the public site. */
+.visual-editor-ui .visual-editor-outline :is(.visual-resize-width,.visual-resize-height){position:absolute;pointer-events:auto;touch-action:none;user-select:none;display:grid;place-items:center;padding:0;width:28px;height:28px;min-width:28px;min-height:28px;border:1px solid #15291c;border-radius:6px;background:#b5d897;color:#15291c;font-weight:800;z-index:2}
+.visual-editor-ui .visual-resize-width{right:0;top:50%;transform:translate(40%,-50%);cursor:ew-resize}
+.visual-editor-ui .visual-resize-height{bottom:0;left:50%;transform:translate(-50%,40%);cursor:ns-resize}
+@media(max-width:760px){.visual-editor-ui .visual-editor-outline :is(.visual-resize-width,.visual-resize-height){display:none}}

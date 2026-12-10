@@ -6,7 +6,7 @@ PAGE_SECTION_TYPES = SITE_BLOCK_TYPES | {"hero", "about", "gallery", "featured-w
 MODULAR_HERO_VARIANTS = {"atlas","console","market","newspaper","orbit","projection","blueprint","pathway","stage","masthead","split-media","chapter","image-cover","minimal","catalog","poster","profile","service","storefront","product","mission"}
 MODULAR_GALLERY_MODES = {"editorial","lista","grade","carousel","immersive","masonry","filmstrip","timeline","stack","spotlight","brutalist","museum","cinematic","swiss","tattoo-book","contact-sheet","accordion-gallery","diptych","curtain-reveal","page-turn","scroll-layers","polaroid","coverflow","reel","shelf"}
 ADAPTIVE_LAYOUTS = {"about": ["image-left","image-right","stacked","profile","story","mission"],"contact": ["links","stacked","split","quote","location","booking"],"references": ["list","cards","timeline","quotes"],"footer": ["minimal","center","editorial","columns","commercial"],"rich-text": ["editorial","manifesto","columns"],"featured-work": ["cover","split"],"image": ["plain","framed"]}
-PAGE_SETTING_LIMITS = {"email":254,"phone":80,"address":500,"hours":300,"booking_url":500,"map_url":500,"mobile_align":20,"mobile_spacing":20,"variant":30,"background_style":20,"gallery_mode":30,"gallery_columns":5,"title":180,"eyebrow":100,"body":5000,"align":20,"width":20,"position":20,"spacing":20,"artwork_ratio":20,"artwork_fit":20,"layout":30,"category_key":50,"work_title":150,"show_description":None,"show_image":None,"show_bio":None,"cta_label":80,"cta_url":500,"image_url":500,"alt":180,"caption":300,"ratio":20,"custom_section_id":48}
+PAGE_SETTING_LIMITS = {"width_percent":3,"min_height":4,"email":254,"phone":80,"address":500,"hours":300,"booking_url":500,"map_url":500,"mobile_align":20,"mobile_spacing":20,"variant":30,"background_style":20,"gallery_mode":30,"gallery_columns":5,"title":180,"eyebrow":100,"body":5000,"align":20,"width":20,"position":20,"spacing":20,"artwork_ratio":20,"artwork_fit":20,"layout":30,"category_key":50,"work_title":150,"show_description":None,"show_image":None,"show_bio":None,"cta_label":80,"cta_url":500,"image_url":500,"alt":180,"caption":300,"ratio":20,"custom_section_id":48}
 PAGE_ITEM_FIELDS = {
     "tattoo-flash": {"size":80,"placement":120,"price":100,"status":120},
     "references": {"period":100,"venue":180,"location":180},
@@ -116,6 +116,12 @@ def normalize_page_schema(value):
                     continue
                 if key == "width" and candidate not in PAGE_WIDTHS:
                     continue
+                if key in {"width_percent", "min_height"}:
+                    if not re.fullmatch(r"[1-9][0-9]{1,3}", candidate):
+                        continue
+                    number = int(candidate)
+                    if not ((35 <= number <= 100) if key == "width_percent" else (120 <= number <= 1600)):
+                        continue
                 if key == "position" and candidate not in PAGE_ALIGNMENTS:
                     continue
                 if key == "artwork_ratio" and candidate not in {"auto","landscape","square","portrait","panorama"}:

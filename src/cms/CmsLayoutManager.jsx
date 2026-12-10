@@ -960,6 +960,17 @@ export function CmsLayoutManager({initialWorkspace='models'}){
         const clean=cleanContentField(section.type,name,value);if(clean===null)return
         setSettings(current=>({...current,page_schema:{...current.page_schema,pages:current.page_schema.pages.map(p=>p.id!==pageId?p:{...p,sections:p.sections.map(s=>s.id!==sectionId?s:{...s,settings:{...s.settings,[name]:clean}})})}}));return
       }
+      if(action==='resize-section'&&section&&settings.page_schema?.engine==='modular'){
+        const isReset=name==='reset'&&value===''
+        if(!isReset&&(!['width_percent','min_height'].includes(name)||typeof value!=='string'||!/^[1-9][0-9]{1,3}$/.test(value)||(name==='width_percent'?(Number(value)<35||Number(value)>100):(Number(value)<120||Number(value)>1600))))return
+        setSettings(current=>({...current,page_schema:{...current.page_schema,pages:current.page_schema.pages.map(p=>p.id!==pageId?p:{...p,sections:p.sections.map(s=>{
+          if(s.id!==sectionId)return s
+          const next={...s.settings}
+          if(isReset){delete next.width_percent;delete next.min_height}else next[name]=value
+          return {...s,settings:next}
+        })})}}))
+        closeOptionPreview();return
+      }
       if(action==='section'&&section){
         setSettings(current=>({...current,page_schema:patchSectionDesign(current.page_schema,pageId,sectionId,name,value)}))
         closeOptionPreview();return
