@@ -6,6 +6,7 @@ from .tenant_content import legacy_cms_allowed
 from tenancy.views import site_registry
 from studio_exhibitions.views import exhibitions, exhibition_detail
 from studio_projects.views import projects, project_detail
+from studio_workspace.views import workspace_preferences
 from studio_forms.views import forms_list, form_detail
 from studio_contracts.views import contracts, contract_detail
 from tenancy.work_import_api import import_works
@@ -62,6 +63,7 @@ urlpatterns = [
     path("cms/sites/<int:site_id>/projects/", projects, name="tenant-projects"),
     path("cms/sites/<int:site_id>/projects/<int:project_id>/", project_detail, name="tenant-project-detail"),
     path("cms/sites/<int:site_id>/overview/", site_overview, name="tenant-overview"),
+    path("cms/sites/<int:site_id>/preferences/", workspace_preferences, name="tenant-workspace-preferences"),
     path("cms/sites/<int:site_id>/analytics/", site_analytics, name="tenant-analytics"),
     path("cms/sites/<int:site_id>/content/", site_content, name="tenant-content"),
     path("cms/sites/<int:site_id>/content/<str:content_type>/<int:item_id>/", site_content_detail, name="tenant-content-detail"),
