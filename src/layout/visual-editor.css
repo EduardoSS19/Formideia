@@ -160,3 +160,13 @@
 .visual-editor-ui .visual-resize-width{right:0;top:50%;transform:translate(40%,-50%);cursor:ew-resize}
 .visual-editor-ui .visual-resize-height{bottom:0;left:50%;transform:translate(-50%,40%);cursor:ns-resize}
 @media(max-width:760px){.visual-editor-ui .visual-editor-outline :is(.visual-resize-width,.visual-resize-height){display:none}}
+
+/* The inspector used to intercept real pointer events on the right edge.
+   Raise only the selected outline, not the hover outline or library controls.
+   Keep handles fully inside the visible iframe, even when the section is clipped. */
+@media(min-width:761px){
+ .visual-editor-ui .visual-editor-outline.is-selected:not(.is-library-open){z-index:4}
+ .visual-editor-ui .visual-editor-outline.is-library-open :is(.visual-resize-width,.visual-resize-height){display:none}
+ .visual-editor-ui .visual-editor-outline .visual-resize-width{right:3px;top:50%;transform:translateY(-50%)}
+ .visual-editor-ui .visual-editor-outline .visual-resize-height{top:auto;right:auto;bottom:3px;left:50%;transform:translateX(-50%)}
+}
