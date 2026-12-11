@@ -70,6 +70,30 @@ function ComparisonInspector({section,command}){
  <button type="button" disabled={items.length>=20} onClick={()=>{setRemoveIndex(null);command('comparison-add')}}>＋ Adicionar comparação</button>
  </details>
 }
+function SectionItemsInspector({section,kind,command}){
+ const items=section?.items||[]
+ if(!items.length)return null
+ const field=kind==='page'?'image_url':'image'
+ return <details className="visual-option-group visual-items-group" open>
+  <summary>Imagens desta coleção<small>{items.length}</small></summary>
+  <p>Troque ou reordene as imagens sem alterar os textos nem as outras peças.</p>
+  <ol className="visual-item-list">
+   {items.map((item,index)=>{
+    const url=item[field]||(field==='image'?item.image_url:'')||''
+    const name=item.title||'Item '+(index+1)
+    return <li className="visual-item-row" key={name+index}>
+     <span className="visual-item-thumb">{url?<img src={url} alt="" loading="lazy"/>:<span aria-hidden="true">＋</span>}</span>
+     <span className="visual-item-copy"><strong>{name}</strong><small>{url?'Imagem definida':'Sem imagem'}</small></span>
+     <span className="visual-item-actions">
+      <button type="button" aria-label={(url?'Trocar':'Escolher')+' imagem de '+name} onClick={()=>command('choose-image',{itemIndex:index,itemField:field,itemTitle:item.title||'',currentUrl:url})}>{url?'Trocar':'Escolher'}</button>
+      <button type="button" aria-label={'Mover '+name+' para cima'} title="Mover para cima" disabled={index===0} onClick={()=>command('item-move',{itemIndex:index,value:-1})}>↑</button>
+      <button type="button" aria-label={'Mover '+name+' para baixo'} title="Mover para baixo" disabled={index===items.length-1} onClick={()=>command('item-move',{itemIndex:index,value:1})}>↓</button>
+     </span>
+    </li>
+   })}
+  </ol>
+ </details>
+}
 export function VisualEditor({layout,focusedCanvas=false,contentMode='real',catalogTheme,catalogData,renderCatalogCustom}){
  const slug=window.location.pathname.replace(/^\/+|\/+$/g,'')||'inicio'
  const previewPageId=new URLSearchParams(window.location.search).get('layout_preview_page')
@@ -240,10 +264,18 @@ export function VisualEditor({layout,focusedCanvas=false,contentMode='real',cata
    }
    const image=target.closest('img')
    if(image&&modular&&contentMode!=='example'&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){
+    const itemNode=image.closest('[data-visual-item]')
+    if(itemNode&&image.dataset.visualItemField){
+     const itemSection=page?.sections.find(item=>(item.type==='custom'||item.type==='tattoo-flash'||item.type==='references')&&targetFor(item)?.contains(itemNode))
+     if(itemSection){
+      event.preventDefault();setSelectedField(null);setSelected(itemSection.id);setAdding(false);setRemoveConfirm(null)
+      send('canvas-select');send('choose-image',{pageId:page.id,sectionId:itemSection.id,itemIndex:Number(itemNode.dataset.visualItem),itemField:image.dataset.visualItemField,currentUrl:image.currentSrc||image.src,itemTitle:itemNode.dataset.visualItemTitle||''});return
+     }
+    }
     const section=page?.sections.find(item=>['hero','image'].includes(item.type)&&targetFor(item)?.contains(image))
     if(section){
      event.preventDefault();setSelectedField('image_url');setSelected(section.id);setAdding(false);setRemoveConfirm(null)
-     send('canvas-select');send('choose-image',{pageId:page.id,sectionId:section.id});return
+     send('canvas-select');send('choose-image',{pageId:page.id,sectionId:section.id,currentUrl:image.currentSrc||image.src,imageTitle:image.alt||''});return
     }
    }
    if(target.closest('a,button,input,textarea,select,label,video,audio,iframe,[contenteditable],[role="button"],[role="link"]'))return
@@ -316,6 +348,8 @@ export function VisualEditor({layout,focusedCanvas=false,contentMode='real',cata
    <button type="button" disabled={page.sections.length>=40} onClick={()=>{if(adding){setAdding(false);setInsertTarget(null)}else openLibrary()}}>＋ Adicionar seção</button>
    </div></details>}
    {modular&&contentMode!=='example'&&custom?.type==='comparison'&&<ComparisonInspector key={custom.id} section={custom} command={sectionCommand}/>}
+   {modular&&contentMode!=='example'&&custom&&custom.type!=='comparison'&&custom.items?.length>0&&<SectionItemsInspector key={custom.id} section={custom} kind="custom" command={sectionCommand}/>}
+   {modular&&contentMode!=='example'&&active?.type==='tattoo-flash'&&active.items?.length>0&&<SectionItemsInspector key={active.id} section={active} kind="page" command={sectionCommand}/>}
    {modular&&contentMode!=='example'&&active&&active.type!=='navigation'&&custom?.type!=='comparison'&&<details key={active.id+'-content-'+(selectedField||'section')} className="visual-option-group" open={!adding}><summary>Editar conteúdo</summary>{['hero','image'].includes(active.type)&&<button type="button" onClick={()=>sectionCommand('choose-image')}>Escolher imagem da biblioteca</button>}{(SECTION_CONTENT_FIELDS[active.type]||['title','eyebrow','body']).map(name=><label className={"visual-content-field"+(selectedField===name?" is-selected":"")} key={active.id+name}>{CONTENT_FIELDS[name]}{name==='body'?<textarea aria-label={CONTENT_FIELDS[name]} key={active.id+'-'+name+'-'+renderedContentValue(active,name)} defaultValue={renderedContentValue(active,name)} rows={4} onBlur={e=>{if(e.target.value!==renderedContentValue(active,name))sectionCommand('content',{name,value:e.target.value})}}/>:<input aria-label={CONTENT_FIELDS[name]} key={active.id+'-'+name+'-'+renderedContentValue(active,name)} defaultValue={renderedContentValue(active,name)} placeholder={name==='image_url'?'https://…':undefined} onBlur={e=>{if(e.target.value!==renderedContentValue(active,name))sectionCommand('content',{name,value:e.target.value})}}/>}</label>)}</details>}
    {locals.length>0&&<details className="visual-option-group" open={!selectedField&&!adding||undefined}><summary>Personalização desta seção</summary>{locals.map(field=>options(field,'local'))}</details>}{modular&&active&&(active.settings?.width_percent||active.settings?.min_height)&&!adding&&<button type="button" onClick={()=>sectionCommand('resize-section',{name:'reset',value:''})}>Restaurar tamanho original</button>}
    {specialist.length>0&&<details className="visual-option-group"><summary>Design especializado</summary>{specialist.map(field=>options(field,'custom'))}</details>}

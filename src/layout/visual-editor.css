@@ -254,3 +254,24 @@ body:has(.visual-editor-ui) :is(.composer-hero,.composer-image)[data-visual-sect
 .visual-comparison-placeholder{display:grid;place-items:center;font-size:24px}
 .visual-comparison-pick strong,.visual-comparison-pick small{overflow-wrap:anywhere}
 .visual-comparison-pick small{font-size:11px}
+
+/* Coleções editáveis: miniatura, imagem por item e ordem sem tocar nos metadados. */
+body:has(.visual-editor-ui) :is(.portfolio-custom-card,[data-visual-item]) img{cursor:pointer}
+.visual-items-group>p{margin:0 0 8px;color:#b9c4b4;font-size:12px;line-height:1.5}
+.visual-item-list{display:grid;gap:7px;margin:0;padding:0;list-style:none}
+.visual-item-row{display:grid;grid-template-columns:54px minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0;padding:7px;border:1px solid #465043;border-radius:8px;background:#252d25}
+.visual-item-thumb{display:grid;place-items:center;width:54px;aspect-ratio:4/3;overflow:hidden;border-radius:5px;background:#1b231b;color:#9fb096;font-size:20px}
+.visual-item-thumb img{width:100%;height:100%;object-fit:cover}
+.visual-item-copy{display:grid;gap:2px;min-width:0}
+.visual-item-copy strong{font-size:12px;line-height:1.35;color:#eef2e9;overflow-wrap:anywhere}
+.visual-item-copy small{font-size:10px;color:#9eaa99}
+.visual-item-actions{display:flex;align-items:center;gap:3px;flex-wrap:wrap;justify-content:flex-end}
+.visual-editor-ui .visual-item-actions button{min-width:32px;min-height:32px;padding:5px 7px;border:1px solid #4d5949;border-radius:5px;background:#303a2e;color:#e7eee1;font-size:11px;line-height:1;cursor:pointer}
+.visual-editor-ui .visual-item-actions button:hover:not(:disabled){border-color:#a8bd8f;background:#3a4835}
+.visual-editor-ui .visual-item-actions button:disabled{opacity:.35;cursor:not-allowed}
+@media(max-width:760px){
+ .visual-item-row{grid-template-columns:46px minmax(0,1fr)}
+ .visual-item-thumb{width:46px}
+ .visual-item-actions{grid-column:1/-1;justify-content:stretch}
+ .visual-editor-ui .visual-item-actions button{flex:1;min-height:36px}
+}

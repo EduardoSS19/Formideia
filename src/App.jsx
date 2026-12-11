@@ -544,7 +544,7 @@ function PortfolioCustomSections({ sections = [], preview = false, examples = nu
                   {item.image_before&&<figure><img src={item.image_before} alt={item.title+' — antes'} loading="lazy"/><figcaption>Antes</figcaption></figure>}
                   {item.image_after&&<figure><img src={item.image_after} alt={item.title+' — depois'} loading="lazy"/><figcaption>Depois</figcaption></figure>}
                 </div>}
-                {item.image&&<img src={item.image} alt={item.title||''} loading="lazy"/>}
+                {item.image&&<img src={item.image} alt={item.title||''} loading="lazy" data-visual-item-field="image"/>}
                 <div><h3>{item.title}</h3>
                   {meta.map(key=><small className={'portfolio-custom-meta meta-'+key} key={key}><strong>{labels[key]||key}:</strong> {item[key]}</small>)}
                   {item.description&&<p>{item.description}</p>}
@@ -553,8 +553,8 @@ function PortfolioCustomSections({ sections = [], preview = false, examples = nu
               </>
             )
             return layout==='accordion'
-              ? <details className="portfolio-custom-card portfolio-custom-accordion" key={section.id+'-'+index}><summary><strong>{item.title||'Detalhes'}</strong><span>{meta[0]?item[meta[0]]:''}</span></summary><div className="portfolio-custom-accordion-content">{content}</div></details>
-              : <article className="portfolio-custom-card" key={section.id+'-'+index}>{content}</article>
+              ? <details className="portfolio-custom-card portfolio-custom-accordion" key={section.id+'-'+index} data-visual-item={index} data-visual-item-title={item.title||'Item '+(index+1)}><summary><strong>{item.title||'Detalhes'}</strong><span>{meta[0]?item[meta[0]]:''}</span></summary><div className="portfolio-custom-accordion-content">{content}</div></details>
+              : <article className="portfolio-custom-card" key={section.id+'-'+index} data-visual-item={index} data-visual-item-title={item.title||'Item '+(index+1)}>{content}</article>
           })}
         </div>
       </section>
