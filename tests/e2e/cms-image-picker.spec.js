@@ -269,3 +269,42 @@ test('biblioteca explica erro, permite tentar de novo e limpar uma busca vazia',
   await dialog.getByRole('button', {name: 'Cancelar'}).click()
   await expect(dialog).toHaveCount(0)
 })
+
+test('no mobile as partes da biblioteca empilham sem sobreposição e a lista rola', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844})
+  await mockDashboard(page)
+  await mockImages(page)
+  await mockLayout(page, heroSettings)
+  await page.route('**/media/reusable/**', route => route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify({results: Array.from({length: 6}, (_, index) => ({title: 'Obra ' + (index + 1), url: 'https://assets.test/' + ['a.jpg', 'b.jpg', 'c.jpg'][index % 3]})), limited: false})}))
+
+  const {frame} = await openDesigner(page)
+  await frame.locator('#abertura img').first().click()
+  const dialog = page.getByRole('dialog', {name: 'Biblioteca de imagens'})
+  await expect(dialog.getByRole('button', {name: 'Obra 6'})).toHaveCount(1)
+
+  const boxes = await page.evaluate(() => {
+    const rect = selector => {
+      const element = document.querySelector(selector)
+      if (!element) return null
+      const box = element.getBoundingClientRect()
+      return {top: box.top, bottom: box.bottom}
+    }
+    const body = document.querySelector('.cms-image-browser-body')
+    return {
+      tools: rect('.cms-image-browser-preview-tools'),
+      measures: rect('.cms-image-browser-measures'),
+      library: rect('.cms-image-browser-library'),
+      search: rect('.cms-image-browser-search-field'),
+      firstCard: rect('.cms-image-browser-card'),
+      scrollHeight: body?.scrollHeight || 0,
+      clientHeight: body?.clientHeight || 0,
+    }
+  })
+  expect(boxes.tools.bottom).toBeLessThanOrEqual(boxes.measures.top + 0.5)
+  expect(boxes.measures.bottom).toBeLessThanOrEqual(boxes.library.top + 0.5)
+  expect(boxes.search.bottom).toBeLessThanOrEqual(boxes.firstCard.top + 0.5)
+  expect(boxes.scrollHeight).toBeGreaterThan(boxes.clientHeight)
+
+  await dialog.locator('.cms-image-browser-body').evaluate(element => { element.scrollTop = element.scrollHeight })
+  await expect(dialog.getByRole('button', {name: 'Obra 6'})).toBeInViewport()
+})
