@@ -109,6 +109,7 @@
 .visual-editor-ui .visual-editor-outline.is-hovered{border:1px dashed #b5d897;box-shadow:none}
 .visual-editor-ui .visual-editor-outline.is-hovered .visual-outline-label{background:#1b211c;color:#e0f2d4;border-color:#b5d897;font-weight:500}
 .visual-editor-ui .visual-editor-outline.is-selected{border:2px solid #b5d897;box-shadow:0 0 0 1px #1118}
+.visual-editor-ui .visual-editor-outline.is-label-hidden .visual-outline-label{visibility:hidden;pointer-events:none}
 .visual-editor-ui .visual-editor-outline .visual-outline-label{max-width:min(240px,calc(100vw - 24px))}
 .visual-editor-ui .visual-quick-menu button:disabled{opacity:.45;cursor:default}
 @media(pointer:coarse){

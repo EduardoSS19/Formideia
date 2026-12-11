@@ -2335,6 +2335,29 @@ test('CMS acessível: seleção e ações rápidas distinguem limites e Escape f
  expect(writes()).toBe(0)
 })
 
+test('rótulo da seção selecionada não fica sob a barra de ferramentas ao rolar',async({page})=>{
+ const {frame}=await mockCanvasInteractionEditor(page)
+ await frame.getByLabel('Selecionar seção').selectOption('intro')
+ const outline=frame.locator('.visual-editor-outline.is-selected[data-section-id="intro"]')
+ const label=outline.locator('.visual-outline-label')
+ await expect(label).toBeVisible()
+ const geometry=()=>frame.locator('.visual-editor-ui').evaluate(root=>{
+  const box=element=>{const r=element.getBoundingClientRect();return{left:r.left,top:r.top,right:r.right,bottom:r.bottom}}
+  const text=root.querySelector('.visual-editor-outline.is-selected .visual-outline-label')
+  return {label:box(text),labelVisible:getComputedStyle(text).visibility!=='hidden',outline:box(root.querySelector('.visual-editor-outline.is-selected')),toolbar:box(root.querySelector('.visual-editor-toolbar'))}
+ })
+ await frame.locator('#intro').evaluate(element=>{document.body.style.minHeight='2400px';window.scrollBy(0,element.getBoundingClientRect().top+60)})
+ await expect.poll(async()=>(await geometry()).outline.top).toBe(8)
+ const scrolled=await geometry()
+ expect(scrolled.labelVisible).toBe(true)
+ if(scrolled.toolbar.left<scrolled.outline.right)expect(scrolled.label.top).toBeGreaterThanOrEqual(scrolled.toolbar.bottom-1)
+ expect(Math.max(0,Math.min(scrolled.label.right,scrolled.toolbar.right)-Math.max(scrolled.label.left,scrolled.toolbar.left))*Math.max(0,Math.min(scrolled.label.bottom,scrolled.toolbar.bottom)-Math.max(scrolled.label.top,scrolled.toolbar.top))).toBe(0)
+ await frame.locator('#intro').evaluate(()=>window.scrollTo(0,0))
+ await expect.poll(async()=>Math.round((await geometry()).outline.top)).toBeGreaterThan(scrolled.toolbar.bottom)
+ await expect.poll(async()=>{const current=await geometry();return Math.round(current.label.top-current.outline.top)}).toBeLessThanOrEqual(6)
+ await expect(label).toBeVisible()
+})
+
 test('editor visual seleciona o texto interno sem exigir o menu genérico',async({page})=>{
  const {frame,writes}=await mockCanvasInteractionEditor(page)
  await frame.getByLabel('Selecionar seção').selectOption('intro')
