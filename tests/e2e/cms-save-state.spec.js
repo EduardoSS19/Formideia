@@ -905,7 +905,7 @@ test('tamanho da seção tem controles acessíveis, restaura e persiste no rascu
  await mockDashboard(page)
  await page.route('**/api/cms/layout/',route=>{
   if(route.request().method()==='PATCH')saved=route.request().postDataJSON()
-  return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:{page_schema:{version:1,engine:'modular',pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'imagem',type:'image',settings:{title:'Estudo',image_url:'/media/a.jpg',ratio:'landscape'}},{id:'contato',type:'contact',settings:{title:'Contato'}}]}]}},permissions:{canChange:true}})})
+  return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:saved||{page_schema:{version:1,engine:'modular',pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'imagem',type:'image',settings:{title:'Estudo',image_url:'/media/a.jpg',ratio:'landscape'}},{id:'contato',type:'contact',settings:{title:'Contato'}}]}]}},permissions:{canChange:true}})})
  })
  await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Pessoa',bio:''},layout:{}})}))
  await page.goto('/painel',{waitUntil:'domcontentloaded'})
@@ -929,6 +929,13 @@ test('tamanho da seção tem controles acessíveis, restaura e persiste no rascu
  await page.getByRole('button',{name:'Salvar design',exact:true}).click()
  await expect.poll(()=>saved?.page_schema?.pages?.[0]?.sections?.find(section=>section.id==='imagem')?.settings?.width_percent).toBe('50')
  expect(saved.page_schema.pages[0].sections.find(section=>section.id==='imagem').settings.min_height).toBe('560')
+ await page.reload({waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+ await expect(frame.locator('.site-shell')).toBeVisible({timeout:30000})
+ await frame.locator('#imagem').click({position:{x:12,y:12}})
+ await expect(frame.locator('#imagem')).toHaveAttribute('data-designer-width','50')
+ await expect(frame.locator('#imagem')).toHaveAttribute('data-designer-height','560')
+ await expect(frame.getByRole('complementary',{name:'Design da seção'}).locator('details.visual-section-size summary')).toContainText('Largura 50% · Altura mínima 560 px')
 })
 
 test('modo foco mantém o mesmo iframe e o rascunho com menus laterais independentes', async ({page})=>{
