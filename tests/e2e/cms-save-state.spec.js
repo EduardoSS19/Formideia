@@ -900,6 +900,37 @@ test('edição visual sincroniza design e estrutura, preservando modo visitante'
  expect(saved.page_schema.pages[0].sections.find(section=>section.id==='obras').settings.align).toBe('right')
 })
 
+test('tamanho da seção tem controles acessíveis, restaura e persiste no rascunho', async ({page})=>{
+ let saved=null
+ await mockDashboard(page)
+ await page.route('**/api/cms/layout/',route=>{
+  if(route.request().method()==='PATCH')saved=route.request().postDataJSON()
+  return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:{page_schema:{version:1,engine:'modular',pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'imagem',type:'image',settings:{title:'Estudo',image_url:'/media/a.jpg',ratio:'landscape'}},{id:'contato',type:'contact',settings:{title:'Contato'}}]}]}},permissions:{canChange:true}})})
+ })
+ await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Pessoa',bio:''},layout:{}})}))
+ await page.goto('/painel',{waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+ const frame=page.locator('.cms-layout-inline-preview').frameLocator('iframe')
+ await expect(frame.locator('.site-shell')).toBeVisible({timeout:30000})
+ await frame.locator('#imagem').click({position:{x:12,y:12}})
+ const panel=frame.getByRole('complementary',{name:'Design da seção'})
+ const size=panel.locator('details.visual-section-size')
+ await size.locator('summary').click()
+ await size.getByRole('group',{name:'Largura da seção'}).getByRole('button',{name:'75%'}).click()
+ await expect(frame.locator('#imagem')).toHaveAttribute('data-designer-width','75')
+ await size.getByRole('group',{name:'Altura mínima da seção'}).getByRole('button',{name:'400 px'}).click()
+ await expect(frame.locator('#imagem')).toHaveAttribute('data-designer-height','400')
+ await expect(size.locator('summary')).toContainText('Largura 75% · Altura mínima 400 px')
+ await size.getByRole('button',{name:'Restaurar tamanho original'}).click()
+ await expect.poll(()=>frame.locator('#imagem').getAttribute('data-designer-width')).toBeNull()
+ await expect.poll(()=>frame.locator('#imagem').getAttribute('data-designer-height')).toBeNull()
+ await size.getByRole('group',{name:'Largura da seção'}).getByRole('button',{name:'50%'}).click()
+ await size.getByRole('group',{name:'Altura mínima da seção'}).getByRole('button',{name:'560 px'}).click()
+ await page.getByRole('button',{name:'Salvar design',exact:true}).click()
+ await expect.poll(()=>saved?.page_schema?.pages?.[0]?.sections?.find(section=>section.id==='imagem')?.settings?.width_percent).toBe('50')
+ expect(saved.page_schema.pages[0].sections.find(section=>section.id==='imagem').settings.min_height).toBe('560')
+})
+
 test('modo foco mantém o mesmo iframe e o rascunho com menus laterais independentes', async ({page})=>{
  await mockDashboard(page)
  await page.route('**/api/cms/layout/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:{presentation_mode:'lista',hero_alignment:'center'},permissions:{canChange:true}})}))
