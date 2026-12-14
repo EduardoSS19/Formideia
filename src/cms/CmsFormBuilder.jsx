@@ -17,7 +17,7 @@ function nextKey(){return 'f_'+Date.now().toString(36)+'_'+(++counter).toString(
 function newField(kind='text'){
  return {key:nextKey(),label:'',kind,required:false,options:kind==='select'?['Opção 1','Opção 2']:[]}
 }
-function blank(){return {title:'',introduction:'',fields:[newField()]}}
+function blank(){return {title:'',introduction:'',fields:[newField()],isPublished:false,recipients:[],publicId:'',submissionCount:0}}
 function duplicateField(field){
  const label=field.label.trim()?`${field.label.trim()} (cópia)`.slice(0,160):''
  return {key:nextKey(),label,kind:field.kind,required:field.required,options:[...field.options]}
@@ -45,10 +45,24 @@ function uniqueKinds(fields){
  return KIND_ORDER.filter(kind=>fields.some(field=>field.kind===kind))
 }
 
+const submissionDate = new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short'})
+function formatSubmissionDate(value){const date=new Date(value);return Number.isNaN(date.getTime())?'Data indisponível':submissionDate.format(date)}
+function submissionSummary(entry){
+ const text=(entry.fields||[]).find(field=>field.kind==='text'&&field.value)||(entry.fields||[]).find(field=>field.kind==='textarea'&&field.value)||(entry.fields||[]).find(field=>field.kind==='email'&&field.value)
+ return text?.value||'Resposta registrada'
+}
+function publicLink(publicId){return publicId?`${window.location.origin}/f/${publicId}/`:''}
+
 async function api(url,method='GET',data,signal){
  const csrf=decodeURIComponent(document.cookie.split('; ').find(value=>value.startsWith('csrftoken='))?.slice(10)||'')
  const response=await fetch(url,{method,credentials:'same-origin',cache:'no-store',signal,headers:{Accept:'application/json',...(method==='GET'?{}:{'Content-Type':'application/json','X-CSRFToken':csrf})},...(data?{body:JSON.stringify(data)}:{})})
- if(!response.ok)throw Error('Não foi possível concluir. Confira os dados e suas permissões.')
+ if(!response.ok){
+  let code=''
+  try{code=(await response.json())?.error||''}catch{}
+  if(code==='unverified_recipient')throw Error('Use um e-mail de integrante da conta ou de um domínio verificado deste site.')
+  if(code==='invalid_recipients')throw Error('Confira os destinatários: até três e-mails válidos.')
+  throw Error('Não foi possível concluir. Confira os dados e suas permissões.')
+ }
  return response.json()
 }
 
@@ -71,6 +85,10 @@ function Icon({name,size=18}){
   spark:<><path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z"/></>,
   render:<><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></>,
   mobile:<><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/></>,
+  link:<><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.1-1.1"/></>,
+  mail:<><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></>,
+  inbox:<><path d="M4 13h4l1.5 3h5L16 13h4"/><path d="M5.5 5h13l2 8v5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-5l2-8Z"/></>,
+  refresh:<><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></>,
  }
  return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>
 }
@@ -89,6 +107,8 @@ export function CmsFormBuilder({site,canEdit}){
  const [draft,setDraft]=useState(null),[original,setOriginal]=useState(null),[selectedKey,setSelectedKey]=useState(''),[removeKey,setRemoveKey]=useState(''),[showErrors,setShowErrors]=useState(false)
  const [busy,setBusy]=useState(false),[preview,setPreview]=useState(false),[previewDevice,setPreviewDevice]=useState('desktop'),[previewAnswers,setPreviewAnswers]=useState({}),[previewSent,setPreviewSent]=useState(false)
  const [dragIndex,setDragIndex]=useState(null),[dropIndex,setDropIndex]=useState(null),[announcement,setAnnouncement]=useState('')
+ const [recipientEmail,setRecipientEmail]=useState(''),[recipientError,setRecipientError]=useState(''),[linkCopied,setLinkCopied]=useState(false)
+ const [inbox,setInbox]=useState(null),[inboxError,setInboxError]=useState(''),[inboxLoading,setInboxLoading]=useState(false),[inboxMore,setInboxMore]=useState(false),[inboxVersion,setInboxVersion]=useState(0)
  const previewCloseRef=useRef(null)
  const dragIndexRef=useRef(null)
  const dirty=Boolean(draft&&JSON.stringify(draft)!==JSON.stringify(original))
@@ -112,6 +132,17 @@ export function CmsFormBuilder({site,canEdit}){
   return()=>document.removeEventListener('keydown',close)
  },[preview])
 
+ useEffect(()=>{
+  if(!draft?.id)return undefined
+  const controller=new AbortController()
+  setInboxLoading(true);setInboxError('')
+  api(base+draft.id+'/submissions/','GET',undefined,controller.signal)
+   .then(data=>{if(!controller.signal.aborted){setInbox(data);setInboxMore(Boolean(data.hasMore))}})
+   .catch(cause=>{if(!controller.signal.aborted)setInboxError(cause.message)})
+   .finally(()=>{if(!controller.signal.aborted)setInboxLoading(false)})
+  return()=>controller.abort()
+ },[base,draft?.id,inboxVersion])
+
  const prepared=draft?draft.fields.map(prepareField):[]
  const invalidFields=draft?draft.fields.map((field,index)=>({field,index,problem:fieldProblem(field)})).filter(item=>item.problem):[]
  const valid=Boolean(draft?.title.trim())&&prepared.length>0&&prepared.length<=MAX_FIELDS&&invalidFields.length===0
@@ -122,12 +153,14 @@ export function CmsFormBuilder({site,canEdit}){
 
  function open(item){
   const next=item
-   ?{id:item.id,title:item.title,introduction:item.introduction,fields:item.fields.map(field=>({...field,options:[...field.options]}))}
+   ?{id:item.id,title:item.title,introduction:item.introduction,fields:item.fields.map(field=>({...field,options:[...field.options]})),isPublished:Boolean(item.isPublished),recipients:[...(item.recipients||[])],publicId:item.publicId||'',submissionCount:item.submissionCount||0}
    :blank()
   setDraft(next);setOriginal(next);setSelectedKey(next.fields[0]?.key||'');setRemoveKey('');setShowErrors(false);setError('');setNotice('');setPreview(false)
+  setInbox(null);setInboxError('');setInboxMore(false);setRecipientEmail('');setRecipientError('');setLinkCopied(false)
  }
  function close(message=''){
-  setDraft(null);setOriginal(null);setSelectedKey('');setRemoveKey('');setShowErrors(false);setPreview(false);setVersion(value=>value+1)
+  setDraft(null);setOriginal(null);setSelectedKey('');setRemoveKey('');setShowErrors(false);setPreview(false);setRecipientEmail('');setRecipientError('');setLinkCopied(false)
+  setVersion(value=>value+1)
   if(message)setNotice(message)
  }
  function back(){if(busy)return;if(!dirty||window.confirm('Descartar alterações não salvas?'))close()}
@@ -222,7 +255,7 @@ export function CmsFormBuilder({site,canEdit}){
   if(!valid){setShowErrors(true);setError('Revise os campos destacados antes de salvar.');return}
   setBusy(true);setError('');setShowErrors(false)
   try{
-   await api(draft.id?base+draft.id+'/':base,draft.id?'PUT':'POST',{title:draft.title,introduction:draft.introduction,fields:prepared})
+   await api(draft.id?base+draft.id+'/':base,draft.id?'PUT':'POST',{title:draft.title,introduction:draft.introduction,fields:prepared,isPublished:Boolean(draft.isPublished),recipients:draft.recipients})
    close(draft.id?'Formulário atualizado.':'Formulário criado.')
   }catch(e){setError(e.message)}finally{setBusy(false)}
  }
@@ -231,6 +264,44 @@ export function CmsFormBuilder({site,canEdit}){
   setBusy(true);setError('')
   try{await api(base+draft.id+'/','DELETE');close('Formulário excluído.')}
   catch(e){setError(e.message)}finally{setBusy(false)}
+ }
+ function addRecipient(){
+  if(!canEdit||busy||!draft)return
+  const email=recipientEmail.trim().toLowerCase()
+  setRecipientError('')
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254){setRecipientError('Informe um endereço de e-mail válido.');return}
+  if(draft.recipients.length>=3){setRecipientError('Use no máximo três destinatários por formulário.');return}
+  if(draft.recipients.includes(email)){setRecipientError('Este e-mail já está na lista.');return}
+  setDraft(current=>({...current,recipients:[...current.recipients,email]}))
+  setRecipientEmail('')
+ }
+ function removeRecipient(email){
+  if(!canEdit||busy)return
+  setDraft(current=>({...current,recipients:current.recipients.filter(item=>item!==email)}))
+  setRecipientError('')
+ }
+ async function copyLink(){
+  const link=publicLink(draft?.publicId)
+  if(!link)return
+  try{
+   await navigator.clipboard.writeText(link)
+  }catch{
+   const field=document.createElement('textarea')
+   field.value=link;field.setAttribute('readonly','');document.body.appendChild(field);field.select()
+   try{document.execCommand('copy')}catch{}
+   document.body.removeChild(field)
+  }
+  setLinkCopied(true)
+  window.setTimeout(()=>setLinkCopied(false),2400)
+ }
+ async function loadMoreInbox(){
+  if(!draft?.id||inboxLoading)return
+  setInboxLoading(true);setInboxError('')
+  try{
+   const data=await api(base+draft.id+'/submissions/?'+new URLSearchParams({offset:inbox?.results?.length||0}),'GET')
+   setInbox(current=>({...data,results:[...(current?.results||[]),...(data.results||[])]}))
+   setInboxMore(Boolean(data.hasMore))
+  }catch(e){setInboxError(e.message)}finally{setInboxLoading(false)}
  }
 
  function renderPreviewField(field,index){
@@ -255,7 +326,7 @@ export function CmsFormBuilder({site,canEdit}){
    <div className="cms-fb-heading-copy">
     <p className="cms-eyebrow">GESTÃO · BRIEFINGS</p>
     <h1>Formulários<span>.</span></h1>
-    <p>Modele perguntas reutilizáveis para briefings e diagnósticos. Tudo permanece privado, sem coleta ou publicação externa nesta etapa.</p>
+    <p>Modele perguntas reutilizáveis para briefings e diagnósticos. Publique um link seguro quando quiser e acompanhe cada resposta no painel.</p>
    </div>
    {canEdit&&<button type="button" className="cms-primary-button" onClick={()=>open(null)}><Icon name="plus" size={16}/> Novo formulário</button>}
   </header>}
@@ -265,7 +336,7 @@ export function CmsFormBuilder({site,canEdit}){
   {!draft&&<div className="cms-fb-library-view">
    <div className="cms-fb-library-heading">
     <div><p className="cms-eyebrow">SEUS MODELOS</p><h2>{loading?'Carregando':rows.length?`${rows.length} ${rows.length===1?'formulário':'formulários'}`:'Nenhum formulário'}</h2></div>
-    <span className="cms-fb-privacy-badge"><span aria-hidden="true"/> Privado</span>
+    <span className="cms-fb-privacy-badge"><span aria-hidden="true"/> Respostas no painel</span>
    </div>
 
    {error&&!loading?<div className="cms-fb-state cms-fb-state-error" role="alert">
@@ -275,10 +346,10 @@ export function CmsFormBuilder({site,canEdit}){
    </div>:loading?<div className="cms-fb-skeleton" role="status" aria-live="polite" aria-busy="true"><span className="cms-fb-sr">Carregando formulários…</span>{[0,1,2].map(item=><span className="cms-fb-skeleton-card" key={item}/>)}</div>:rows.length?<div className="cms-fb-library">{rows.map(row=>{
     const kinds=uniqueKinds(row.fields)
     return <button type="button" className="cms-fb-card" key={row.id} onClick={()=>open(row)}>
-     <span className="cms-fb-card-top"><span className="cms-fb-card-mark"><Icon name="layers" size={18}/></span><span className="cms-fb-card-open"><Icon name="arrow" size={16}/></span></span>
+     <span className="cms-fb-card-top"><span className="cms-fb-card-mark"><Icon name="layers" size={18}/></span><span className={'cms-fb-status'+(row.isPublished?' is-published':'')}>{row.isPublished?'Publicado':'Rascunho'}</span><span className="cms-fb-card-open"><Icon name="arrow" size={16}/></span></span>
      <strong>{row.title}</strong>
      <span className="cms-fb-card-intro">{row.introduction||'Sem introdução. Abra para revisar as perguntas.'}</span>
-     <span className="cms-fb-card-meta"><span>{row.fields.length} {row.fields.length===1?'pergunta':'perguntas'}</span><span>Somente leitura fora do painel</span></span>
+     <span className="cms-fb-card-meta"><span>{row.fields.length} {row.fields.length===1?'pergunta':'perguntas'}</span><span>{row.isPublished?(row.submissionCount?`${row.submissionCount} ${row.submissionCount===1?'resposta':'respostas'}`:'Publicado · sem respostas'):'Rascunho privado'}</span></span>
      <span className="cms-fb-card-kinds">{kinds.map(kind=><span className="cms-fb-kind-chip" key={kind}><TypeGlyph kind={kind} size={12}/>{KINDS[kind].label}</span>)}</span>
     </button>
    })}</div>:<div className="cms-fb-state">
@@ -333,6 +404,36 @@ export function CmsFormBuilder({site,canEdit}){
       <span className="cms-fb-label-row"><strong>Introdução</strong><span className="cms-fb-counter">{draft.introduction.length}/4000</span></span>
       <textarea rows={3} value={draft.introduction} maxLength={4000} disabled={!canEdit||busy} onChange={event=>patch('introduction',event.target.value)} placeholder="Contexto, objetivo e o que você espera das respostas."/>
      </label>
+    </div>
+   </section>
+
+   <section className="cms-fb-delivery" aria-labelledby="cms-form-delivery-title">
+    <header className="cms-fb-section-head">
+     <div><p className="cms-eyebrow">DESTINO</p><h2 id="cms-form-delivery-title">Publicação e respostas</h2><p>Escolha se o formulário aceita respostas e quem recebe um aviso. O histórico completo fica no painel.</p></div>
+     <span className={'cms-fb-status'+(draft.isPublished?' is-published':'')}>{draft.isPublished?'Publicado':'Rascunho'}</span>
+    </header>
+    <div className="cms-fb-delivery-grid">
+     <div className="cms-fb-delivery-main">
+      <button type="button" role="switch" aria-checked={draft.isPublished} className="cms-fb-publish" disabled={!canEdit||busy} onClick={()=>patch('isPublished',!draft.isPublished)}>
+       <span className="cms-fb-switch-track" aria-hidden="true"><span/></span>
+       <span><strong>Receber respostas</strong><small>{draft.isPublished?'O link público está ativo para qualquer visitante com o endereço.':'Ative para abrir o link público e começar a receber respostas.'}</small></span>
+      </button>
+      <div className="cms-fb-public-link">
+       <span className="cms-fb-public-link-label"><Icon name="link" size={15}/> Link público</span>
+       {!draft.id?<p>Salve o formulário para gerar o endereço público.</p>:!draft.isPublished?<p>O link fica indisponível enquanto o formulário estiver como rascunho.</p>:<div className="cms-fb-public-link-row"><code>{publicLink(draft.publicId)}</code><button type="button" onClick={copyLink}>{linkCopied?'Copiado':'Copiar'}</button><a href={publicLink(draft.publicId)} target="_blank" rel="noreferrer" aria-label="Abrir formulário público em nova aba"><Icon name="arrow" size={15}/></a></div>}
+      </div>
+      <p className="cms-fb-inbox-hint"><Icon name="inbox" size={16}/><span>As respostas chegam em <strong>Formulários → {draft.title.trim()||'este formulário'} → Respostas recebidas</strong>. Nenhuma mensagem é enviada sem destinatários verificados.</span></p>
+     </div>
+     <div className="cms-fb-recipients">
+      <div className="cms-fb-recipients-head"><strong>Destinatários por e-mail</strong><span>{draft.recipients.length}/3</span></div>
+      <p>Opcional. Aceitamos apenas e-mails de integrantes da conta ou de domínios verificados deste site. A resposta sempre permanece no painel; o aviso por e-mail depende da configuração da plataforma.</p>
+      {draft.recipients.length>0?<ul className="cms-fb-recipient-list">{draft.recipients.map(email=><li key={email}><Icon name="mail" size={14}/><span>{email}</span>{canEdit&&<button type="button" aria-label={`Remover ${email}`} title="Remover destinatário" disabled={busy} onClick={()=>removeRecipient(email)}><Icon name="close" size={13}/></button>}</li>)}</ul>:<p className="cms-fb-recipients-empty">Nenhum destinatário. As respostas continuam disponíveis na caixa de entrada.</p>}
+      {canEdit&&<div className="cms-fb-recipient-form">
+       <input type="email" value={recipientEmail} maxLength={254} disabled={busy||draft.recipients.length>=3} placeholder="nome@dominio.com" aria-label="E-mail do destinatário" onChange={event=>{setRecipientEmail(event.target.value);setRecipientError('')}} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();addRecipient()}}}/>
+       <button type="button" className="cms-fb-secondary" onClick={addRecipient} disabled={busy||!recipientEmail.trim()||draft.recipients.length>=3}><Icon name="plus" size={14}/> Adicionar</button>
+      </div>}
+      {recipientError&&<p className="cms-fb-field-error" role="alert">{recipientError}</p>}
+     </div>
     </div>
    </section>
 
@@ -414,6 +515,22 @@ export function CmsFormBuilder({site,canEdit}){
      {draft.fields.length>=MAX_FIELDS&&<p className="cms-fb-limit">Este formulário atingiu o limite de {MAX_FIELDS} perguntas.</p>}
     </div>}
    </section>
+
+   {draft.id&&<section className="cms-fb-inbox" aria-labelledby="cms-form-inbox-title">
+    <header className="cms-fb-section-head">
+     <div><p className="cms-eyebrow">CAIXA DE ENTRADA</p><h2 id="cms-form-inbox-title">Respostas recebidas</h2><p>{inbox?`${inbox.total} ${inbox.total===1?'resposta armazenada':'respostas armazenadas'} neste formulário.`:'Carregando as respostas armazenadas neste formulário.'}</p></div>
+     <button type="button" className="cms-fb-secondary" onClick={()=>setInboxVersion(value=>value+1)} disabled={inboxLoading}><Icon name="refresh" size={15}/> Atualizar</button>
+    </header>
+    {inboxLoading&&!inbox?<div className="cms-fb-inbox-skeleton" role="status" aria-live="polite"><span className="cms-fb-sr">Carregando respostas…</span><span/><span/></div>
+     :inboxError&&!inbox?<div className="cms-fb-inbox-empty" role="alert"><span className="cms-fb-state-icon"><Icon name="alert" size={20}/></span><strong>Não foi possível carregar as respostas</strong><p>{inboxError}</p><button type="button" className="cms-fb-secondary" onClick={()=>setInboxVersion(value=>value+1)}>Tentar novamente</button></div>
+     :!inbox?.results?.length?<div className="cms-fb-inbox-empty"><span className="cms-fb-state-icon"><Icon name="inbox" size={21}/></span><strong>Nenhuma resposta ainda</strong><p>{draft.isPublished?'Compartilhe o link público. As respostas aparecem aqui, sem depender de e-mail.':'Ative “Receber respostas” e compartilhe o link público para começar.'}</p></div>
+     :<div className="cms-fb-inbox-list">{inbox.results.map(entry=><article className="cms-fb-inbox-item" key={entry.id}>
+      <header><strong>{submissionSummary(entry)}</strong><time dateTime={entry.createdAt}>{formatSubmissionDate(entry.createdAt)}</time></header>
+      <details><summary>Ver resposta completa</summary><dl>{(entry.fields||[]).map(field=><div key={field.key}><dt>{field.label}</dt><dd>{field.kind==='checkbox'?(field.value?'Sim':'Não'):(field.value||'—')}</dd></div>)}</dl></details>
+     </article>)}</div>}
+    {inboxError&&inbox&&<p className="cms-fb-alert" role="alert"><Icon name="alert" size={15}/><span>{inboxError}</span></p>}
+    {inboxMore&&inbox&&<button type="button" className="cms-fb-secondary cms-fb-inbox-more" onClick={loadMoreInbox} disabled={inboxLoading}>{inboxLoading?'Carregando…':'Carregar mais respostas'}</button>}
+   </section>}
 
    {draft.id&&canEdit&&<section className="cms-fb-danger-zone">
     <div><strong>Excluir formulário</strong><p>O modelo será removido deste site. Esta ação não pode ser desfeita.</p></div>

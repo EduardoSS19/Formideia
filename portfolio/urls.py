@@ -7,7 +7,7 @@ from tenancy.views import site_registry
 from studio_exhibitions.views import exhibitions, exhibition_detail
 from studio_projects.views import projects, project_detail
 from studio_workspace.views import workspace_preferences
-from studio_forms.views import forms_list, form_detail
+from studio_forms.views import forms_list, form_detail, form_submissions
 from studio_contracts.views import contracts, contract_detail
 from tenancy.work_import_api import import_works
 from studio_commerce.views import products, product_detail
@@ -54,6 +54,7 @@ urlpatterns = [
     path("cms/sites/<int:site_id>/products/<int:product_id>/", product_detail, name="tenant-product-detail"),
     path("cms/sites/<int:site_id>/forms/", forms_list, name="tenant-forms"),
     path("cms/sites/<int:site_id>/forms/<int:form_id>/", form_detail, name="tenant-form-detail"),
+    path("cms/sites/<int:site_id>/forms/<int:form_id>/submissions/", form_submissions, name="tenant-form-submissions"),
     path("cms/sites/<int:site_id>/contracts/", contracts, name="tenant-contracts"),
     path("cms/sites/<int:site_id>/contracts/<int:contract_id>/", contract_detail, name="tenant-contract-detail"),
     path("cms/sites/<int:site_id>/works/import/", import_works, name="tenant-works-import"),

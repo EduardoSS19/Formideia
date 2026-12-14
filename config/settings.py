@@ -230,6 +230,12 @@ DEFAULT_FROM_EMAIL = os.environ.get(
     EMAIL_HOST_USER or ("webmaster@localhost" if DEBUG else ""),
 )
 EMAIL_TIMEOUT = 15
+
+# Respostas de formulários são sempre guardadas na caixa de entrada do painel.
+# O encaminhamento por e-mail para destinatários verificados exige ativação explícita.
+STUDIO_FORMS_EMAIL_ENABLED = os.environ.get("STUDIO_FORMS_EMAIL_ENABLED", "false").lower() == "true"
+STUDIO_FORMS_SUBMISSION_LIMIT = int(os.environ.get("STUDIO_FORMS_SUBMISSION_LIMIT", "8"))
+STUDIO_FORMS_SITE_LIMIT = int(os.environ.get("STUDIO_FORMS_SITE_LIMIT", "60"))
 YOUTUBE_API_KEY = os.environ.get("YOUTUBE_API_KEY", "")
 
 if EMAIL_USE_TLS and EMAIL_USE_SSL:

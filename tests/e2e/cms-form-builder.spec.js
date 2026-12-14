@@ -2,8 +2,12 @@ import { test, expect } from '@playwright/test'
 
 const site = { id: 21, name: 'Site Alfa', account: 'Conta A', role: 'owner', domains: [] }
 
-async function mockWorkspace(page, { forms = [], permissions = { canEditWork: true } } = {}) {
-  const state = { forms: forms.map(form => ({ ...form, fields: form.fields.map(field => ({ ...field, options: [...field.options] })) })), posts: [], puts: [], deletes: [] }
+async function mockWorkspace(page, { forms = [], submissions = [], permissions = { canEditWork: true } } = {}) {
+  const state = {
+    forms: forms.map(form => ({ ...form, fields: form.fields.map(field => ({ ...field, options: [...field.options] })) })),
+    submissions: submissions.map(entry => ({ ...entry, fields: entry.fields.map(field => ({ ...field })) })),
+    posts: [], puts: [], deletes: [], submissionQueries: 0,
+  }
   await page.route('**/api/cms/sites/', route => route.fulfill({ json: { sites: [site] } }))
   await page.route('**/api/cms/sites/21/overview/', route => route.fulfill({
     json: { works: { total: 0, published: 0, drafts: 0 }, permissions },
@@ -11,6 +15,16 @@ async function mockWorkspace(page, { forms = [], permissions = { canEditWork: tr
   await page.route(url => url.pathname.startsWith('/api/cms/sites/21/forms/'), async route => {
     const request = route.request()
     const method = request.method()
+    const pathname = new URL(request.url()).pathname
+    if (pathname.endsWith('/submissions/') && method === 'GET') {
+      state.submissionQueries += 1
+      const offset = Number(new URL(request.url()).searchParams.get('offset') || 0)
+      return route.fulfill({ json: {
+        results: state.submissions.slice(offset, offset + 30),
+        hasMore: state.submissions.length > offset + 30,
+        total: state.submissions.length,
+      } })
+    }
     if (method === 'GET') {
       const offset = Number(new URL(request.url()).searchParams.get('offset') || 0)
       return route.fulfill({ json: { results: state.forms.slice(offset, offset + 30), hasMore: state.forms.length > offset + 30 } })
@@ -18,16 +32,17 @@ async function mockWorkspace(page, { forms = [], permissions = { canEditWork: tr
     const payload = request.postDataJSON()
     if (method === 'POST') {
       state.posts.push(payload)
-      const created = { id: 61, ...payload }
+      const created = { id: 61, ...payload, publicId: 'public-61', submissionCount: 0 }
       state.forms.push(created)
       return route.fulfill({ status: 201, json: created })
     }
-    const id = Number(new URL(request.url()).pathname.split('/').filter(Boolean).pop())
+    const id = Number(pathname.split('/').filter(Boolean).pop())
     if (method === 'PUT') {
       state.puts.push(payload)
       const index = state.forms.findIndex(form => form.id === id)
-      if (index >= 0) state.forms[index] = { id, ...payload }
-      return route.fulfill({ json: { id, ...payload } })
+      const updated = { id, publicId: state.forms[index]?.publicId || `public-${id}`, submissionCount: state.submissions.filter(entry => entry.formId === id).length, ...payload }
+      if (index >= 0) state.forms[index] = updated
+      return route.fulfill({ json: updated })
     }
     if (method === 'DELETE') {
       state.deletes.push(id)
@@ -99,9 +114,11 @@ test('monta um formulário pela biblioteca visual, reordena por teclado e arrast
   await expect(page.locator('.cms-fb-notice')).toContainText('Formulário criado.')
   expect(state.posts).toHaveLength(1)
   const payload = state.posts[0]
-  expect(Object.keys(payload).sort()).toEqual(['fields', 'introduction', 'title'])
+  expect(Object.keys(payload).sort()).toEqual(['fields', 'introduction', 'isPublished', 'recipients', 'title'])
   expect(payload.title).toBe('Briefing de marca')
   expect(payload.introduction).toBe('Queremos entender o território da sua marca.')
+  expect(payload.isPublished).toBe(false)
+  expect(payload.recipients).toEqual([])
   expect(payload.fields).toHaveLength(3)
   expect(payload.fields[0].kind).toBe('email')
   expect(payload.fields[0].required).toBe(true)
@@ -191,6 +208,10 @@ test('modo somente leitura mantém consulta e prévia sem ações de edição', 
       title: 'Briefing do cliente',
       introduction: 'Formulário aprovado.',
       fields: [{ key: 'f_texto', label: 'Conte sobre a marca', kind: 'text', required: false, options: [] }],
+      isPublished: true,
+      publicId: 'public-read',
+      recipients: ['owner@verified.test'],
+      submissionCount: 0,
     }],
   })
   await openForms(page)
@@ -200,7 +221,93 @@ test('modo somente leitura mantém consulta e prévia sem ações de edição', 
   await expect(page.getByRole('button', { name: 'Salvar alterações' })).toHaveCount(0)
   await expect(page.locator('.cms-fb-palette')).toHaveCount(0)
   await expect(page.locator('#cms-form-title')).toBeDisabled()
+  await expect(page.getByRole('switch', { name: /Receber respostas/ })).toBeDisabled()
+  await expect(page.locator('.cms-fb-recipient-form')).toHaveCount(0)
+  await expect(page.locator('.cms-fb-recipient-list')).toContainText('owner@verified.test')
+  await expect(page.locator('.cms-fb-inbox-empty')).toContainText('Nenhuma resposta ainda')
   await page.getByRole('button', { name: 'Prévia' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await expect(page.getByRole('dialog').getByLabel('Conte sobre a marca')).toBeVisible()
+})
+
+test('publica o link, adiciona destinatário e consulta respostas na caixa de entrada', async ({ page }) => {
+  const state = await mockWorkspace(page, {
+    forms: [{
+      id: 41,
+      title: 'Briefing do projeto',
+      introduction: 'Responda em poucos minutos.',
+      fields: [
+        { key: 'f_nome', label: 'Seu nome', kind: 'text', required: true, options: [] },
+        { key: 'f_ok', label: 'Aceito o contato', kind: 'checkbox', required: false, options: [] },
+      ],
+      isPublished: true,
+      publicId: 'public-41',
+      recipients: ['owner@verified.test'],
+      submissionCount: 1,
+    }],
+    submissions: [{
+      id: 7,
+      formId: 41,
+      createdAt: '2026-12-10T14:30:00-03:00',
+      fields: [
+        { key: 'f_nome', label: 'Seu nome', kind: 'text', value: 'Ana' },
+        { key: 'f_ok', label: 'Aceito o contato', kind: 'checkbox', value: true },
+      ],
+    }],
+  })
+  await openForms(page)
+  await page.locator('.cms-fb-card').click()
+  await expect(page.locator('.cms-fb-delivery')).toContainText('As respostas chegam em')
+  await expect(page.locator('.cms-fb-public-link code')).toHaveText(/\/f\/public-41\/$/)
+  await expect(page.getByRole('switch', { name: /Receber respostas/ })).toHaveAttribute('aria-checked', 'true')
+
+  const inbox = page.locator('.cms-fb-inbox')
+  await expect(inbox.getByRole('heading', { name: 'Respostas recebidas' })).toBeVisible()
+  await expect(inbox).toContainText('1 resposta armazenada')
+  const response = inbox.locator('.cms-fb-inbox-item')
+  await expect(response).toContainText('Ana')
+  await expect(response).toContainText('10/12/2026')
+  await response.getByText('Ver resposta completa').click()
+  await expect(response).toContainText('Aceito o contato')
+  await expect(response).toContainText('Sim')
+
+  await page.getByRole('button', { name: 'Copiar' }).click()
+  await expect(page.getByRole('button', { name: 'Copiado' })).toBeVisible()
+
+  const recipientInput = page.getByLabel('E-mail do destinatário')
+  await recipientInput.fill('studio@artist-domain.test')
+  await page.getByRole('button', { name: 'Adicionar', exact: true }).click()
+  await expect(page.locator('.cms-fb-recipient-list')).toContainText('studio@artist-domain.test')
+  await page.getByRole('button', { name: 'Salvar alterações' }).click()
+  await expect(page.locator('.cms-fb-notice')).toContainText('Formulário atualizado.')
+  expect(state.puts.at(-1).isPublished).toBe(true)
+  expect(state.puts.at(-1).recipients).toEqual(['owner@verified.test', 'studio@artist-domain.test'])
+  expect(state.submissionQueries).toBeGreaterThanOrEqual(1)
+})
+
+test('explica quando o destinatário não pertence a um domínio verificado', async ({ page }) => {
+  await mockWorkspace(page, {
+    forms: [{
+      id: 41,
+      title: 'Briefing restrito',
+      introduction: '',
+      fields: [{ key: 'f_nome', label: 'Seu nome', kind: 'text', required: false, options: [] }],
+      isPublished: false,
+      publicId: 'public-41',
+      recipients: [],
+    }],
+  })
+  await page.route('**/api/cms/sites/21/forms/41/', async route => {
+    if (route.request().method() === 'PUT') {
+      return route.fulfill({ status: 400, json: { error: 'unverified_recipient' } })
+    }
+    return route.fallback()
+  })
+  await openForms(page)
+  await page.locator('.cms-fb-card').click()
+  await page.getByLabel('E-mail do destinatário').fill('externo@gmail.com')
+  await page.getByRole('button', { name: 'Adicionar', exact: true }).click()
+  await page.getByRole('button', { name: 'Salvar alterações' }).click()
+  await expect(page.locator('.cms-fb-alert')).toContainText('Use um e-mail de integrante da conta ou de um domínio verificado deste site.')
+  await expect(page.locator('.cms-fb-save-state')).toContainText('Alterações não salvas')
 })
