@@ -334,7 +334,10 @@ export function CmsLayoutManager({initialWorkspace='models'}){
   const previewDocumentObserversRef=useRef(new Map())
   const [inlinePreviewSize,setInlinePreviewSize]=useState({width:0,height:0})
   const [hoverPreviewMounted,setHoverPreviewMounted]=useState(false)
+  const [hoverPreviewWarm,setHoverPreviewWarm]=useState(false)
+  const [inlinePreviewLoaded,setInlinePreviewLoaded]=useState(false)
   const [hoveredOption,setHoveredOption]=useState(null)
+  const [lastHoveredOption,setLastHoveredOption]=useState(null)
   const hoverCloseTimerRef=useRef(null)
   const hoverReferenceRef=useRef(null)
   const hoverPreviewIframeRef=useRef(null)
@@ -600,8 +603,18 @@ export function CmsLayoutManager({initialWorkspace='models'}){
   useEffect(()=>{if(!visualEditing||showPublished||!canChange)setSectionLibraryOpen(false)},[visualEditing,showPublished,canChange])
   const handleInlinePreviewFrameLoad=event=>{
     setSectionLibraryOpen(false)
+    setInlinePreviewLoaded(true)
     if(restorePreviewRoute(event.currentTarget))sendPreviewUpdate(event.currentTarget.contentWindow,inlinePreviewPayloadRef.current)
   }
+  // Aquece a moldura do hover depois que a prévia principal carregou. Sem isso,
+  // o primeiro ajuste comparado precisa baixar e montar outra instância do site
+  // antes de mostrar qualquer coisa. Depois de aquecida, a moldura permanece
+  // montada (oculta) para que idas e voltas entre opções sejam instantâneas.
+  useEffect(()=>{
+    if(!inlinePreviewLoaded||loading||!canChange)return
+    if(!window.matchMedia('(hover: hover) and (pointer: fine)').matches)return
+    setHoverPreviewWarm(true)
+  },[inlinePreviewLoaded,loading,canChange])
   const inlinePreviewTheme=inlinePreviewPayload.previewTheme||inlinePreviewPayload.settings.default_theme||'escuro'
   const inlinePreviewThemeBackground=inlinePreviewPayload.settings[`${inlinePreviewTheme==='claro'?'light':'dark'}_color_background`]||DEFAULTS.dark_color_background
   useEffect(()=>{setPreviewCanvasBackground(inlinePreviewThemeBackground)},[inlinePreviewThemeBackground,inlinePreviewTheme,previewingPresetId])
@@ -828,7 +841,9 @@ export function CmsLayoutManager({initialWorkspace='models'}){
     // Pointer, mouse and keyboard focus can describe the same option.
     // Deduplicate them so the comparison does not restart mid-animation.
     setHoveredOption(current=>current?.name===name&&current.value===value&&JSON.stringify(current.patch)===JSON.stringify(patch)?current:nextOption)
+    setLastHoveredOption(nextOption)
     setHoverPreviewMounted(true)
+    setHoverPreviewWarm(true)
   }
   const colorKey=name=>`${editingTheme}_${name}`
   const contrastMetrics=useMemo(()=>{
@@ -976,7 +991,7 @@ export function CmsLayoutManager({initialWorkspace='models'}){
           if(next===settings.page_schema)return
           option={name:'section-design',value,label:String(message.label||'Alteração').slice(0,80),detail:'Design desta seção',patch:{page_schema:next},sectionId,pageSlug:page.slug}
         }
-        hoverReferenceRef.current=virtual;hoverFloating.refs.setReference(virtual);setHoveredOption(option);setHoverPreviewMounted(true);return
+        hoverReferenceRef.current=virtual;hoverFloating.refs.setReference(virtual);setHoveredOption(option);setLastHoveredOption(option);setHoverPreviewMounted(true);setHoverPreviewWarm(true);return
       }
       if(!page)return
       if(action==='choose-image'&&contentMode!=='example'&&settings.page_schema?.engine==='modular'){
@@ -1157,6 +1172,7 @@ export function CmsLayoutManager({initialWorkspace='models'}){
     setImageTarget(null);inlinePreviewIframeRef.current?.focus()
   }
   const removeImageChoice=()=>applyImageChoice('')
+  const hoverPreviewOption=hoveredOption||lastHoveredOption
   if(loading)return <div className="cms-loading">Carregando opções de layout…</div>
   return <section ref={focusDialogRef} className={"cms-layout-page"+(focusMode?" cms-layout-focus-mode":"")+(focusMode&&!focusSidebarOpen?" cms-layout-focus-collapsed":"")+(focusMode&&focusSidebarOpen&&activeWorkspace==='models'?" cms-model-gallery-open":"")} role={focusMode?"dialog":undefined} aria-modal={focusMode?true:undefined} aria-label={focusMode?"Editor em foco":undefined}>
     {focusMode&&<header className="cms-layout-focus-header"><div className="cms-layout-focus-title"><button type="button" ref={focusExitRef} className="cms-secondary-link" aria-label="Voltar ao dashboard" title="Voltar ao dashboard" onClick={exitFocus}><ControlIcon id="back"/></button><div><strong>Editor em foco</strong><small role="status" aria-live="polite">{onboardingTest?"Modo de teste · publicação bloqueada":saving?"Salvando…":hasChanges?"Alterações não salvas":"Tudo salvo"}</small>{error&&<p className="cms-focus-feedback error" role="alert">{error}</p>}{notice&&<p className="cms-focus-feedback" role="status">{notice}</p>}</div></div><div className="cms-layout-focus-actions">{onboardingTest?<button type="button" className="cms-onboarding-test-exit cms-secondary-link" aria-label="Encerrar teste" title="Encerrar teste" onClick={endOnboardingTest}><ControlIcon id="stop"/></button>:<button type="button" className="cms-onboarding-test-launch cms-secondary-link" disabled={!canChange||saving} aria-label={canResumeOnboarding?'Retomar criação guiada':'Testar primeiro acesso'} title={canResumeOnboarding?'Retomar criação guiada':'Testar primeiro acesso'} onClick={canResumeOnboarding?resumeOnboarding:reopenOnboarding}><ControlIcon id="test"/></button>}<button type="button" className="cms-mobile-tools-toggle cms-secondary-link" aria-expanded={mobileToolsOpen} aria-controls="cms-mobile-editor-tools" onClick={()=>setMobileToolsOpen(v=>!v)}>Mais</button><div id="cms-mobile-editor-tools" className={"cms-mobile-editor-tools"+(mobileToolsOpen?" is-open":"")}><button type="button" className="cms-secondary-link" aria-label="Buscar ferramentas" onClick={()=>{setCommandQuery('');setCommandOpen(true)}}>⌕</button><button type="button" className="cms-secondary-link" aria-label="Desfazer alteração" disabled={!canChange||saving||!history.past.length} onClick={()=>restoreDraft('undo')}>↶</button><button type="button" className="cms-secondary-link" aria-label="Refazer alteração" disabled={!canChange||saving||!history.future.length} onClick={()=>restoreDraft('redo')}>↷</button><button type="button" className="cms-secondary-link" aria-controls="cms-layout-focus-sidebar" aria-expanded={focusSidebarOpen} aria-label={focusSidebarOpen?"Recolher menu":"Mostrar menu"} title={focusSidebarOpen?"Recolher menu":"Mostrar menu"} onClick={()=>{closeOptionPreview();setFocusSidebarOpen(value=>!value)}}><ControlIcon id="menu"/></button></div><button type="button" className="cms-primary-button" disabled={onboardingTest||showPublished||!canChange||saving||!hasChanges} aria-label={saving?"Salvando":"Salvar design"} title={saving?"Salvando":"Salvar design"} onClick={save}><ControlIcon id="save"/><span className="cms-save-label">{saving?"Salvando…":"Salvar"}</span></button></div></header>}
@@ -1228,25 +1244,26 @@ export function CmsLayoutManager({initialWorkspace='models'}){
         {!focusMode&&error&&<div className="cms-editor-message error" role="alert">{error}</div>}{!focusMode&&notice&&<div className="cms-editor-message success" role="status">{notice}</div>}
         <div className="cms-editor-actions"><span>{canChange?'Salvar aplica as escolhas ao portfólio público.':'Você tem acesso de leitura às opções de layout.'}</span><div className="cms-editor-save-actions"><button className="cms-editor-cancel" type="button" onClick={discard} disabled={!hasChanges||saving}>Descartar</button><button className="cms-editor-cancel" type="button" onClick={reset} disabled={!canChange||saving||!hasChanges}>Restaurar padrão</button><button className="cms-primary-button" type="submit" disabled={onboardingTest||showPublished||!canChange||saving||!hasChanges}>{saving?'Salvando…':'Salvar personalização'} <span>↗</span></button></div></div>
       </form>
-      {hoverPreviewMounted&&hoveredOption&&createPortal(
+      {hoverPreviewWarm&&createPortal(
         <aside ref={hoverFloating.refs.setFloating}
-          className="cms-layout-hover-preview cms-layout-hover-preview-floating"
+          className={'cms-layout-hover-preview cms-layout-hover-preview-floating'+(hoveredOption?'':' is-warming')}
           aria-label="Prévia temporária da opção"
+          aria-hidden={hoveredOption?undefined:true}
           data-device={hoverDevice.label.toLowerCase()}
-          data-comparison-phase={hoverComparisonPhase}
+          data-comparison-phase={hoveredOption?hoverComparisonPhase:'idle'}
           style={{...hoverFloating.floatingStyles,width:`min(600px, calc(100vw - 32px))`,boxSizing:'border-box',zIndex:2147483000,pointerEvents:'none'}}>
           <header className="cms-layout-hover-preview-heading">
-            <div><p className="cms-eyebrow">PRÉVIA DA ALTERAÇÃO · {hoverDevice.label.toUpperCase()}</p><strong>{hoveredOption.label}</strong><small>{hoveredOption.detail}</small></div>
+            <div><p className="cms-eyebrow">PRÉVIA DA ALTERAÇÃO · {hoverDevice.label.toUpperCase()}</p><strong>{hoverPreviewOption?.label}</strong><small>{hoverPreviewOption?.detail}</small></div>
             <button type="button" aria-label="Fechar prévia temporária" onClick={closeOptionPreview}>×</button>
           </header>
           <div className="cms-hover-comparison" aria-label="Comparação antes e depois">
             <span className={hoverComparisonPhase==='before'?'is-active':''}><b>Antes</b><small>{hoverBeforeLabel}</small></span>
             <span aria-hidden="true" className="cms-hover-comparison-arrow">→</span>
-            <span className={hoverComparisonPhase==='after'?'is-active':''}><b>Depois</b><small>{hoveredOption.label}</small></span>
+            <span className={hoverComparisonPhase==='after'?'is-active':''}><b>Depois</b><small>{hoverPreviewOption?.label}</small></span>
           </div>
           <div className="cms-layout-hover-preview-frame" style={{height:Math.min(640,hoverStageHeight),maxHeight:'calc(100vh - 155px)'}}>
             <div className="cms-layout-hover-preview-stage" style={{width:hoverStageWidth,height:hoverStageHeight}}>
-              <iframe ref={hoverPreviewIframeRef} title={`Prévia interativa do portfólio em ${hoverDevice.label}`} src={(hoveredOption.pageSlug&&hoveredOption.pageSlug!=='inicio'?'/'+hoveredOption.pageSlug:'/')+'?layout_preview=1&layout_preview_compact=1'+previewSuffix} onLoad={()=>hoverDeliveryRef.current?.()} loading="eager" scrolling="auto" tabIndex={-1} style={{width:hoverDevice.width,height:hoverDevice.height,display:'block',border:0,transform:`scale(${hoverPreviewScale})`,transformOrigin:'top left',pointerEvents:'none'}}/>
+              <iframe ref={hoverPreviewIframeRef} title={`Prévia interativa do portfólio em ${hoverDevice.label}`} src={(hoverPreviewOption?.pageSlug&&hoverPreviewOption.pageSlug!=='inicio'?'/'+hoverPreviewOption.pageSlug:'/')+'?layout_preview=1&layout_preview_compact=1'+previewSuffix} onLoad={()=>hoverDeliveryRef.current?.()} loading="eager" scrolling="auto" tabIndex={-1} style={{width:hoverDevice.width,height:hoverDevice.height,display:'block',border:0,transform:`scale(${hoverPreviewScale})`,transformOrigin:'top left',pointerEvents:'none'}}/>
             </div>
           </div>
 

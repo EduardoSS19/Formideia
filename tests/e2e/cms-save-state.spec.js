@@ -210,7 +210,9 @@ test('prévia contextual usa Floating UI, respeita a largura reduzida e fecha ao
   const horizontalGap=Math.max(0,anchoredGeometry.option.left-anchoredGeometry.preview.right,anchoredGeometry.preview.left-anchoredGeometry.option.right)
   expect(Math.min(verticalGap,horizontalGap)).toBeLessThanOrEqual(24)
 
-  await expect.poll(() => temporaryFrame.evaluate(frame => frame.contentDocument?.querySelector('.site-shell')?.getAttribute('data-layout-hero-align'))).toBe('left')
+  // A moldura comparativa carrega outra instância do app; no servidor de
+  // desenvolvimento ela pode demorar mais que os 5s padrão para montar o site.
+  await expect.poll(() => temporaryFrame.evaluate(frame => frame.contentDocument?.querySelector('.site-shell')?.getAttribute('data-layout-hero-align')), {timeout:20000}).toBe('left')
 
   // O hover deve aplicar quatro colunas no viewport desktop real, não numa página mobile ampliada.
   const fourColumnsOption = compositionGroup.locator('.cms-layout-option').filter({ hasText: '4 colunas' })

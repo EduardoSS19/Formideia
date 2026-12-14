@@ -1477,3 +1477,6 @@
 .cms-layout-page .cms-layout-workspace-nav:not(.cms-focus-rail){overflow-x:auto;overscroll-behavior:contain}
 .cms-layout-page .cms-layout-workspace-nav:not(.cms-focus-rail)>button{min-width:0;box-sizing:border-box}
 @media(max-width:900px){.cms-layout-page .cms-layout-workspace{min-width:0;max-width:100%;overflow-x:hidden}}
+
+/* Keep the warmed comparison frame loaded but out of sight until an option is hovered. */
+.cms-layout-hover-preview-floating.is-warming{visibility:hidden!important;opacity:0!important;pointer-events:none!important}
