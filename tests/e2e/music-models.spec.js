@@ -15,10 +15,24 @@ for (const id of ['drummer-live', 'musician-session']) {
       const site=page.locator('[data-site-engine="modular"]')
       await expect(site).toHaveAttribute('data-site-recipe',id)
       await expect(site.locator('.modular-hero h1')).toContainText(id==='drummer-live'?'Baterista de exemplo':'Músico de exemplo')
+      if(id==='drummer-live'){
+        await expect(site.locator('.modular-hero img').first()).not.toHaveJSProperty('naturalWidth',0)
+        await page.screenshot({path:testInfo.outputPath(id+'-opening-'+width+'.png'),animations:'disabled'})
+      }
       await expect(site.locator('.modular-gallery .modular-collection')).toHaveCount(2)
       await expect(site.locator('.modular-gallery .modular-work')).toHaveCount(id==='drummer-live'?6:2)
       await expect(site.locator('.modular-gallery img').first()).toHaveJSProperty('complete',true)
       await expect(site.locator('.modular-gallery img').first()).not.toHaveJSProperty('naturalWidth',0)
+      if(id==='drummer-live'){
+        const photos=site.locator('.modular-gallery .modular-work img')
+        await expect(photos).toHaveCount(6)
+        for(let i=0;i<6;i++){
+          const photo=photos.nth(i)
+          await photo.scrollIntoViewIfNeeded()
+          await expect(photo).not.toHaveJSProperty('naturalWidth',0)
+          await expect(photo).toHaveAttribute('src',/^\/music-demo\/(scene|session)-0[1-3]\.jpg$/)
+        }
+      }
       await expect(site.locator('.modular-gallery h2')).toContainText('demonstrativos')
       await expect(site.getByText('(00) 0000-0000')).toHaveCount(0)
       await expect(site.getByText('Endereço demonstrativo')).toHaveCount(0)

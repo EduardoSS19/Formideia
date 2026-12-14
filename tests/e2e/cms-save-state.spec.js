@@ -1167,7 +1167,7 @@ test('modelo de baterista permite comparar exemplo, salvar receita e manter cont
   await page.locator('.cms-layout-inline-preview').getByRole('button',{name:'Confirmar este layout'}).click()
   await page.getByRole('button',{name:'Salvar design'}).click()
   await expect.poll(()=>saved?.page_schema?.recipe).toBe('drummer-live')
-  expect(JSON.stringify(saved)).not.toMatch(/Baterista de exemplo|Performance ao vivo|contato@example.test/)
+  expect(JSON.stringify(saved)).not.toMatch(/Baterista de exemplo|\/music-demo\/|contato@example.test/)
   await expect(frame.locator('.modular-hero h1')).toHaveText('Meu nome real')
 })
 

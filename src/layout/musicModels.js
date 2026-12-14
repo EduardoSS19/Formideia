@@ -57,13 +57,15 @@ const art=(id,index)=>{
 export function musicDemo(id,base){
   const live=id==='drummer-live'
   const name=live?'Baterista de exemplo':'Músico de exemplo'
+  // Public preview variants supplied for this model; the original ZIP stays outside the site.
+  const liveImages=['scene-01','scene-02','scene-03','session-01','session-02','session-03']
   const works=live?[
-    ['Performance ao vivo','Registro ilustrativo de um show. Substitua por vídeo e ficha da apresentação.'],
-    ['Groove e dinâmica','Exemplo de registro de técnica; inclua uma gravação autorizada.'],
-    ['Bastidores do estúdio','Espaço para uma sessão ou colaboração real.'],
-    ['Ensaio e preparação','Inclua imagens autorizadas de ensaios e preparação.'],
-    ['Detalhes do instrumento','Mostre seus instrumentos e escolhas de som.'],
-    ['Turnê e encontros','Reúna registros de estrada com créditos reais.'],
+    ['Em apresentação','Fotografia cedida para a prévia. Acrescente data, local e créditos confirmados.'],
+    ['Luz e ritmo','Seleção visual demonstrativa; inclua o contexto da apresentação.'],
+    ['Na bateria','Espaço para legenda, créditos e repertório autorizados.'],
+    ['Retrato com instrumento','Fotografia cedida para a prévia. Identifique o ensaio antes de publicar.'],
+    ['Na sessão','Adicione informações verificadas sobre o projeto e a equipe.'],
+    ['Outra cena','Apresente contexto e autoria da imagem com os créditos corretos.'],
   ]:[
     ['Sessão de estúdio','Apresente aqui gravações autorizadas e seus créditos.'],
     ['Repertório para show','Mostre estilos atendidos e projetos com permissão.'],
@@ -74,7 +76,7 @@ export function musicDemo(id,base){
   ]
   const categories=[0,1].map(group=>({
     chave:'trabalhos-de-exemplo-'+group,titulo:live?(group?'Bastidores · exemplos':'Em cena · exemplos'):(group?'Processo · exemplos':'Trabalhos · exemplos'),
-    obras:works.slice(group*3,group*3+3).map(([titulo,descricao],index)=>({titulo,descricao,imagem:art(id,index+group*3),detalhe:'Conteúdo demonstrativo · substitua pelo seu material'})),
+    obras:works.slice(group*3,group*3+3).map(([titulo,descricao],index)=>({titulo,descricao,imagem:live?'/music-demo/'+liveImages[index+group*3]+'.jpg':art(id,index+group*3),detalhe:live?'Fotografia cedida para prévia · texto e créditos a confirmar':'Conteúdo demonstrativo · substitua pelo seu material'})),
   }))
   const services=live?[
     {title:'Shows e turnês',description:'Exemplo de serviço: informe repertório, formato e disponibilidade reais.'},
