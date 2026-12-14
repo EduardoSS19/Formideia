@@ -540,7 +540,7 @@ export function ObraCard({
                         src={modoGrade ? imagemDaGrade(midiaAtiva.src) : midiaAtiva.src}
                         alt={midiaAtiva.alt || `${titulo} — imagem ${indicesImagem.indexOf(indiceImagem) + 1} de ${indicesImagem.length}`}
                         loading={modoGrade ? "eager" : "lazy"}
-                        fetchPriority={modoGrade && indiceGrade < 4 ? "high" : "auto"}
+                        fetchpriority={modoGrade && indiceGrade < 4 ? "high" : "auto"}
                         decoding="async"
                         draggable="false"
                       />
