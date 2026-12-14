@@ -321,7 +321,7 @@ test('prévia contextual usa Floating UI, respeita a largura reduzida e fecha ao
   await expect.poll(() => floatingFrame.evaluate(frame => frame.getBoundingClientRect().width)).toBeGreaterThan(beforeResize + 50)
 })
 
-test('prévia contextual permanece acessível e dentro da tela em celular', async ({ page }) => {
+test('prévia contextual permanece acessível e dentro da tela em celular', async ({ page, hasTouch }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await mockDashboard(page)
   await page.route('**/api/cms/layout/', route => route.fulfill({
@@ -343,6 +343,7 @@ test('prévia contextual permanece acessível e dentro da tela em celular', asyn
   await revealOption(option)
   await option.scrollIntoViewIfNeeded()
   await revealOption(option.locator('input'))
+  await page.keyboard.press('Tab')
   await option.locator('input').focus()
 
   const preview = page.locator('.cms-layout-hover-preview')
@@ -357,8 +358,10 @@ test('prévia contextual permanece acessível e dentro da tela em celular', asyn
   await preview.getByRole('button', { name: 'Fechar prévia temporária' }).click()
   await expect(preview).toBeHidden()
   await revealOption(option.locator('input'))
-  await option.locator('input').check()
+  if(hasTouch)await option.tap()
+  else await option.locator('input').check()
   await expect(option.locator('input')).toBeChecked()
+  await expect(preview).toBeHidden()
 })
 
 test('CMS permite oferecer uma ou duas experiências de galeria e salva a segunda escolha', async ({ page }) => {

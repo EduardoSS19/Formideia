@@ -829,9 +829,9 @@ export function CmsLayoutManager({initialWorkspace='models'}){
     setHoveredOption(null)
   }
   const showOptionPreview=(name,value,label,detail,event,patch={})=>{
-    // Touch users edit via tap and see the full live preview, not a hover overlay.
+    // Touch selections use the live preview; a hardware keyboard can still compare.
     if(event?.pointerType&&event.pointerType!=='mouse')return
-    if(event?.type==='focus'&&window.matchMedia('(hover: none) and (pointer: coarse)').matches)return
+    if(event?.type==='focus'&&window.matchMedia('(hover: none) and (pointer: coarse)').matches&&!event.target.matches(':focus-visible'))return
     if(hoverCloseTimerRef.current)window.clearTimeout(hoverCloseTimerRef.current)
     hoverCloseTimerRef.current=null
     if(event?.currentTarget){
