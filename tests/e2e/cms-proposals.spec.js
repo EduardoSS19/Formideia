@@ -183,10 +183,15 @@ test('cria, pré-visualiza, imprime e envia uma proposta com confirmação', asy
   await expect(preview).toBeVisible()
   await expect(preview.locator('.cms-prop-sheet-table')).toContainText('Painel de referências')
   await expect(preview.locator('.cms-prop-sheet-total')).toContainText(/2.000,00/)
-  await preview.getByRole('button', { name: /Imprimir \/ salvar em PDF/ }).click()
+  const print = preview.getByRole('button', { name: /Imprimir \/ salvar em PDF/ })
+  await expect(preview.getByRole('button', { name: 'Fechar prévia' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(print).toBeFocused()
+  await print.click()
   expect(await page.evaluate(() => window.__printed)).toBe(1)
   await preview.getByRole('button', { name: 'Fechar prévia' }).click()
   await expect(preview).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Prévia', exact: true })).toBeFocused()
 
   await page.getByRole('button', { name: 'Enviar por e-mail' }).click()
   const dialog = page.getByRole('dialog', { name: 'Enviar proposta por e-mail' })
@@ -356,4 +361,28 @@ test('mantém biblioteca, editor e prévia utilizáveis em 390 px', async ({ pag
   await page.locator('.cms-prop-toolbar-actions').getByRole('button', { name: 'Prévia', exact: true }).click()
   await expect(page.getByRole('dialog', { name: /Identidade visual/ })).toBeVisible()
   expect(await overflow()).toBeLessThanOrEqual(1)
+})
+
+test('exporta uma proposta longa em PDF', async ({ page, browserName }, testInfo) => {
+  test.skip(browserName !== 'chromium', 'O Playwright só exporta PDF pelo Chromium.')
+  const proposal = makeRow({
+    ...seed()[0],
+    items: Array.from({ length: 50 }, (_, index) => ({
+      description: `Etapa ${String(index + 1).padStart(2, '0')} — desenvolvimento e revisão da campanha editorial`,
+      quantity: 1,
+      unitCents: 10000,
+    })),
+    notes: 'CONFIRMACAO FINAL DA ENTREGA',
+  })
+  await mockWorkspace(page, { rows: [proposal] })
+  await openProposals(page)
+  await page.getByRole('button', { name: 'Abrir Identidade visual' }).click()
+  await page.getByRole('button', { name: 'Prévia', exact: true }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  const path = testInfo.outputPath('proposta-longa.pdf')
+  const pdf = await page.pdf({ path, preferCSSPageSize: true, tagged: true })
+  const pages = pdf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []
+  expect(pages.length).toBeGreaterThan(1)
+  expect(pages.length).toBeLessThanOrEqual(4)
 })

@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
+import {createPortal} from 'react-dom'
 import {useCmsDraftGuard} from './useCmsDraftGuard.js'
 import './CmsProposals.css'
 
@@ -105,7 +106,7 @@ export function CmsProposals({site,canEdit}){
  const [queryInput,setQueryInput]=useState(''),[query,setQuery]=useState(''),[status,setStatus]=useState('all')
  const [draft,setDraft]=useState(null),[original,setOriginal]=useState(null),[busy,setBusy]=useState(false),[showErrors,setShowErrors]=useState(false),[remove,setRemove]=useState(false),[preview,setPreview]=useState(false)
  const [sendOpen,setSendOpen]=useState(false),[sendEmail,setSendEmail]=useState(''),[sendError,setSendError]=useState(''),[sendBusy,setSendBusy]=useState(false),[sendLocked,setSendLocked]=useState(false),[uncertainRecipient,setUncertainRecipient]=useState('')
- const previewCloseRef=useRef(null),sendEmailRef=useRef(null),requestRef=useRef(0),pendingAttempt=useRef(null)
+ const previewCloseRef=useRef(null),previewPrintRef=useRef(null),previewTriggerRef=useRef(null),sendEmailRef=useRef(null),requestRef=useRef(0),pendingAttempt=useRef(null)
  const dirty=Boolean(draft&&original&&comparable(draft)!==comparable(original))
  useCmsDraftGuard(dirty,busy)
 
@@ -136,7 +137,10 @@ export function CmsProposals({site,canEdit}){
  },[preview])
 
  useEffect(()=>{
-  if(preview)previewCloseRef.current?.focus()
+  if(!preview)return
+  const trigger=previewTriggerRef.current
+  previewCloseRef.current?.focus({preventScroll:true})
+  return()=>trigger?.focus({preventScroll:true})
  },[preview])
 
  useEffect(()=>{
@@ -146,6 +150,12 @@ export function CmsProposals({site,canEdit}){
  useEffect(()=>{
   if(!preview&&!sendOpen)return
   const onKey=event=>{
+   if(preview&&event.key==='Tab'){
+    event.preventDefault()
+    const next=document.activeElement===previewCloseRef.current?previewPrintRef:previewCloseRef
+    next.current?.focus()
+    return
+   }
    if(event.key!=='Escape')return
    if(sendOpen&&!sendBusy)setSendOpen(false)
    else if(preview)setPreview(false)
@@ -335,7 +345,7 @@ export function CmsProposals({site,canEdit}){
      {!emailEnabled&&<span className="cms-prop-readonly">Envio desativado</span>}
     </div>
     <div className="cms-prop-toolbar-actions">
-     <button type="button" className="cms-prop-secondary" onClick={openPreview} disabled={busy}><Icon name="eye" size={15}/> Prévia</button>
+     <button type="button" className="cms-prop-secondary" ref={previewTriggerRef} onClick={openPreview} disabled={busy}><Icon name="eye" size={15}/> Prévia</button>
      {canEdit&&<button type="button" className="cms-primary-button" onClick={save} disabled={busy}><Icon name="check" size={15}/> {draft.id?'Salvar alterações':'Criar proposta'}</button>}
     </div>
    </div>
@@ -455,11 +465,11 @@ export function CmsProposals({site,canEdit}){
    </section>
   </div>
 
-  {preview&&valid&&<div className="cms-prop-preview" role="dialog" aria-modal="true" aria-labelledby="cms-prop-preview-title">
+   {preview&&valid&&createPortal(<div className="cms-proposals cms-prop-preview" role="dialog" aria-modal="true" aria-labelledby="cms-prop-preview-title">
    <div className="cms-prop-preview-bar">
     <div><p className="cms-eyebrow">PRÉVIA PARA CLIENTE</p><strong>Confira o documento antes de imprimir ou enviar.</strong></div>
     <div className="cms-prop-preview-actions">
-     <button type="button" className="cms-prop-secondary" onClick={()=>window.print()}><Icon name="print" size={15}/> Imprimir / salvar em PDF</button>
+      <button type="button" className="cms-prop-secondary" ref={previewPrintRef} onClick={()=>window.print()}><Icon name="print" size={15}/> Imprimir / salvar em PDF</button>
      <button type="button" className="cms-primary-button" ref={previewCloseRef} onClick={()=>setPreview(false)}><Icon name="close" size={15}/> Fechar prévia</button>
     </div>
    </div>
@@ -482,7 +492,7 @@ export function CmsProposals({site,canEdit}){
     {draft.notes.trim()&&<section className="cms-prop-sheet-notes"><h2>Condições e observações</h2><p>{draft.notes}</p></section>}
     <footer className="cms-prop-sheet-foot"><span>{site.name}</span><span>Proposta gerada pelo painel do estúdio · {new Date().toLocaleDateString('pt-BR')}</span></footer>
    </article>
-  </div>}
+   </div>,document.body)}
 
   {sendOpen&&<div className="cms-prop-modal" role="dialog" aria-modal="true" aria-labelledby="cms-prop-send-title">
    <form className="cms-prop-modal-card" onSubmit={send}>
