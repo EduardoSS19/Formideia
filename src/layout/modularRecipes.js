@@ -8,18 +8,21 @@ RECIPE_DEFINITIONS["strata"]=["minimal",["hero","featured-work","gallery","about
 RECIPE_DEFINITIONS["fragments"]=["split-media",["hero","gallery","about","contact"]]
 RECIPE_DEFINITIONS["horizon"]=["image-cover",["hero","gallery","about","contact"]]
 RECIPE_DEFINITIONS["perspective"]=["blueprint",["hero","gallery","about","contact"]]
+RECIPE_DEFINITIONS["drummer-live"]=["projection",["hero","gallery","service-list","about","contact"]]
+RECIPE_DEFINITIONS["musician-session"]=["profile",["hero","service-list","gallery","credentials","about","contact"]]
 export const HERO_VARIANTS=[["atlas","Atlas / exploração"],["console","Console / missão"],["market","Mercado / vitrine"],["newspaper","Jornal / edição"],["orbit","Órbita / comunidade"],["projection","Arquivo / projeção"],["blueprint","Planta / estúdio"],["pathway","Percurso / aprendizado"],["stage","Palco / lançamento"],['masthead','Editorial / manchete'],['split-media','Texto e imagem'],['chapter','Abertura de capítulo'],['image-cover','Imagem de capa'],['minimal','Minimalista'],['catalog','Índice de catálogo'],['poster','Cartaz tipográfico'],['profile','Perfil profissional'],['service','Serviços em destaque'],['storefront','Vitrine'],['product','Apresentação de produto'],['mission','Manifesto']]
-const MODEL_BACKDROPS={'atmosphere':'ambient','horizon':'immersive','act':'poster','visual-artist':'ambient','photographer':'immersive','photo-filmstrip':'ambient','motion-screen':'immersive','museum-gallery':'ambient','cinema-archive':'immersive','atlas-explorer':'ambient','brutalist-type':'poster'}
+const MODEL_BACKDROPS={'atmosphere':'ambient','horizon':'immersive','act':'poster','visual-artist':'ambient','photographer':'immersive','photo-filmstrip':'ambient','motion-screen':'immersive','museum-gallery':'ambient','cinema-archive':'immersive','atlas-explorer':'ambient','brutalist-type':'poster','drummer-live':'immersive'}
 const stableIds={hero:'apresentacao',about:'sobre',gallery:'obras',references:'referencias',contact:'contato'}
 const EXPERIMENTAL_TITLES={atmosphere:{gallery:"Ensaios",about:"Por trás da lente",contact:"Correspondência"},act:{gallery:"Em cartaz",about:"A companhia",contact:"Nos bastidores"},folio:{gallery:"O livro aberto",about:"Prólogo",contact:"Última página"},strata:{gallery:"Projetos em camadas",about:"Método e matéria",contact:"Vamos construir?"},fragments:{gallery:"Recortes",about:"O arquivo pessoal",contact:"Deixe um recado"},horizon:{gallery:"Diário de travessias",about:"Quem está atrás da câmera",contact:"Próximo destino"},perspective:{gallery:"Obras e espaços",about:"Abordagem",contact:"Planeje seu espaço"}}
 const titles={gallery:'Trabalhos',references:'Referências','tattoo-flash':'Flashes disponíveis'}
+const MUSIC_TITLES={'drummer-live':{gallery:'Registros demonstrativos',contact:'Contato profissional'},'musician-session':{gallery:'Projetos demonstrativos',contact:'Contato profissional'}}
 export function recipeSchema(preset){
  const recipe=RECIPE_DEFINITIONS[preset?.id]
  if(!recipe)return null
  const [variant,types]=recipe
  const [about,contact,footer]=RECIPE_ADAPTATION[preset.id]||['image-left','stacked','minimal']
  return {version:1,engine:'modular',recipe:preset.id,pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[...types,'footer'].map(type=>({
-  id:stableIds[type]||'block-'+type,type,seeded:true,settings:{...(type==='hero'?{variant,show_description:true,...(MODEL_BACKDROPS[preset.id]?{background_style:MODEL_BACKDROPS[preset.id]}:{})}:SITE_BLOCKS[type]?{title:SITE_BLOCKS[type].title,layout:SITE_BLOCKS[type].layout}:titles[type]?{title:titles[type]}:{}),...(EXPERIMENTAL_TITLES[preset.id]?.[type]?{title:EXPERIMENTAL_TITLES[preset.id][type]}:{}),...(type==='about'?{layout:about}:type==='contact'?{layout:contact}:type==='footer'?{layout:footer}:{})}
+   id:stableIds[type]||'block-'+type,type,seeded:true,settings:{...(type==='hero'?{variant,show_description:true,...(MODEL_BACKDROPS[preset.id]?{background_style:MODEL_BACKDROPS[preset.id]}:{})}:SITE_BLOCKS[type]?{title:SITE_BLOCKS[type].title,layout:SITE_BLOCKS[type].layout}:titles[type]?{title:titles[type]}:{}),...(EXPERIMENTAL_TITLES[preset.id]?.[type]?{title:EXPERIMENTAL_TITLES[preset.id][type]}:{}),...(MUSIC_TITLES[preset.id]?.[type]?{title:MUSIC_TITLES[preset.id][type]}:{}),...(type==='about'?{layout:about}:type==='contact'?{layout:contact}:type==='footer'?{layout:footer}:{})}
  }))}]}
 }
 // Existing pages, IDs, text and items are never discarded. A recipe reorders

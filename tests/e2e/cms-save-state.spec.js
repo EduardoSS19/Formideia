@@ -1140,6 +1140,34 @@ test('modelos independentes reorganizam a estrutura e preservam conteúdo sem co
  expect(saved).toBeNull()
 })
 
+test('modelo de baterista permite comparar exemplo, salvar receita e manter conteúdo real isolado',async({page})=>{
+  const original={version:1,pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'apresentacao',type:'hero',settings:{}},{id:'obras',type:'gallery',settings:{}},{id:'contato',type:'contact',settings:{}}]}]}
+  let saved=null
+  await mockDashboard(page)
+  await page.route('**/api/cms/layout/',route=>{
+    if(route.request().method()==='PATCH')saved=route.request().postDataJSON()
+    return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:saved||{page_schema:original,custom_sections:[]},permissions:{canChange:true}})})
+  })
+  await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Meu nome real',bio:'Minha trajetória real'},layout:{page_schema:original}})}))
+  await page.goto('/painel',{waitUntil:'domcontentloaded'})
+  await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+  await page.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:'Modelos'}).click()
+  await page.locator('.cms-layout-preset-card').filter({hasText:'Pulso / baterista em cena'}).getByRole('button',{name:/Visualizar modelo/}).click()
+  const frame=page.frameLocator('iframe[title^="Prévia completa do portfólio"]')
+  await expect(frame.locator('[data-site-engine="modular"]')).toHaveAttribute('data-site-recipe','drummer-live')
+  await expect(frame.locator('.modular-hero h1')).toHaveText('Meu nome real')
+  await openPreviewOptions(page)
+  await page.locator('.cms-layout-inline-preview').getByRole('button',{name:'Conteúdo de exemplo',exact:true}).click()
+  await expect(frame.locator('.modular-hero h1')).toHaveText('Baterista de exemplo')
+  expect(saved).toBeNull()
+  if(test.info().project.name==='webkit-iphone')await page.getByRole('button',{name:'Recolher controles da prévia'}).click()
+  await page.locator('.cms-layout-inline-preview').getByRole('button',{name:'Confirmar este layout'}).click()
+  await page.getByRole('button',{name:'Salvar design'}).click()
+  await expect.poll(()=>saved?.page_schema?.recipe).toBe('drummer-live')
+  expect(JSON.stringify(saved)).not.toMatch(/Baterista de exemplo|Performance ao vivo|contato@example.test/)
+  await expect(frame.locator('.modular-hero h1')).toHaveText('Meu nome real')
+})
+
 test('as 21 experiências públicas têm receitas independentes, conteúdo coerente e cabem em três resoluções',async({page},testInfo)=>{
  const {LAYOUT_PRESETS,buildPresetPageSchema}=await import('../../src/layout/layoutPresets.js')
  const signatures=new Set()

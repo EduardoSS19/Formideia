@@ -4,11 +4,12 @@ const safe=value=>typeof value==='string'&&/^(https?:\/\/|\/[^/]|#)/i.test(value
 const labels={links:'Vamos conversar?',stacked:'Entre em contato',split:'Vamos conversar?',quote:'Solicite uma proposta',location:'Venha nos visitar',booking:'Agende seu horário'}
 const descriptions={links:'Escolha o canal de sua preferência.',stacked:'Envie uma mensagem pelo formulário.',split:'Conte um pouco sobre o que você precisa.',quote:'Compartilhe os detalhes para conversarmos sobre a sua proposta.',location:'Confira como chegar e os horários de atendimento.',booking:'Consulte os canais de atendimento para combinar um horário.'}
 function channels(data,settings,preview){
- const profile=data.sobre||{}
+  const profile=data.sobre||{}
+  const musician=['drummer-live','musician-session'].includes(data.layout?.page_schema?.recipe)
  const demo=preview&&['fill','example'].includes(data.previewContentMode)
  const example=preview&&data.previewContentMode==='example'
  const get=(key,real,fake='')=>example?fake:str(settings[key])||str(real)||(demo?fake:'')
- return {email:get('email',profile.email,'contato@example.test'),phone:get('phone',profile.telefone,'(00) 0000-0000'),address:get('address',profile.endereco,'Endereço demonstrativo'),hours:get('hours',profile.horarios,'Segunda a sexta · 9h–18h'),booking:example?undefined:safe(settings.booking_url),map:example?undefined:safe(settings.map_url),demo}
+  return {email:get('email',profile.email,'contato@example.test'),phone:get('phone',profile.telefone,musician?'':'(00) 0000-0000'),address:get('address',profile.endereco,musician?'':'Endereço demonstrativo'),hours:get('hours',profile.horarios,musician?'':'Segunda a sexta · 9h–18h'),booking:example?undefined:safe(settings.booking_url),map:example?undefined:safe(settings.map_url),demo}
 }
 function Channels({info,data,preview,detailed=false}){
  const links=preview&&data.previewContentMode==='example'?[]:data.redes||[]
