@@ -2,14 +2,57 @@ import json
 
 from django.core.exceptions import RequestDataTooBig
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_http_methods
 
 from portfolio.tenant_content import PortfolioContent
-from tenancy.private_api import member_site
+from tenancy.private_api import cms_cover_urls, member_site
 from .models import Product
+
+
+def _image_url(field):
+    try:
+        return field.url if field else ""
+    except ValueError:
+        return ""
+
+
+def work_details(profile, items):
+    """Resolve linked works and public/private cover previews in bulk."""
+    ids = {item.work_id for item in items if item.work_id}
+    if not ids:
+        return {}
+    content = PortfolioContent(profile.pk)
+    works = list(content.works().filter(pk__in=ids).select_related("category").prefetch_related(
+        Prefetch(
+            "gallery_images",
+            queryset=content.work_images().only("id", "work_id", "image", "position").order_by("position", "pk"),
+            to_attr="_catalog_images",
+        ),
+        Prefetch(
+            "youtube_videos",
+            queryset=content.work_videos().only("id", "work_id", "thumbnail_url", "position").order_by("position", "pk"),
+            to_attr="_catalog_videos",
+        ),
+    ))
+    covers = cms_cover_urls(profile, works)
+    details = {}
+    for work in works:
+        image = covers.get(work.pk) or _image_url(work.image) or (work.image_url or "")
+        if not image and work._catalog_images:
+            image = _image_url(work._catalog_images[0].image)
+        if not image and work._catalog_videos:
+            image = work._catalog_videos[0].thumbnail_url or ""
+        details[work.pk] = {
+            "id": work.pk,
+            "title": work.title,
+            "image": image,
+            "published": work.is_active,
+            "category": work.category.title,
+        }
+    return details
 
 
 def clean(request, profile):
@@ -35,11 +78,25 @@ def clean(request, profile):
     return dict(title=title.strip(), description=desc, kind=kind, price_cents=price, stock=stock, active=active, work_id=work)
 
 
-def row(item, profile):
-    work = item.work_id
-    if work and not PortfolioContent(profile.pk).works().filter(pk=work).exists():
-        work = None
-    return {"id":item.pk,"title":item.title,"description":item.description,"kind":item.kind,"priceCents":item.price_cents,"currency":"BRL","stock":item.stock,"active":item.active,"workId":work}
+def row(item, profile, details=None):
+    work = None
+    if item.work_id:
+        if details is not None:
+            work = details.get(item.work_id)
+        elif PortfolioContent(profile.pk).works().filter(pk=item.work_id).exists():
+            work = {"id": item.work_id, "title": "", "image": "", "published": False, "category": ""}
+    return {
+        "id": item.pk,
+        "title": item.title,
+        "description": item.description,
+        "kind": item.kind,
+        "priceCents": item.price_cents,
+        "currency": "BRL",
+        "stock": item.stock,
+        "active": item.active,
+        "workId": work["id"] if work else None,
+        "work": work,
+    }
 
 
 @require_http_methods(["GET","POST"])
@@ -67,11 +124,13 @@ def products(request, profile, can_change):
         elif status=="sold-out":
             scope=scope.filter(kind="physical",stock=0)
         result=list(scope[offset:offset+31])
-        return JsonResponse({"results":[row(item,profile) for item in result[:30]],"hasMore":len(result)>30})
+        details=work_details(profile,result)
+        return JsonResponse({"results":[row(item,profile,details) for item in result[:30]],"hasMore":len(result)>30})
     data=clean(request,profile)
     if data is None:
         return JsonResponse({"error":"invalid_product"},status=400)
-    return JsonResponse(row(scope.create(portfolio=profile,**data),profile),status=201)
+    item=scope.create(portfolio=profile,**data)
+    return JsonResponse(row(item,profile,work_details(profile,[item])),status=201)
 
 
 @require_http_methods(["PUT","DELETE"])
@@ -91,4 +150,4 @@ def product_detail(request, profile, can_change, product_id):
         for key,value in data.items():
             setattr(item,key,value)
         item.save()
-        return JsonResponse(row(item,profile))
+        return JsonResponse(row(item,profile,work_details(profile,[item])))
