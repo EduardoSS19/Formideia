@@ -1,6 +1,7 @@
 import json
 import logging
 from datetime import timedelta
+from smtplib import SMTPConnectError, SMTPDataError, SMTPHeloError, SMTPRecipientsRefused, SMTPSenderRefused
 
 from django.conf import settings
 from django.core.exceptions import RequestDataTooBig, ValidationError
@@ -19,6 +20,9 @@ from tenancy.private_api import member_site
 from .models import Proposal, ProposalDelivery
 
 MAX_CENTS = 100_000_000_000
+DELIVERY_TIMEOUT = timedelta(minutes=2)
+DELIVERY_REJECTED = "O provedor não aceitou a mensagem. É possível tentar novamente."
+DELIVERY_UNCERTAIN = "Não foi possível confirmar se o provedor aceitou a mensagem."
 logger = logging.getLogger(__name__)
 
 
@@ -69,11 +73,17 @@ def clean(request):
 
 
 def delivery_row(item):
+    expired = item.status == "sending" and item.updated_at <= timezone.now() - DELIVERY_TIMEOUT
+    old_failure = item.status == "failed" and item.error != DELIVERY_REJECTED
+    status = "uncertain" if expired or old_failure else item.status
     return {
         "id": item.pk,
         "recipient": item.recipient,
-        "status": item.status,
-        "error": item.error,
+        "status": status,
+        "error": {
+            "failed": DELIVERY_REJECTED,
+            "uncertain": DELIVERY_UNCERTAIN,
+        }.get(status, ""),
         "createdAt": item.created_at.isoformat(),
     }
 
@@ -139,7 +149,7 @@ def _delivery_message(proposal, profile, recipient):
     lines.extend([f"Total: {money(total)}", ""])
     if proposal.notes:
         lines.extend([proposal.notes, ""])
-    lines.append("Esta proposta foi enviada pelo painel do estúdio. Responda a este e-mail para falar com o ateliê.")
+    lines.append("Esta proposta foi enviada pelo painel do estúdio.")
 
     rows = "".join(
         "<tr>"
@@ -209,6 +219,8 @@ def proposal_detail(request, profile, can_change, proposal_id):
         if item is None:
             return JsonResponse({"error": "not_found"}, status=404)
         if request.method == "DELETE":
+            if item.deliveries.filter(status="sending", updated_at__gt=timezone.now() - DELIVERY_TIMEOUT).exists():
+                return JsonResponse({"error": "delivery_in_progress"}, status=409)
             item.delete()
             return JsonResponse({"deleted": True})
         data = clean(request)
@@ -220,6 +232,7 @@ def proposal_detail(request, profile, can_change, proposal_id):
         return JsonResponse(row(item))
 
 
+@transaction.non_atomic_requests
 @require_POST
 @csrf_protect
 @member_site
@@ -233,39 +246,48 @@ def proposal_send(request, profile, can_change, proposal_id):
         if proposal is None:
             return JsonResponse({"error": "not_found"}, status=404)
         delivery = ProposalDelivery.objects.select_for_update().filter(proposal=proposal, idempotency_key=key).first()
+        if delivery and delivery.recipient != recipient:
+            return JsonResponse({"error": "delivery_recipient_changed"}, status=409)
         if delivery and delivery.status == "sent":
             return JsonResponse({"delivery": delivery_row(delivery), "proposal": row(proposal), "duplicate": True})
         if not email_enabled():
             return JsonResponse({"error": "email_disabled"}, status=409)
-        if delivery is None:
-            delivery, created = ProposalDelivery.objects.get_or_create(
-                proposal=proposal,
-                idempotency_key=key,
-                defaults={"recipient": recipient, "status": "sending"},
-            )
-            delivery = ProposalDelivery.objects.select_for_update().get(pk=delivery.pk)
-        else:
-            created = False
-        if not created and delivery.status == "sending" and delivery.updated_at > timezone.now() - timedelta(minutes=2):
-            return JsonResponse({"error": "delivery_in_progress"}, status=409)
-        if not created and delivery.recipient != recipient:
-            delivery.recipient = recipient
-        if not email_enabled():
-            return JsonResponse({"error": "email_disabled"}, status=409)
-        delivery.status = "sending"
-        delivery.error = ""
-        delivery.save(update_fields=["recipient", "status", "error", "updated_at"])
-        try:
-            _delivery_message(proposal, profile, recipient).send(fail_silently=False)
-        except Exception as error:
-            logger.exception("Proposal delivery failed.")
-            delivery.status = "failed"
-            delivery.error = str(error)[:300] or "Falha ao enviar."
+        pending = proposal.deliveries.filter(recipient__iexact=recipient).exclude(
+            Q(status="sent") | Q(status="failed", error=DELIVERY_REJECTED)
+        ).first()
+        if pending:
+            entry = delivery_row(pending)
+            code = "delivery_in_progress" if entry["status"] == "sending" else "delivery_uncertain"
+            return JsonResponse({"error": code, "delivery": entry}, status=409)
+        message = _delivery_message(proposal, profile, recipient)
+        if delivery:
+            delivery.status = "sending"
+            delivery.error = ""
             delivery.save(update_fields=["status", "error", "updated_at"])
-            return JsonResponse({"error": "email_failed", "delivery": delivery_row(delivery)}, status=502)
-        delivery.status = "sent"
-        delivery.save(update_fields=["recipient", "status", "updated_at"])
-        if proposal.status == "draft":
-            proposal.status = "sent"
-            proposal.save(update_fields=["status", "updated_at"])
-        return JsonResponse({"delivery": delivery_row(delivery), "proposal": row(proposal)})
+        else:
+            delivery = ProposalDelivery.objects.create(proposal=proposal, idempotency_key=key, recipient=recipient)
+
+    # Commit the reservation before contacting the provider so a process failure cannot erase it.
+    try:
+        accepted = message.send(fail_silently=False)
+        outcome = "sent" if accepted == 1 else "uncertain"
+    except (SMTPConnectError, SMTPHeloError, SMTPSenderRefused, SMTPRecipientsRefused, SMTPDataError):
+        outcome = "failed"
+    except Exception:
+        logger.warning("Proposal delivery could not be confirmed.")
+        outcome = "uncertain"
+
+    with transaction.atomic():
+        proposal = Proposal.objects.select_for_update().filter(portfolio=profile, pk=proposal_id).first()
+        if proposal is None:
+            return JsonResponse({"error": "not_found"}, status=404)
+        delivery.status = outcome
+        delivery.error = {"failed": DELIVERY_REJECTED, "uncertain": DELIVERY_UNCERTAIN}.get(outcome, "")
+        delivery.save(update_fields=["status", "error", "updated_at"])
+        if outcome == "sent":
+            if proposal.status == "draft":
+                proposal.status = "sent"
+                proposal.save(update_fields=["status", "updated_at"])
+            return JsonResponse({"delivery": delivery_row(delivery), "proposal": row(proposal)})
+        code = "email_failed" if outcome == "failed" else "delivery_uncertain"
+        return JsonResponse({"error": code, "delivery": delivery_row(delivery)}, status=502)

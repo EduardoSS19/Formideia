@@ -1,8 +1,12 @@
+from datetime import timedelta
+from smtplib import SMTPDataError
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from unittest.mock import patch
+from django.utils import timezone
 
 from portfolio.models import ArtistProfile
 from tenancy.models import ArtistAccount, ArtistMembership
@@ -130,11 +134,12 @@ class ProposalDeliveryTests(TestCase):
     @override_settings(STUDIO_PROPOSALS_EMAIL_ENABLED=True, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
     def test_failure_is_recorded_and_retry_reuses_the_same_history_entry(self):
         self.client.force_login(self.user)
-        with patch("studio_proposals.views.EmailMultiAlternatives.send", side_effect=OSError("smtp unavailable")):
+        with patch("studio_proposals.views.EmailMultiAlternatives.send", side_effect=SMTPDataError(451, b"provider details")):
             failed = self.client.post(self.url, self.payload, content_type="application/json")
         self.assertEqual(failed.status_code, 502)
         self.assertEqual(failed.json()["delivery"]["status"], "failed")
-        self.assertIn("smtp unavailable", failed.json()["delivery"]["error"])
+        self.assertIn("não aceitou", failed.json()["delivery"]["error"])
+        self.assertNotIn("provider details", failed.content.decode())
         self.assertEqual(len(mail.outbox), 0)
         self.assertEqual(ProposalDelivery.objects.count(), 1)
         self.assertEqual(Proposal.objects.get(pk=self.proposal.pk).status, "draft")
@@ -149,6 +154,39 @@ class ProposalDeliveryTests(TestCase):
         duplicate = self.client.post(self.url, self.payload, content_type="application/json")
         self.assertTrue(duplicate.json()["duplicate"])
         self.assertEqual(len(mail.outbox), 1)
+
+    @override_settings(STUDIO_PROPOSALS_EMAIL_ENABLED=True)
+    def test_unknown_outcome_blocks_retry_even_with_another_key(self):
+        self.client.force_login(self.user)
+        with patch("studio_proposals.views.EmailMultiAlternatives.send", side_effect=OSError("provider details")) as send:
+            response = self.client.post(self.url, self.payload, content_type="application/json")
+            self.assertEqual(response.status_code, 502)
+            self.assertEqual(response.json()["delivery"]["status"], "uncertain")
+            self.assertNotIn("provider details", response.content.decode())
+            for payload in (self.payload, dict(self.payload, idempotencyKey="send-key-other", recipient="CLIENTE@example.test")):
+                response = self.client.post(self.url, payload, content_type="application/json")
+                self.assertEqual(response.status_code, 409)
+                self.assertEqual(response.json()["error"], "delivery_uncertain")
+            send.assert_called_once()
+        self.assertEqual(ProposalDelivery.objects.count(), 1)
+
+    @override_settings(STUDIO_PROPOSALS_EMAIL_ENABLED=True)
+    def test_in_progress_and_abandoned_deliveries_cannot_start_another_send(self):
+        self.client.force_login(self.user)
+        delivery = ProposalDelivery.objects.create(
+            proposal=self.proposal, recipient=self.payload["recipient"], idempotency_key=self.payload["idempotencyKey"],
+        )
+        payload = dict(self.payload, idempotencyKey="send-key-other")
+        with patch("studio_proposals.views.EmailMultiAlternatives.send") as send:
+            pending = self.client.post(self.url, payload, content_type="application/json")
+            self.assertEqual(pending.json()["error"], "delivery_in_progress")
+            ProposalDelivery.objects.filter(pk=delivery.pk).update(updated_at=timezone.now() - timedelta(minutes=3))
+            abandoned = self.client.post(self.url, payload, content_type="application/json")
+            self.assertEqual(abandoned.status_code, 409)
+            self.assertEqual(abandoned.json()["error"], "delivery_uncertain")
+            changed = self.client.post(self.url, dict(self.payload, recipient="outro@example.test"), content_type="application/json")
+            self.assertEqual(changed.json()["error"], "delivery_recipient_changed")
+            send.assert_not_called()
 
     @override_settings(STUDIO_PROPOSALS_EMAIL_ENABLED=True, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
     def test_send_keeps_a_manual_accepted_status(self):

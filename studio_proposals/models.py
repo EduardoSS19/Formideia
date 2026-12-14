@@ -21,7 +21,7 @@ class ProposalDelivery(models.Model):
     recipient = models.EmailField(max_length=254)
     status = models.CharField(
         max_length=10,
-        choices=[("sending", "Enviando"), ("sent", "Enviada"), ("failed", "Falhou")],
+        choices=[("sending", "Enviando"), ("sent", "Enviada"), ("failed", "Falhou"), ("uncertain", "Sem confirmação")],
         default="sending",
     )
     error = models.CharField(max_length=300, blank=True)

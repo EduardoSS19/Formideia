@@ -202,7 +202,7 @@
 .cms-prop-history-list li{display:flex;align-items:flex-start;gap:9px;padding:8px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:#141711}
 .cms-prop-history-icon{display:grid;place-items:center;width:24px;height:24px;flex:none;border-radius:50%;background:rgba(201,211,154,.12);color:#bfd090}
 .cms-prop-history-list li.is-failed .cms-prop-history-icon{background:rgba(239,178,166,.12);color:#e6b4aa}
-.cms-prop-history-list li.is-sending .cms-prop-history-icon{background:rgba(229,196,137,.12);color:#e5c489}
+.cms-prop-history-list li:is(.is-sending,.is-uncertain) .cms-prop-history-icon{background:rgba(229,196,137,.12);color:#e5c489}
 .cms-prop-history-copy{display:grid;gap:2px;min-width:0}
 .cms-prop-history-copy strong{color:#dde1d4;font:600 10px/1.35 'DM Sans',sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cms-prop-history-copy small{color:#8f9488;font-size:9px;line-height:1.4}

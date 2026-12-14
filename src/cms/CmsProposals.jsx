@@ -3,7 +3,7 @@ import {useCmsDraftGuard} from './useCmsDraftGuard.js'
 import './CmsProposals.css'
 
 const labels={draft:'Rascunho',sent:'Enviada',accepted:'Aceita',declined:'Recusada'}
-const deliveryLabels={sending:'Enviando',sent:'Enviada',failed:'Falhou'}
+const deliveryLabels={sending:'Enviando',sent:'Enviada',failed:'Falhou',uncertain:'Sem confirmação'}
 const statusOrder=['draft','sent','accepted','declined']
 const money=cents=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format((Number(cents)||0)/100)
 const cents=value=>{
@@ -48,6 +48,8 @@ async function api(url,method='GET',data,signal){
    email_disabled:'O envio por e-mail está desativado neste ambiente. Use a prévia para salvar em PDF.',
    email_failed:'O envio falhou e foi registrado no histórico. Tente novamente com o mesmo endereço.',
    delivery_in_progress:'Este envio já está em andamento. Aguarde alguns instantes e tente novamente.',
+   delivery_uncertain:'O provedor não confirmou o envio. Confira se a mensagem chegou antes de iniciar outro envio.',
+   delivery_recipient_changed:'Reabra o diálogo para conferir o destinatário da tentativa registrada.',
    invalid_delivery:'Confira o e-mail do destinatário e tente novamente.',
   }
   const error=Error(messages[code]||'Não foi possível concluir. Confira os dados e suas permissões.')
@@ -86,8 +88,15 @@ function StatusChip({status,delivery=false}){
 
 function DeliveryIcon({status}){
  if(status==='sent')return <Icon name="check" size={14}/>
- if(status==='failed')return <Icon name="alert" size={14}/>
+ if(status==='failed'||status==='uncertain')return <Icon name="alert" size={14}/>
  return <Icon name="clock" size={14}/>
+}
+
+function rememberAttempt(storageKey, attempt){
+ try{
+  if(attempt)sessionStorage.setItem(storageKey,JSON.stringify(attempt))
+  else sessionStorage.removeItem(storageKey)
+ }catch{}
 }
 
 export function CmsProposals({site,canEdit}){
@@ -95,8 +104,8 @@ export function CmsProposals({site,canEdit}){
  const [rows,setRows]=useState([]),[offset,setOffset]=useState(0),[more,setMore]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[version,setVersion]=useState(0),[emailEnabled,setEmailEnabled]=useState(false)
  const [queryInput,setQueryInput]=useState(''),[query,setQuery]=useState(''),[status,setStatus]=useState('all')
  const [draft,setDraft]=useState(null),[original,setOriginal]=useState(null),[busy,setBusy]=useState(false),[showErrors,setShowErrors]=useState(false),[remove,setRemove]=useState(false),[preview,setPreview]=useState(false)
- const [sendOpen,setSendOpen]=useState(false),[sendEmail,setSendEmail]=useState(''),[sendError,setSendError]=useState(''),[sendBusy,setSendBusy]=useState(false),[sendKey,setSendKey]=useState('')
- const previewCloseRef=useRef(null),sendEmailRef=useRef(null),requestRef=useRef(0)
+ const [sendOpen,setSendOpen]=useState(false),[sendEmail,setSendEmail]=useState(''),[sendError,setSendError]=useState(''),[sendBusy,setSendBusy]=useState(false),[sendLocked,setSendLocked]=useState(false),[uncertainRecipient,setUncertainRecipient]=useState('')
+ const previewCloseRef=useRef(null),sendEmailRef=useRef(null),requestRef=useRef(0),pendingAttempt=useRef(null)
  const dirty=Boolean(draft&&original&&comparable(draft)!==comparable(original))
  useCmsDraftGuard(dirty,busy)
 
@@ -205,28 +214,49 @@ export function CmsProposals({site,canEdit}){
   setPreview(true)
  }
 
+ const attemptStorageKey=`cms:proposal-send:${site.id}:${draft?.id}`
  const openSend=()=>{
   if(!canEdit||!draft?.id||dirty||!validate())return
-  setSendEmail(draft.deliveries?.[0]?.recipient||'')
+  let attempt=pendingAttempt.current?.storageKey===attemptStorageKey?pendingAttempt.current:null
+  try{
+   attempt=JSON.parse(sessionStorage.getItem(attemptStorageKey))||attempt
+  }catch{}
+  pendingAttempt.current=attempt
+  const last=draft.deliveries?.[0]
+  setSendEmail(attempt?.recipient||last?.recipient||'')
+  setUncertainRecipient(last?.status==='uncertain'?last.recipient:'')
+  setSendLocked(Boolean(attempt))
   setSendError('')
-  setSendKey(newKey())
   setSendOpen(true)
  }
 
  const send=async event=>{
   event?.preventDefault()
-  if(!canEdit||sendBusy||!draft?.id)return
+  if(!canEdit||sendBusy||!draft?.id||sendEmail.trim().toLowerCase()===uncertainRecipient.toLowerCase())return
   if(!emailValid(sendEmail)){setSendError('Informe um e-mail válido para o destinatário.');return}
+  const attempt=pendingAttempt.current||{storageKey:attemptStorageKey,recipient:sendEmail.trim(),idempotencyKey:newKey()}
+  pendingAttempt.current=attempt
+  rememberAttempt(attemptStorageKey,attempt)
+  setSendLocked(true)
   setSendBusy(true);setSendError('')
   try{
-   const result=await api(base+draft.id+'/send/','POST',{recipient:sendEmail.trim(),idempotencyKey:sendKey})
+   const {recipient,idempotencyKey}=attempt
+   const result=await api(base+draft.id+'/send/','POST',{recipient,idempotencyKey})
+   pendingAttempt.current=null
+   rememberAttempt(attemptStorageKey,null)
    const next=editRow(result.proposal)
    setDraft(next);setOriginal(next);setShowErrors(false);setSendOpen(false)
-   setNotice(result.duplicate?`Este envio já estava registrado para ${sendEmail.trim()}; nada foi reenviado.`:`Proposta enviada para ${sendEmail.trim()}.`)
+   setNotice(result.duplicate?`Este envio já estava registrado para ${result.delivery.recipient}; nada foi reenviado.`:`Proposta enviada para ${result.delivery.recipient}.`)
    setVersion(value=>value+1)
   }catch(e){
-   setSendError(e.message)
+   setSendError(e.code?e.message:'Não foi possível obter a confirmação. Tente novamente para consultar a mesma tentativa.')
    if(e.payload?.delivery)setDraft(old=>old?{...old,deliveries:[e.payload.delivery,...old.deliveries.filter(entry=>entry.id!==e.payload.delivery.id)]}:old)
+   if(e.code==='delivery_uncertain'){
+    setUncertainRecipient(e.payload.delivery.recipient)
+    pendingAttempt.current=null
+    rememberAttempt(attemptStorageKey,null)
+    setSendLocked(false)
+   }
   }
   finally{setSendBusy(false)}
  }
@@ -460,13 +490,13 @@ export function CmsProposals({site,canEdit}){
     <div className="cms-prop-send-summary"><span><small>Proposta</small><strong>{draft.title.trim()||'Sem título'}</strong></span><span><small>Cliente</small><strong>{draft.recipient.trim()||'Sem destinatário'}</strong></span><span><small>Total</small><strong>{money(total)}</strong></span></div>
     <label className="cms-prop-field">
      <span className="cms-prop-label-row"><strong>E-mail do destinatário</strong><span className="cms-prop-counter">Explícito e conferido por você</span></span>
-     <input ref={sendEmailRef} type="email" value={sendEmail} maxLength={254} disabled={sendBusy||!emailEnabled} placeholder="cliente@dominio.com" onChange={event=>{setSendEmail(event.target.value);setSendError('')}} autoComplete="email"/>
+      <input ref={sendEmailRef} type="email" value={sendEmail} maxLength={254} readOnly={sendLocked} disabled={sendBusy||!emailEnabled} placeholder="cliente@dominio.com" onChange={event=>{setSendEmail(event.target.value);setSendError('')}} autoComplete="email"/>
     </label>
     {!emailEnabled?<div className="cms-prop-warning"><Icon name="alert" size={16}/><span>O envio por e-mail está desativado neste ambiente. Nenhuma mensagem será enviada. Use a prévia para imprimir ou salvar em PDF.</span></div>:<div className="cms-prop-send-note"><Icon name="mail" size={15}/><span>O envio é imediato para o endereço acima. O histórico registra sucesso ou falha e permite tentar novamente sem duplicar uma entrega concluída.</span></div>}
     {sendError&&<div className="cms-prop-alert" role="alert"><Icon name="alert" size={16}/><span>{sendError}</span></div>}
     <div className="cms-prop-modal-actions">
      <button type="button" className="cms-prop-secondary" onClick={()=>setSendOpen(false)} disabled={sendBusy}>Cancelar</button>
-     <button type="submit" className="cms-primary-button" disabled={sendBusy||!emailEnabled||!emailValid(sendEmail)}><Icon name="send" size={15}/> {sendBusy?'Enviando…':sendError?'Tentar novamente':'Enviar proposta'}</button>
+      <button type="submit" className="cms-primary-button" disabled={sendBusy||!emailEnabled||!emailValid(sendEmail)||sendEmail.trim().toLowerCase()===uncertainRecipient.toLowerCase()}><Icon name="send" size={15}/> {sendBusy?'Enviando…':sendLocked?'Tentar novamente':'Enviar proposta'}</button>
     </div>
     <p className="cms-prop-modal-foot">Ao enviar, o rascunho passa para “Enviada”. O status pode ser ajustado manualmente depois.</p>
    </form>

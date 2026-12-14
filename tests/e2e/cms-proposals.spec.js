@@ -30,7 +30,8 @@ function seed() {
   ]
 }
 
-async function mockWorkspace(page, { rows = seed(), permissions = { canEditWork: true }, emailEnabled = true, failSendOnce = false } = {}) {
+async function mockWorkspace(page, { rows = seed(), permissions = { canEditWork: true }, emailEnabled = true, failSendOnce = false, loseSendResponse = false } = {}) {
+  const completed = new Map()
   const state = {
     rows: rows.map(row => makeRow(row)),
     posts: [], puts: [], deletes: [], sends: [], queries: [], listCalls: 0,
@@ -66,15 +67,24 @@ async function mockWorkspace(page, { rows = seed(), permissions = { canEditWork:
       const payload = request.postDataJSON()
       state.sends.push({ id, payload })
       if (!proposal) return route.fulfill({ status: 404, json: { error: 'not_found' } })
+      const key = `${id}:${payload.idempotencyKey}`
+      if (completed.has(key)) {
+        return route.fulfill({ json: { delivery: completed.get(key), proposal: makeRow(proposal), duplicate: true } })
+      }
       if (state.failSendOnce) {
         state.failSendOnce = false
         const delivery = { id: 90, recipient: payload.recipient, status: 'failed', error: 'smtp unavailable', createdAt: '2026-12-14T12:00:00Z' }
         proposal.deliveries = [delivery, ...proposal.deliveries.filter(entry => entry.id !== delivery.id)]
         return route.fulfill({ status: 502, json: { error: 'email_failed', delivery } })
       }
-      const delivery = { id: 91, recipient: payload.recipient, status: 'sent', error: '', createdAt: '2026-12-14T12:01:00Z' }
+      const delivery = { id: 90, recipient: payload.recipient, status: 'sent', error: '', createdAt: '2026-12-14T12:01:00Z' }
       proposal.deliveries = [delivery, ...proposal.deliveries.filter(entry => entry.id !== delivery.id)]
       if (proposal.status === 'draft') proposal.status = 'sent'
+      completed.set(key, delivery)
+      if (loseSendResponse) {
+        loseSendResponse = false
+        return route.abort()
+      }
       return route.fulfill({ json: { delivery, proposal: makeRow(proposal) } })
     }
     if (method === 'POST') {
@@ -109,7 +119,7 @@ async function openProposals(page) {
   await expect(page.getByRole('heading', { name: 'Propostas e orçamentos.' })).toBeVisible()
 }
 
-test('lista, pesquisa e filtra propostas no servidor', async ({ page }) => {
+test('lista, pesquisa e filtra propostas no servidor', async ({ page, hasTouch }) => {
   const state = await mockWorkspace(page)
   await openProposals(page)
 
@@ -120,7 +130,11 @@ test('lista, pesquisa e filtra propostas no servidor', async ({ page }) => {
   await expect(cards.filter({ hasText: 'Identidade visual' })).toContainText('Enviada para marina@example.test')
   await expect(cards.filter({ hasText: 'Ensaio de marca' })).toContainText('Sem validade')
 
-  await page.locator('.cms-prop-chips').getByRole('button', { name: 'Aceita', exact: true }).click()
+  const accepted = page.locator('.cms-prop-chips').getByRole('button', { name: 'Aceita', exact: true })
+  await accepted.scrollIntoViewIfNeeded()
+  if (hasTouch) await accepted.tap()
+  else await accepted.click()
+  await expect(accepted).toHaveAttribute('aria-pressed', 'true')
   await expect(cards).toHaveCount(1)
   await expect(cards.first()).toContainText('Consultoria de portfólio')
   await expect.poll(() => state.queries.at(-1)).toMatchObject({ status: 'accepted', offset: '0' })
@@ -248,6 +262,28 @@ test('envio desativado mantém prévia e impressão disponíveis', async ({ page
   await page.getByRole('button', { name: /Imprimir \/ salvar em PDF/ }).click()
   expect(await page.evaluate(() => window.__printed)).toBe(1)
   expect(state.sends).toHaveLength(0)
+})
+
+test('recupera uma confirmação perdida após recarregar sem criar novo envio', async ({ page }) => {
+  const state = await mockWorkspace(page, { loseSendResponse: true })
+  await openProposals(page)
+  const open = async () => {
+    await page.getByRole('button', { name: 'Abrir Ensaio de marca' }).click()
+    await page.getByRole('button', { name: 'Enviar por e-mail' }).click()
+    return page.getByRole('dialog', { name: 'Enviar proposta por e-mail' })
+  }
+  const dialog = await open()
+  await dialog.getByLabel('E-mail do destinatário').fill('contato@example.test')
+  await dialog.getByRole('button', { name: 'Enviar proposta' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('Não foi possível obter a confirmação')
+  await page.reload()
+  const restored = await open()
+  await expect(restored.getByLabel('E-mail do destinatário')).toHaveValue('contato@example.test')
+  await restored.getByRole('button', { name: 'Tentar novamente' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'nada foi reenviado' })).toBeVisible()
+  expect(state.sends).toHaveLength(2)
+  expect(state.sends[0].payload).toEqual(state.sends[1].payload)
+  await expect(page.locator('.cms-prop-history-list li')).toHaveCount(1)
 })
 
 test('valida título, itens, quantidade e desconto antes de salvar', async ({ page }) => {

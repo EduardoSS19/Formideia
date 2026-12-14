@@ -1840,8 +1840,8 @@
 .cms-shell .cms-sidebar{min-height:0;max-height:100dvh}
 .cms-sidebar .cms-nav{min-height:0;overflow-y:auto;scrollbar-width:thin;padding:3px}
 .cms-sidebar-bottom{flex-shrink:0}
-.cms-skip-link{position:fixed;top:8px;left:8px;z-index:2147483647;padding:12px 16px;background:#d5dfac;color:#181b13;border-radius:6px;transform:translateY(-150%);font-weight:700}
-.cms-skip-link:focus{transform:translateY(0)}
+.cms-skip-link{position:fixed;top:8px;left:8px;z-index:2147483647;padding:12px 16px;background:#d5dfac;color:#181b13;border-radius:6px;font-weight:700}
+.cms-skip-link:not(:focus){clip-path:inset(50%);pointer-events:none}
 .cms-start-guide{margin:0 0 32px;border:1px solid var(--cms-line);border-radius:12px;padding:18px;background:var(--cms-panel)}
 .cms-start-guide summary{cursor:pointer;color:var(--cms-text);font-size:16px;font-weight:650;min-height:32px;line-height:1.6}
 .cms-start-guide p{color:var(--cms-muted);font-size:14px;line-height:1.6;margin:8px 0 14px}

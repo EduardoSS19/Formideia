@@ -53,8 +53,17 @@ async function openWorkspace(page, { canEdit = true, failLoad = false } = {}) {
   return { writes, queries, recover: () => { failLoad = false } }
 }
 
-test('filtra projetos e mostra prazos e progresso', async ({ page }) => {
+test('filtra projetos e mostra prazos e progresso', async ({ page, browserName }) => {
   const { queries } = await openWorkspace(page)
+  const skipLink = page.getByRole('link', { name: 'Ir para o conteúdo do painel' })
+  await expect(skipLink).toHaveCSS('pointer-events', 'none')
+  // WebKit emulation can skip links in sequential keyboard navigation.
+  if (browserName === 'webkit') await skipLink.focus()
+  else await page.keyboard.press('Tab')
+  await expect(skipLink).toBeFocused()
+  await expect(skipLink).toHaveCSS('pointer-events', 'auto')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('main')).toBeFocused()
   const card = page.getByRole('button', { name: 'Abrir Identidade visual' })
   await expect(card).toContainText('Atrasado · 04/04/2020')
   await expect(card).toContainText('0/1 tarefas')
