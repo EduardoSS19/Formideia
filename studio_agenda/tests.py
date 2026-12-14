@@ -37,3 +37,32 @@ class AgendaTests(TestCase):
         self.assertEqual(self.client.delete(detail).status_code, 403)
         self.assertEqual(self.client.get(url, {"from": "2027-01-01T00:00:00Z", "to": "2027-02-01T00:00:00Z"}).status_code, 200)
         self.assertEqual(self.client.get(other, {"from": "2027-01-01T00:00:00Z", "to": "2027-02-01T00:00:00Z"}).status_code, 404)
+
+
+class AgendaBoundaryTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_user(username="agenda-boundary")
+        account = ArtistAccount.objects.create(name="Boundary", slug="agenda-boundary")
+        self.profile = ArtistProfile.objects.create(account=account, name="Boundary")
+        ArtistMembership.objects.create(account=account, user=user, role="owner")
+        self.client.force_login(user)
+        self.url = reverse("tenant-appointments", kwargs={"site_id": self.profile.pk})
+        self.data = {"title": "Sessão", "startsAt": "2027-01-15T10:00:00-03:00", "endsAt": "2027-01-15T11:00:00-03:00", "notes": "", "cancelled": False}
+
+    def test_offsets_are_compared_in_utc_not_wall_clock(self):
+        # 10:00-02:00 is 12:00Z, adjacent to 10:00-03:00 (13:00Z); same wall clock, no overlap.
+        result = self.client.post(self.url, dict(self.data, startsAt="2027-01-15T10:00:00-02:00", endsAt="2027-01-15T11:00:00-02:00"), content_type="application/json")
+        self.assertEqual(result.status_code, 201)
+        result = self.client.post(self.url, self.data, content_type="application/json")
+        self.assertEqual(result.status_code, 201)
+        # Overlapping instants in distinct offsets are still a conflict.
+        result = self.client.post(self.url, dict(self.data, startsAt="2027-01-15T11:30:00-02:00", endsAt="2027-01-15T12:30:00-02:00"), content_type="application/json")
+        self.assertEqual(result.status_code, 409)
+
+    def test_rejects_periods_over_93_days_and_invalid_payloads(self):
+        self.assertEqual(self.client.get(self.url, {"from": "2027-01-01T00:00:00Z", "to": "2027-04-04T00:00:00Z"}).status_code, 200)
+        self.assertEqual(self.client.get(self.url, {"from": "2027-01-01T00:00:00Z", "to": "2027-04-04T00:00:01Z"}).status_code, 400)
+        self.assertEqual(self.client.get(self.url, {"from": "2027-01-01", "to": "2027-02-01T00:00:00Z"}).status_code, 400)
+        self.assertEqual(self.client.post(self.url, {**self.data, "extra": True}, content_type="application/json").status_code, 400)
+        self.assertEqual(self.client.post(self.url, dict(self.data, endsAt="2027-01-15T09:00:00-03:00"), content_type="application/json").status_code, 400)
+        self.assertEqual(self.client.post(self.url, dict(self.data, startsAt="2027-01-15T10:00:00"), content_type="application/json").status_code, 400)
