@@ -14,3 +14,26 @@ class Proposal(models.Model):
 
     class Meta:
         ordering = ("-updated_at", "-pk")
+
+
+class ProposalDelivery(models.Model):
+    proposal = models.ForeignKey(Proposal, on_delete=models.CASCADE, related_name="deliveries")
+    recipient = models.EmailField(max_length=254)
+    status = models.CharField(
+        max_length=10,
+        choices=[("sending", "Enviando"), ("sent", "Enviada"), ("failed", "Falhou")],
+        default="sending",
+    )
+    error = models.CharField(max_length=300, blank=True)
+    idempotency_key = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+        constraints = [
+            models.UniqueConstraint(fields=("proposal", "idempotency_key"), name="studio_proposal_delivery_key"),
+        ]
+        indexes = [
+            models.Index(fields=("proposal", "-created_at"), name="studio_proposal_delivery_idx"),
+        ]

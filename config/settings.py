@@ -236,6 +236,8 @@ EMAIL_TIMEOUT = 15
 STUDIO_FORMS_EMAIL_ENABLED = os.environ.get("STUDIO_FORMS_EMAIL_ENABLED", "false").lower() == "true"
 STUDIO_FORMS_SUBMISSION_LIMIT = int(os.environ.get("STUDIO_FORMS_SUBMISSION_LIMIT", "8"))
 STUDIO_FORMS_SITE_LIMIT = int(os.environ.get("STUDIO_FORMS_SITE_LIMIT", "60"))
+# O envio de propostas para clientes e uma integracao sensivel: desativado por padrao.
+STUDIO_PROPOSALS_EMAIL_ENABLED = os.environ.get("STUDIO_PROPOSALS_EMAIL_ENABLED", "false").lower() == "true"
 YOUTUBE_API_KEY = os.environ.get("YOUTUBE_API_KEY", "")
 
 if EMAIL_USE_TLS and EMAIL_USE_SSL:
