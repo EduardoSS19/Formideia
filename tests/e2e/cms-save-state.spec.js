@@ -1141,7 +1141,8 @@ test('modelos independentes reorganizam a estrutura e preservam conteúdo sem co
 })
 
 test('modelo de baterista permite comparar exemplo, salvar receita e manter conteúdo real isolado',async({page})=>{
-  const original={version:1,pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'apresentacao',type:'hero',settings:{}},{id:'obras',type:'gallery',settings:{}},{id:'contato',type:'contact',settings:{}}]}]}
+  const formUrl='/f/11111111-1111-4111-8111-111111111111/'
+  const original={version:1,pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'apresentacao',type:'hero',settings:{}},{id:'obras',type:'gallery',settings:{}},{id:'contato',type:'contact',settings:{cta_url:formUrl}}]}]}
   let saved=null
   await mockDashboard(page)
   await page.route('**/api/cms/layout/',route=>{
@@ -1156,6 +1157,8 @@ test('modelo de baterista permite comparar exemplo, salvar receita e manter cont
   const frame=page.frameLocator('iframe[title^="Prévia completa do portfólio"]')
   await expect(frame.locator('[data-site-engine="modular"]')).toHaveAttribute('data-site-recipe','drummer-live')
   await expect(frame.locator('.modular-hero h1')).toHaveText('Meu nome real')
+  await expect(frame.locator('.adaptive-contact .adaptive-button')).toContainText('Enviar mensagem pelo formulário')
+  await expect(frame.locator('.adaptive-contact .form-contato')).toHaveCount(0)
   await openPreviewOptions(page)
   await page.locator('.cms-layout-inline-preview').getByRole('button',{name:'Conteúdo de exemplo',exact:true}).click()
   await expect(frame.locator('.modular-hero h1')).toHaveText('Baterista de exemplo')

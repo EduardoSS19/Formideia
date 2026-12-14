@@ -21,6 +21,7 @@
 .modular-site .adaptive-footer nav a{color:inherit}
 .modular-site .adaptive-footer>small{grid-column:1/-1;border-top:1px solid var(--linha);padding-top:1rem;color:var(--layout-muted)}
 .modular-site .about-profile{grid-template-columns:minmax(100px,180px) minmax(0,1fr)}
+.modular-site .about-profile.no-portrait{grid-template-columns:minmax(0,1fr);max-width:min(100%,74ch)}
 .modular-site .about-profile img{aspect-ratio:1;object-fit:cover;border-radius:50%}
 .modular-site .about-story{grid-template-columns:1fr}
 .modular-site .about-story img{max-height:50svh;width:100%;object-fit:cover}

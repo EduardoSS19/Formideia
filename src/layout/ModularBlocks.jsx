@@ -33,7 +33,8 @@ export function ModularHero({section,settings,data,style,attributes}){
  const samples=allWorks(data).filter(work=>imageOf(work)).slice(0,5)
  const chapter=samples[activeChapter%samples.length]||sample
  const indexLinks=<nav className="signature-index" aria-label="Explorar seções">{links.map((link,i)=><a key={link.id} href={'#'+link.id}><small>{String(i+1).padStart(2,'0')}</small><span>{link.label}</span><span aria-hidden="true">↗</span></a>)}</nav>
- const chapterControls=samples.length>1&&<div className="signature-chapters" role="group" aria-label="Imagens da apresentação">{samples.map((work,i)=><button key={i} type="button" aria-pressed={activeChapter%samples.length===i} aria-label={work.titulo||'Imagem '+(i+1)} onClick={()=>setActiveChapter(i)}>{String(i+1).padStart(2,'0')}</button>)}</div>
+  const chapterSamples=data.layout.page_schema?.recipe==='drummer-live'?samples.slice(0,3):samples
+  const chapterControls=chapterSamples.length>1&&<div className="signature-chapters" role="group" aria-label="Imagens da apresentação">{chapterSamples.map((work,i)=><button key={i} type="button" aria-pressed={activeChapter%samples.length===i} aria-label={work.titulo||'Imagem '+(i+1)} onClick={()=>setActiveChapter(i)}>{String(i+1).padStart(2,'0')}</button>)}</div>
  const recipe=data.layout.page_schema?.recipe
  const entry=links.find(link=>link.id==='obras')||links[0]
  const experimentalEntry=({atmosphere:'Percorrer ensaios',act:'Abrir o espetáculo',folio:'Abrir o livro',strata:'Explorar projetos',fragments:'Abrir o arquivo',horizon:'Começar a travessia',perspective:'Ver projetos'})[recipe]
@@ -122,7 +123,7 @@ export function ModularAbout({section,settings,data,style,attributes}){
  const profile=data.sobre||{},showBio=data.layout.show_bio!==false&&settings.show_bio!==false,showImage=data.layout.show_bio_image!==false&&settings.show_image!==false
  const variant=settings.layout||'image-left',title=settings.title||(variant==='story'?'Nossa história':variant==='mission'?'Nossa missão':variant==='profile'?'Minha trajetória':'Sobre'),body=settings.body||profile.bio
  if(!showBio&&!showImage)return null
- return <section id={section.id} {...attributes} className={'composer-section composer-about modular-section modular-about about-'+(settings.layout||'image-left')} style={style}>{showImage&&profile.foto&&variant!=='mission'&&<img src={profile.foto} alt={profile.nome||''} loading="lazy"/>}{showBio&&<div>{settings.eyebrow&&<span className="modular-kicker" data-visual-field="eyebrow">{settings.eyebrow}</span>}{variant==='profile'&&<span className="modular-kicker">{profile.frase}</span>}<h2 data-visual-field="title">{title}</h2><p data-visual-field="body">{body}</p></div>}</section>
+  return <section id={section.id} {...attributes} className={'composer-section composer-about modular-section modular-about about-'+(settings.layout||'image-left')+(!(showImage&&profile.foto&&variant!=='mission')?' no-portrait':'')} style={style}>{showImage&&profile.foto&&variant!=='mission'&&<img src={profile.foto} alt={profile.nome||''} loading="lazy"/>}{showBio&&<div>{settings.eyebrow&&<span className="modular-kicker" data-visual-field="eyebrow">{settings.eyebrow}</span>}{variant==='profile'&&<span className="modular-kicker">{profile.frase}</span>}<h2 data-visual-field="title">{title}</h2><p data-visual-field="body">{body}</p></div>}</section>
 }
 export function ModularReferences({section,settings,items,data,style,attributes}){
  const entries=items.length?items:(data.referencias||[]).map(item=>({title:item.titulo||item.title,description:item.descricao||item.description,period:item.periodo||item.ano||item.period,link_url:item.url||item.link_url}))

@@ -17,11 +17,13 @@ function Channels({info,data,preview,detailed=false}){
  return <div className="adaptive-channels">{entries.map((entry,i)=><a key={i} href={preview?undefined:entry.href} target={entry.href.startsWith('http')?'_blank':undefined} rel="noreferrer">{detailed?<><span><small>{entry.label}</small><strong>{entry.value}</strong></span><span aria-hidden="true">↗</span></>:entry.value}</a>)}</div>
 }
 export function AdaptiveContact({section,settings,data,preview,attributes,style}){
- const mode=Object.hasOwn(labels,settings.layout)?settings.layout:'stacked'
- const info=channels(data,settings,preview)
+  const mode=Object.hasOwn(labels,settings.layout)?settings.layout:'stacked'
+  const musician=['drummer-live','musician-session'].includes(data.layout?.page_schema?.recipe)
+  const formLink=musician&&/^\/f\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/?$/i.test(settings.cta_url||'')?settings.cta_url:''
+  const info=channels(data,settings,preview)
  const configured=Boolean(data.sobre?.email||data.sobre?.formulario)
  const form=['stacked','split','quote'].includes(mode)||(mode==='booking'&&!info.booking&&(configured||info.demo))
- const showForm=form&&(configured||preview&&info.demo)
+  const showForm=!musician&&form&&(configured||preview&&info.demo)
  const signature=data.layout?.page_schema?.recipe||''
  const styleGroup=({atmosphere:'quiet',act:'poster',folio:'editorial',strata:'technical',fragments:'round',horizon:'index',perspective:'technical','atlas-explorer':'index','signal-console':'technical','blueprint-practice':'technical','paper-trail':'editorial','editorial-journal':'editorial','orbit-community':'round','market-window':'round','course-path':'round','campaign-stage':'poster','brutalist-type':'poster','cinema-archive':'editorial','motion-screen':'editorial','tattoo-flashbook':'editorial'})[signature]||'quiet'
  const hasDetails=Boolean(info.address||info.hours||info.map)
@@ -30,7 +32,8 @@ export function AdaptiveContact({section,settings,data,preview,attributes,style}
  <Channels info={info} data={data} preview={preview} detailed/>
  {hasDetails&&<div className="adaptive-location">{info.address&&<div><h3>Endereço</h3><p data-visual-field="address">{info.address}</p></div>}{info.hours&&<div><h3>Horários</h3><p data-visual-field="hours">{info.hours}</p></div>}{info.map&&<a data-visual-field="map_url" className="adaptive-button" href={info.map} target="_blank" rel="noreferrer">Ver localização ↗</a>}</div>}
  {info.booking&&<a data-visual-field="booking_url" className="adaptive-button" href={info.booking} target="_blank" rel="noreferrer">{settings.cta_label||'Consultar horários'} ↗</a>}
- {mode!=='booking'&&safe(settings.cta_url)&&<a data-visual-field="cta_label" className="adaptive-button" href={settings.cta_url}>{settings.cta_label||'Saiba mais'} ↗</a>}
+  {musician&&formLink?<a data-visual-field="cta_label" className="adaptive-button" href={preview?undefined:formLink}>{settings.cta_label||'Enviar mensagem pelo formulário'} ↗</a>:!musician&&mode!=='booking'&&safe(settings.cta_url)&&<a data-visual-field="cta_label" className="adaptive-button" href={settings.cta_url}>{settings.cta_label||'Saiba mais'} ↗</a>}
+  {musician&&preview&&!formLink&&<small>Para receber mensagens no painel, crie e publique um formulário em Formulários e cole o endereço /f/…/ nesta seção. Avisos por e-mail exigem destinatário verificado e ativação do envio.</small>}
  {preview&&!configured&&!info.demo&&<small>Configure o e-mail de recebimento no perfil para ativar o envio. O e-mail público desta seção é independente.</small>}
  </div>
  {showForm&&<div className="adaptive-contact-content"><Contato endpoint={data.sobre?.formulario} email={data.sobre?.email} demoMode={preview} embedded quote={mode==='quote'} booking={mode==='booking'}/></div>}

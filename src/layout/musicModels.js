@@ -61,15 +61,21 @@ export function musicDemo(id,base){
     ['Performance ao vivo','Registro ilustrativo de um show. Substitua por vídeo e ficha da apresentação.'],
     ['Groove e dinâmica','Exemplo de registro de técnica; inclua uma gravação autorizada.'],
     ['Bastidores do estúdio','Espaço para uma sessão ou colaboração real.'],
+    ['Ensaio e preparação','Inclua imagens autorizadas de ensaios e preparação.'],
+    ['Detalhes do instrumento','Mostre seus instrumentos e escolhas de som.'],
+    ['Turnê e encontros','Reúna registros de estrada com créditos reais.'],
   ]:[
     ['Sessão de estúdio','Apresente aqui gravações autorizadas e seus créditos.'],
     ['Repertório para show','Mostre estilos atendidos e projetos com permissão.'],
     ['Arranjos e colaboração','Registre o papel desempenhado em cada projeto.'],
+    ['Processo de gravação','Inclua fotos autorizadas da produção.'],
+    ['Equipamentos','Espaço para apresentar instrumentos e recursos.'],
+    ['Bastidores','Mostre projetos e parceiros com permissão.'],
   ]
-  const categories=[{
-    chave:'trabalhos-de-exemplo',titulo:live?'Em cena · exemplos':'Trabalhos · exemplos',
-    obras:works.map(([titulo,descricao],index)=>({titulo,descricao,imagem:art(id,index),detalhe:'Conteúdo demonstrativo · substitua pelo seu material'})),
-  }]
+  const categories=[0,1].map(group=>({
+    chave:'trabalhos-de-exemplo-'+group,titulo:live?(group?'Bastidores · exemplos':'Em cena · exemplos'):(group?'Processo · exemplos':'Trabalhos · exemplos'),
+    obras:works.slice(group*3,group*3+3).map(([titulo,descricao],index)=>({titulo,descricao,imagem:art(id,index+group*3),detalhe:'Conteúdo demonstrativo · substitua pelo seu material'})),
+  }))
   const services=live?[
     {title:'Shows e turnês',description:'Exemplo de serviço: informe repertório, formato e disponibilidade reais.'},
     {title:'Gravações',description:'Exemplo de serviço: descreva equipamento, condições e créditos autorizados.'},
