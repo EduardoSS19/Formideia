@@ -53,7 +53,7 @@ function MonthCalendar({period,items,onOpen,onPick}){
     <div className="cms-agenda-month-grid">
       {period.days.map(day=>{
         const entries=items.filter(item=>overlaps(item,day)).sort((a,b)=>new Date(a.startsAt)-new Date(b.startsAt))
-        return <button type="button" key={day.key} className={'cms-agenda-cell'+(day.inMonth?'':' is-outside')+(entries.length?' has-items':'')} onClick={()=>onPick(day.start)} aria-label={`${day.long}, ${entries.length} ${entries.length===1?'compromisso':'compromissos'}`}>
+        return <button type="button" key={day.key} className={'cms-agenda-cell'+(day.inMonth?'':' is-outside')+(entries.length?' has-items':'')} onClick={()=>onPick(day.start)} aria-label={entries.length?`${day.long}: ${entries.map(item=>`${formatTime(item.startsAt)} ${item.title}`).join('; ')}`:`${day.long}, sem compromissos`}>
           <span className="cms-agenda-cell-day">{day.day}</span>
           {entries.slice(0,2).map(item=><span className={'cms-agenda-chip'+(item.cancelled?' is-cancelled':'')} key={item.id}>{formatTime(item.startsAt)} {item.title}</span>)}
           {entries.length>2&&<span className="cms-agenda-more">+{entries.length-2}</span>}
