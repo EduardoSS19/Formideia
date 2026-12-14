@@ -1,5 +1,11 @@
 # Status — ponto de retomada
 
+## 14/12/2026
+
+- C1 (fatia): catálogo comercial redesenhado com capa do trabalho vinculado, busca, filtros por tipo e situação em chips, preço e estados de disponibilidade, CRUD completo, seleção visual do acervo no lugar de um dropdown, modo somente leitura e estados de carregamento/erro/vazio. A resposta da API de produtos agora inclui `work` (`id`, `title`, `image`, `published`, `category`), resolvido em lote com capas privadas assinadas por site; `workId` e o payload de escrita foram preservados. Nenhum pagamento, pedido ou upload próprio é oferecido.
+- Evidência C1: `studio_commerce` 3/3 testes Django, incluindo isolamento de vínculo e mídia entre sites; `cms-catalog.spec.js` 5/5 em chromium-desktop e webkit-iphone, com 390 px sem overflow; teste de catálogo em `cms-content.spec.js` atualizado e 3/3 no chromium; `tenancy.test_media_integration` e `test_work_import` 17/17; build Vite aprovado; inspeção visual desktop/mobile. Commit `b5d3555`.
+- Commit local na branch `opencode/form-editor`, sem push/merge. Próxima ação: iniciar O1 (propostas/orçamentos) após auditoria do módulo, mantendo envios reais desativados e usando mocks/sandbox.
+
 ## 10/12/2026
 
 - D1 concluída (fatia segura): Designer abre `CmsImageBrowser`/`CmsImageDialog` ao clicar em imagens de seção, `hero`, itens de coleções (`custom`) e itens de flash/referências. Troca individual preserva textos e as demais imagens; reordenação por botões; `artwork_fit` (cover/contain) para seções de imagem; inspetor com miniaturas e estados de carregamento/erro/vazio. Nenhum original privado é exposto; o upload dedicado continua fora até a privacidade do original ser comprovada.
