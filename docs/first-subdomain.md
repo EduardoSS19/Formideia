@@ -1,14 +1,21 @@
 # Primeiro subdomínio de cliente — roteiro seguro
 
 Status: preparação de código concluída. DNS, servidor, banco e produção **não** foram alterados.
-Objetivo: publicar um site de cliente em `<slug>.formideia.com.br`, isolado do site da Luli.
+Objetivo: publicar o site do cliente em `augustodrums.formideia.com.br`, isolado do site da Luli.
+
+## Estado verificado em 15/12/2026
+
+- `formideia.com.br` usa os nameservers `margaret.ns.cloudflare.com` e `rory.ns.cloudflare.com`.
+- A zona ainda não tem A/AAAA/CNAME público para a raiz nem para `www`; `augustodrums.formideia.com.br` responde NXDOMAIN.
+- `www.lulibecker.com.br` continua publicado via Cloudflare, sem alteração.
+- O slug `augustodrums` é válido, não é reservado e foi aprovado pelo comando de ativação em banco temporário local.
 
 ## Antes de executar
 
 Confirmar com o responsável:
 
 - nome do cliente e e-mail de um usuário ativo já cadastrado (ou convite aceito);
-- slug desejado, por exemplo `augusto` — sem `www`, sem hífen nas pontas e fora dos rótulos reservados;
+- confirmação de que o slug será `augustodrums` — sem `www`, sem hífen nas pontas e fora dos rótulos reservados;
 - ambiente (staging ou produção) e **hostname/IP de origem** do tráfego;
 - que textos, obras, fotos, formulário e destinatário pertencem ao cliente e foram autorizados.
 
@@ -18,7 +25,7 @@ Sem o hostname/IP de origem confirmado, parar antes do DNS. O agente não cria n
 
 Criar **um registro para o slug**, nunca um curinga:
 
-- `CNAME` para o hostname da origem ou `A`/`AAAA` para o IP, conforme a topologia do ambiente;
+- nome `augustodrums`, tipo `CNAME` para o hostname da origem ou `A`/`AAAA` para o IP, conforme a topologia do ambiente;
 - proxy Cloudflare (nuvem laranja) coerente com o certificado da origem;
 - SSL/TLS em `Full (strict)` e `Always Use HTTPS`;
 - não criar `*.formideia.com.br` e não alterar `www.lulibecker.com.br`.
@@ -53,7 +60,7 @@ Pelo painel `/gestao/`:
 Alternativa por comando:
 
 ```bash
-python manage.py provision_site --name "Nome do cliente" --slug augusto --owner-email cliente@example.com
+python manage.py provision_site --name "Augusto Drums" --slug augustodrums --owner-email cliente@example.com
 ```
 
 O cadastro nasce privado e `pending`: não publica conteúdo nem concede permissão global.
@@ -63,7 +70,7 @@ O cadastro nasce privado e `pending`: não publica conteúdo nem concede permiss
 Somente após conferir o DNS e o cadastro:
 
 ```bash
-python manage.py activate_site_domain --subdomain augusto
+python manage.py activate_site_domain --subdomain augustodrums
 ```
 
 O comando:
@@ -75,7 +82,7 @@ O comando:
 
 ## 5. Verificação antes de divulgar
 
-- `https://augusto.formideia.com.br/` responde 200 com conteúdo do cliente e certificado válido.
+- `https://augustodrums.formideia.com.br/` responde 200 com conteúdo do cliente e certificado válido.
 - `/api/portfolio/` responde 200 e não contém títulos, obras ou textos da Luli.
 - `/painel/`, `/admin/`, `/gestao/`, `/conta/` e `/api/cms/` respondem 404 no host do cliente.
 - Um host não cadastrado não serve conteúdo legado (404 quando a aplicação recebe a requisição).
@@ -86,7 +93,7 @@ O comando:
 ## 6. Rollback
 
 ```bash
-python manage.py activate_site_domain --subdomain augusto --disable
+python manage.py activate_site_domain --subdomain augustodrums --disable
 ```
 
 O endereço deixa de responder; conta e conteúdo permanecem. Depois, remover o registro DNS. Não apagar o site, a mídia ou o usuário como primeira ação.
