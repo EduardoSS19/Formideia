@@ -168,7 +168,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test infra/media-edge/worker.test.mjs
+      - run: node --test infra/media-edge/worker.test.mjs infra/media-edge/benchmark/worker.test.mjs
 
   backend:
     name: Django checks and tests
