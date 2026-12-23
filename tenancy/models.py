@@ -330,3 +330,18 @@ class TenantCloudinaryConnection(models.Model):
 
     def __str__(self):
         return f"Cloudinary account #{self.account_id}"
+
+
+class TenantCloudinaryOriginal(models.Model):
+    """Private original vault; never used as a public Work or WorkImage field."""
+    portfolio = models.ForeignKey("portfolio.ArtistProfile", on_delete=models.CASCADE)
+    work = models.ForeignKey("portfolio.Work", on_delete=models.CASCADE, related_name="cloudinary_originals")
+    reference = models.CharField(max_length=160, unique=True, editable=False)
+    sha256 = models.CharField(max_length=64, editable=False)
+    size = models.PositiveBigIntegerField()
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+        indexes = [models.Index(fields=("portfolio", "work"), name="cloud_orig_site_work_idx")]
