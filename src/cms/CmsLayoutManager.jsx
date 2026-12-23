@@ -585,19 +585,28 @@ export function CmsLayoutManager({initialWorkspace='models'}){
     frame.src=previewUrl
     return false
   }
-  // The iframe owns the catalog; parent-level controls cannot cover its footer.
+  // The iframe owns the catalog; read its current DOM instead of trusting a
+  // possibly stale queued visibility message or resetting on a late load.
+  const syncSectionLibrary=()=>{
+    try{
+      const frame=inlinePreviewIframeRef.current
+      setSectionLibraryOpen(Boolean(frame?.contentDocument?.querySelector('.visual-editor-panel[data-library-open="true"]')))
+    }catch{setSectionLibraryOpen(false)}
+  }
   useEffect(()=>{
     const receiveCatalog=event=>{
       if(event.origin!==window.location.origin||event.source!==inlinePreviewIframeRef.current?.contentWindow||event.data?.type!=='cms-section-catalog:visibility'||typeof event.data.open!=='boolean')return
-      setSectionLibraryOpen(event.data.open)
+      syncSectionLibrary()
     }
     window.addEventListener('message',receiveCatalog)
     return()=>window.removeEventListener('message',receiveCatalog)
   },[])
   useEffect(()=>{if(!visualEditing||showPublished||!canChange)setSectionLibraryOpen(false)},[visualEditing,showPublished,canChange])
   const handleInlinePreviewFrameLoad=event=>{
-    setSectionLibraryOpen(false)
-    if(restorePreviewRoute(event.currentTarget))sendPreviewUpdate(event.currentTarget.contentWindow,inlinePreviewPayloadRef.current)
+    if(restorePreviewRoute(event.currentTarget)){
+      syncSectionLibrary()
+      sendPreviewUpdate(event.currentTarget.contentWindow,inlinePreviewPayloadRef.current)
+    }else setSectionLibraryOpen(false)
   }
   const inlinePreviewTheme=inlinePreviewPayload.previewTheme||inlinePreviewPayload.settings.default_theme||'escuro'
   const inlinePreviewThemeBackground=inlinePreviewPayload.settings[`${inlinePreviewTheme==='claro'?'light':'dark'}_color_background`]||DEFAULTS.dark_color_background
