@@ -1,6 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.core import mail
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from portfolio.models import ArtistProfile
@@ -43,6 +43,36 @@ class InvitationTests(TestCase):
         self.client.get(url)
         self.assertContains(self.client.get(self.accept),"Convite indisponível")
         self.assertEqual(ArtistMembership.objects.filter(account=self.account).count(),1)
+
+    def test_https_invitation_acceptance_with_csrf_enforced(self):
+        url = self.issue("https-invite@example.test", "owner")
+        client = Client(enforce_csrf_checks=True)
+        token_response = client.get(url, secure=True)
+        self.assertEqual(token_response.status_code, 302)
+        self.assertEqual(token_response["Referrer-Policy"], "no-referrer")
+        self.assertEqual(token_response["Location"], self.accept)
+        page = client.get(self.accept, secure=True)
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page["Referrer-Policy"], "same-origin")
+        self.assertContains(page, '<meta name="referrer" content="same-origin">')
+        fields = {
+            "username": "https-invite-user",
+            "password1": "Strong-invitation-Password-456!",
+            "password2": "Strong-invitation-Password-456!",
+        }
+        # A token is necessary but not sufficient: unsafe cross-origin POSTs
+        # and HTTPS POSTs without Origin/Referer must still be refused.
+        self.assertEqual(client.post(self.accept, fields, secure=True).status_code, 403)
+        fields["csrfmiddlewaretoken"] = client.cookies["csrftoken"].value
+        self.assertEqual(client.post(self.accept, fields, secure=True,
+            HTTP_ORIGIN="https://untrusted.example").status_code, 403)
+        self.assertEqual(client.post(self.accept, fields, secure=True).status_code, 403)
+        self.assertFalse(ArtistMembership.objects.filter(account=self.account).exists())
+        response = client.post(self.accept, fields, secure=True,
+            HTTP_REFERER="https://testserver" + self.accept)
+        self.assertEqual(response.status_code, 302, response.content)
+        self.assertTrue(ArtistMembership.objects.filter(account=self.account,
+            user__email="https-invite@example.test", role="owner").exists())
 
     def test_existing_user_requires_matching_authenticated_account(self):
         url = self.issue(self.existing.email)

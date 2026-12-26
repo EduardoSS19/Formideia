@@ -163,5 +163,7 @@ def invitation_accept(request):
             except IntegrityError:
                 context["error"] = "Não foi possível concluir o cadastro. Revise o usuário e tente novamente."
     response = render(request,"studio_auth/invitation.html",context)
-    response["Referrer-Policy"]="no-referrer"
+    # The token has already been exchanged for session state. Allow only
+    # same-origin referrers so HTTPS form submissions pass Django CSRF checks.
+    response["Referrer-Policy"] = "same-origin"
     return response
