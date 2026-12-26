@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.core.management.base import CommandError
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -116,3 +117,38 @@ class InvitationTests(TestCase):
         self.client.force_login(self.other)
         self.assertEqual(self.client.post(self.action,{"operation":"new","name":"Unauthorized","slug":"forbidden","email":"bad@example.test"}).status_code,403)
         self.assertFalse(ArtistAccount.objects.filter(slug="forbidden").exists())
+
+    def test_invite_origin_rejects_public_platform_root(self):
+        from tenancy.invitations import invite_origin
+        for origin in ("https://formideia.com.br", "https://www.formideia.com.br"):
+            with self.subTest(origin=origin):
+                with override_settings(
+                    PLATFORM_ROOT_DOMAIN="formideia.com.br",
+                    PLATFORM_PUBLIC_HOST_ENABLED=True,
+                    STUDIO_PASSWORD_RESET_ORIGIN=origin,
+                ):
+                    with self.assertRaisesMessage(CommandError, "domínio público da plataforma"):
+                        invite_origin()
+        with override_settings(
+            PLATFORM_ROOT_DOMAIN="formideia.com.br",
+            PLATFORM_PUBLIC_HOST_ENABLED=True,
+            STUDIO_PASSWORD_RESET_ORIGIN="https://www.lulibecker.com.br",
+        ):
+            self.assertEqual(invite_origin(), "https://www.lulibecker.com.br")
+
+    def test_invitation_action_does_not_email_dead_platform_root_link(self):
+        mail.outbox.clear()
+        self.client.force_login(self.admin)
+        with override_settings(
+            PLATFORM_ROOT_DOMAIN="formideia.com.br",
+            PLATFORM_PUBLIC_HOST_ENABLED=True,
+            STUDIO_PASSWORD_RESET_ORIGIN="https://formideia.com.br",
+        ):
+            response = self.client.post(
+                self.action,
+                {"operation": "invite", "account_id": self.account.pk,
+                 "email": "dead-link@example.test", "role": "editor"},
+            )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertFalse(ArtistInvitation.objects.filter(email="dead-link@example.test").exists())

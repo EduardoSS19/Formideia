@@ -50,6 +50,8 @@ PLATFORM_PUBLIC_HOST_ENABLED=false
 
 **Importante:** com `TENANT_PUBLIC_ROUTING=false`, qualquer host não reconhecido pode herdar o site legado. Depois que houver DNS de cliente, não desligar essa flag como rollback; desativar o domínio primeiro ou remover o DNS.
 
+Mantenha `STUDIO_PASSWORD_RESET_ORIGIN` no host atual do Studio (onde `/entrar/` e `/painel/` respondem). O host público `formideia.com.br` não serve rotas privadas; o código recusa convites/reset apontando para a raiz ou `www` da plataforma. Migração do domínio público e preservação do beta tester em produção: [platform-domain-migration.md](platform-domain-migration.md).
+
 ## 3. Cadastro do cliente (execução humana)
 
 Pelo painel `/gestao/`:

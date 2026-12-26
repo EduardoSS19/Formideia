@@ -1,5 +1,10 @@
 # Status — ponto de retomada
 
+## 26/12/2026
+
+- Master integrada (`91e14b4`): `9d25cac` corrige CSRF HTTPS no aceite de convite (Referrer-Policy `same-origin` e teste); sem conflitos. DNS público reconsultado: `formideia.com.br` só tem SOA, `www.formideia.com.br` e `augustodrums.formideia.com.br` seguem NXDOMAIN; `www.lulibecker.com.br` continua 200.
+- Migração para `formideia.com.br` (preparação segura): `is_platform_root_host` identifica raiz/`www` públicas, que servem apenas vitrine (`/painel/`, `/admin/`, `/gestao/`, `/conta/`, `/locais privados` 404). Convites e recuperação de senha agora recusam/não enviam e-mail quando `STUDIO_PASSWORD_RESET_ORIGIN` aponta para esse host público; permanecem no host atual do Studio (ex.: `www.lulibecker.com.br`) até migração específica das rotas privadas. Roteiro `docs/platform-domain-migration.md` preserva beta tester em produção (host, conta, site, DNS e links de convite/reset) e mantém o portfólio legado da Luli. Evidência: `tenancy` 167/167 testes no `.venv` (Django 5.2.20, SQLite de teste), incluindo 4 novos de bloqueio/whitelist; `manage.py check` sem problemas. Nenhum DNS, VPS, Railway, banco, deploy ou e-mail real alterado. Próxima ação: receber origem de `formideia.com.br`, host/URL do beta tester e ambiente; executar staging primeiro e depois cutover humano.
+
 ## 15/12/2026
 
 - Slug do primeiro cliente confirmado: `augustodrums`. DNS público em 15/12: zona `formideia.com.br` no Cloudflare (`margaret`/`rory`), sem A/AAAA/CNAME para raiz ou `www`; `augustodrums.formideia.com.br` ainda NXDOMAIN; `www.lulibecker.com.br` intacto. Validação local em banco SQLite temporário (removido ao final): antes da ativação a API do host respondia 404; `activate_site_domain --subdomain augustodrums` gravou `active`/verificado; `/api/portfolio/` passou a 200; `/painel/`, `/admin/`, `/gestao/` e `/api/cms/sites/` responderam 404; host desconhecido respondeu 404. Roteiro e backlog atualizados com o slug. Ainda faltam e-mail do proprietário, ambiente, hostname/IP de origem e execução humana de DNS/variáveis/ativação. Nenhum DNS, VPS, banco real, deploy ou e-mail alterado.
