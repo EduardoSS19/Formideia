@@ -16,10 +16,12 @@ from django.core.exceptions import RequestDataTooBig
 from django.core.validators import validate_email
 from django.db.models import Prefetch, Q
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
+from django.http.request import split_domain_port
 from django.shortcuts import redirect
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
+from config.platform_hosts import is_platform_root_host
 from .models import ArtistProfile, BackgroundFrame, Category, Reference, SocialLink, Work
 from .tenant_content import legacy_cms_allowed, public_profile, public_queryset
 from tenancy.public_media import work_cover_urls, work_gallery_urls
@@ -398,8 +400,67 @@ def healthcheck(request):
     return JsonResponse({"status": "ok"})
 
 
+def _is_platform_root_request(request):
+    host, _ = split_domain_port(request.get_host())
+    return is_platform_root_host(host, settings.PLATFORM_ROOT_DOMAIN)
+
+
+def _platform_private_shell(request):
+    """Serve the SPA shell for the platform panel without legacy metadata."""
+    if settings.DEBUG:
+        query = request.META.get("QUERY_STRING", "")
+        return redirect(f"http://127.0.0.1:5173{request.path}{'?' + query if query else ''}")
+    index_file = settings.FRONTEND_DIST / "index.html"
+    if not index_file.is_file():
+        raise Http404("Frontend ainda não compilado.")
+    html = index_file.read_text(encoding="utf-8")
+    name = escape(settings.PLATFORM_NAME)
+    html = html.replace("<title>Portfólio</title>", f"<title>{name}</title>", 1)
+    html = html.replace("</head>", '<meta name="robots" content="noindex,nofollow" /></head>', 1)
+    response = HttpResponse(html, content_type="text/html; charset=utf-8")
+    response["Cache-Control"] = "private, no-store"
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    response["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+def _validate_private_preview(request):
+    """Show a tenant preview only after checking membership on every request."""
+    from .tenant_content import PortfolioContent
+    from django.core.exceptions import PermissionDenied
+    if getattr(request, "tenant_portfolio", None) is not None or not request.GET.get("layout_preview"):
+        raise Http404("Prévia indisponível.")
+    preview_site = request.GET.get("tenant_preview")
+    try:
+        if not preview_site.isascii() or not preview_site.isdecimal() or len(preview_site) > 18:
+            raise ValueError
+        PortfolioContent.for_member(request.user, int(preview_site))
+    except (AttributeError, ValueError, PermissionDenied):
+        raise Http404("Prévia indisponível.")
+
+
+def _platform_frontend(request):
+    path = request.path.rstrip("/") or "/"
+    if path == "/":
+        if request.GET.get("tenant_preview") is not None:
+            _validate_private_preview(request)
+            return _platform_private_shell(request)
+        from config.platform_public_urls import platform_home
+        return platform_home(request)
+    if path == "/studio":
+        from config.platform_public_urls import platform_shell
+        return platform_shell(request)
+    if path == "/painel":
+        if request.GET.get("workspace") != "sites":
+            return redirect("/painel/?workspace=sites")
+        return _platform_private_shell(request)
+    raise Http404("Recurso indisponível neste domínio.")
+
+
 @require_GET
 def frontend(request):
+    if _is_platform_root_request(request):
+        return _platform_frontend(request)
     # Never use legacy HTML metadata for a private preview, even on the
     # legacy host. The API independently checks membership on every request.
     if request.path.rstrip('/') == '/painel' and request.user.is_authenticated and not legacy_cms_allowed(request.user) and request.GET.get('workspace') != 'sites':
@@ -418,19 +479,9 @@ def frontend(request):
         response["X-Robots-Tag"] = "noindex, nofollow"
         response["Referrer-Policy"] = "no-referrer"
         return response
-    preview_site = request.GET.get("tenant_preview")
-    if preview_site is not None:
-        from .tenant_content import PortfolioContent
-        from django.core.exceptions import PermissionDenied
+    if request.GET.get("tenant_preview") is not None:
         from django.views.decorators.cache import add_never_cache_headers
-        if getattr(request, "tenant_portfolio", None) is not None or not request.GET.get("layout_preview"):
-            raise Http404("Prévia indisponível.")
-        try:
-            if not preview_site.isascii() or not preview_site.isdecimal() or len(preview_site) > 18:
-                raise ValueError
-            PortfolioContent.for_member(request.user, int(preview_site))
-        except (ValueError, PermissionDenied):
-            raise Http404("Prévia indisponível.")
+        _validate_private_preview(request)
         if settings.DEBUG:
             response = redirect(f"http://127.0.0.1:5173{request.path}?{request.META.get('QUERY_STRING', '')}")
         else:

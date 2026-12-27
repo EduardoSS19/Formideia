@@ -39,10 +39,11 @@ def invite_origin():
             or not parsed.hostname or parsed.username or parsed.password
             or parsed.path or parsed.query or parsed.fragment):
         raise CommandError("Configure uma origem segura para os convites.")
-    if is_platform_root_host(parsed.hostname, settings.PLATFORM_ROOT_DOMAIN):
+    if (is_platform_root_host(parsed.hostname, settings.PLATFORM_ROOT_DOMAIN)
+            and not getattr(settings, "PLATFORM_PUBLIC_HOST_ENABLED", False)):
         raise CommandError(
-            "O domínio público da plataforma não tem acesso ao painel. "
-            "Use a origem atual do Studio em STUDIO_PASSWORD_RESET_ORIGIN."
+            "O domínio da plataforma está desativado. Ative PLATFORM_PUBLIC_HOST_ENABLED "
+            "ou use a origem atual do Studio em STUDIO_PASSWORD_RESET_ORIGIN."
         )
     return origin
 

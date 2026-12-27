@@ -58,9 +58,10 @@ class StudioPasswordResetView(auth_views.PasswordResetView):
             return self._done()
         if parsed.scheme != "https" and not settings.DEBUG:
             return self._done()
-        # The platform root only serves the public site; a reset link there
-        # would lead to 404. Keep the configured Studio origin instead.
-        if is_platform_root_host(parsed.hostname, settings.PLATFORM_ROOT_DOMAIN):
+        # The platform root serves Studio only when explicitly enabled. Do not
+        # email a link to a host that would answer 404.
+        if (is_platform_root_host(parsed.hostname, settings.PLATFORM_ROOT_DOMAIN)
+                and not getattr(settings, "PLATFORM_PUBLIC_HOST_ENABLED", False)):
             return self._done()
         form.save(
             use_https=parsed.scheme == "https",

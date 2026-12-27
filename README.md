@@ -70,7 +70,7 @@ Variáveis principais no serviço web do Railway:
 
 O Django deriva as origens CSRF HTTPS dos hosts configurados. Depois de apontar o DNS e publicar, teste a página inicial, o login em `/admin/` e o formulário de contato.
 
-Domínios atuais: `formideia.com.br` é a vitrine pública da plataforma e mantém o painel privado nos hosts legados até revisão própria; `STUDIO_PASSWORD_RESET_ORIGIN` deve continuar no host onde `/entrar/` e `/painel/` respondem. Consulte [docs/platform-domain-migration.md](docs/platform-domain-migration.md) e [docs/first-subdomain.md](docs/first-subdomain.md).
+Domínios atuais: com `PLATFORM_PUBLIC_HOST_ENABLED=true`, `formideia.com.br`/`www.formideia.com.br` servem a vitrine pública e o Studio (login, painel, gestão, conta, convites e recuperação de senha), aceitando `STUDIO_PASSWORD_RESET_ORIGIN` na raiz; `www.lulibecker.com.br` mantém o portfólio legado isolado. Enquanto a flag estiver `false`, a raiz responde 404 e o painel permanece nos hosts legados. Consulte [docs/platform-domain-migration.md](docs/platform-domain-migration.md) e [docs/first-subdomain.md](docs/first-subdomain.md).
 
 ## Métricas de acesso (Google Tag Manager + Google Analytics 4)
 

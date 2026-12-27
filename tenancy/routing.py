@@ -1,4 +1,4 @@
-"""Fail-closed public tenant routing. Private CMS remains legacy-only."""
+"""Fail-closed host routing: platform root app, public-only tenant sites."""
 from django.conf import settings
 from django.http import HttpResponseNotFound
 from django.http.request import split_domain_port
@@ -8,8 +8,18 @@ from .models import ArtistDomain
 
 
 RESERVED_LABELS = frozenset({"www", "admin", "api", "studio", "painel", "conta", "gestao", "mail", "static", "media", "assets", "auth", "app", "staging", "status", "support"})
+# Legacy public endpoints and legacy-only CMS are never served on the platform root.
+PLATFORM_ROOT_BLOCKED_PATHS = frozenset({"/api/portfolio/", "/api/contact/"})
+LEGACY_CMS_PREFIX = "/api/cms/"
+TENANT_CMS_PREFIX = "/api/cms/sites/"
 PUBLIC_API_PATHS = frozenset({"/api/portfolio/", "/api/contact/", "/api/health/"})
 PRIVATE_ROOTS = frozenset({"admin", "painel", "gestao", "conta", "entrar", "sair", "studio", "api"})
+
+
+def is_blocked_on_platform_root(path):
+    return path in PLATFORM_ROOT_BLOCKED_PATHS or (
+        path.startswith(LEGACY_CMS_PREFIX) and not path.startswith(TENANT_CMS_PREFIX)
+    )
 
 
 def resolve_public_domain(host):
@@ -34,20 +44,25 @@ class TenantPublicRoutingMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        platform_enabled = getattr(settings, "PLATFORM_PUBLIC_HOST_ENABLED", False)
-        if not settings.TENANT_PUBLIC_ROUTING and not platform_enabled:
-            return self.get_response(request)
-        host, _ = split_domain_port(request.get_host())
-        host = host.rstrip(".").lower()
+        # Health checks are safe on every configured host, including disabled roots.
         if request.path == "/api/health/":
             return self.get_response(request)
+        platform_enabled = getattr(settings, "PLATFORM_PUBLIC_HOST_ENABLED", False)
         platform_root = settings.PLATFORM_ROOT_DOMAIN
+        host, _ = split_domain_port(request.get_host())
+        host = host.rstrip(".").lower()
+        if platform_root and host in (platform_root, "www." + platform_root):
+            # The platform root serves the main app (Studio included) only when
+            # explicitly enabled; never fall through into the legacy portfolio.
+            if not platform_enabled:
+                return HttpResponseNotFound("Site não encontrado.")
+            request.platform_root_host = True
+            if is_blocked_on_platform_root(request.path):
+                return HttpResponseNotFound("Recurso indisponível neste domínio.")
+            return self.get_response(request)
+        if not settings.TENANT_PUBLIC_ROUTING and not platform_enabled:
+            return self.get_response(request)
         if platform_enabled and platform_root:
-            # Never allow a platform host (including reserved labels) to fall
-            # through into the legacy portfolio or private CMS.
-            if host in (platform_root, "www." + platform_root):
-                request.urlconf = "config.platform_public_urls"
-                return self.get_response(request)
             if host.endswith("." + platform_root):
                 label = host[:-(len(platform_root) + 1)]
                 if "." in label or label in RESERVED_LABELS or not settings.TENANT_PUBLIC_ROUTING:

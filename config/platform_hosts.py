@@ -18,10 +18,10 @@ def include_platform_hosts(hosts, root_domain):
 
 
 def is_platform_root_host(host, root_domain):
-    """Whether host is the public platform root (apex or www), not a tenant.
+    """Whether host is the platform root (apex or www), not a tenant.
 
-    Private Studio routes (login, panel, invitations, password reset) are not
-    served on this host; do not build emailed links to it until that changes.
+    When PLATFORM_PUBLIC_HOST_ENABLED is on, this host serves the public
+    storefront and the Studio routes. Tenant subdomains remain public-only.
     """
     root = normalize_host(root_domain)
     candidate = normalize_host(host)
