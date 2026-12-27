@@ -7,13 +7,13 @@ from tenancy.views import site_registry
 from studio_exhibitions.views import exhibitions, exhibition_detail
 from studio_projects.views import projects, project_detail
 from studio_workspace.views import workspace_preferences
-from studio_forms.views import forms_list, form_detail
+from studio_forms.views import forms_list, form_detail, form_submissions
 from studio_contracts.views import contracts, contract_detail
 from tenancy.work_import_api import import_works
 from studio_commerce.views import products, product_detail
 from studio_agenda.views import appointments, appointment_detail
 from studio_clients.views import clients, client_detail
-from studio_proposals.views import proposals, proposal_detail
+from studio_proposals.views import proposals, proposal_detail, proposal_send
 from tenancy.collections_api import collections, collection_detail
 from tenancy.workspace_preview import published_preview
 from tenancy.image_queue_api import image_intake, image_status
@@ -46,6 +46,7 @@ urlpatterns = [
     path("cms/sites/<int:site_id>/collections/<int:collection_id>/", collection_detail, name="tenant-collection-detail"),
     path("cms/sites/<int:site_id>/proposals/", proposals, name="tenant-proposals"),
     path("cms/sites/<int:site_id>/proposals/<int:proposal_id>/", proposal_detail, name="tenant-proposal-detail"),
+    path("cms/sites/<int:site_id>/proposals/<int:proposal_id>/send/", proposal_send, name="tenant-proposal-send"),
     path("cms/sites/<int:site_id>/clients/", clients, name="tenant-clients"),
     path("cms/sites/<int:site_id>/clients/<int:client_id>/", client_detail, name="tenant-client-detail"),
     path("cms/sites/<int:site_id>/appointments/", appointments, name="tenant-appointments"),
@@ -54,6 +55,7 @@ urlpatterns = [
     path("cms/sites/<int:site_id>/products/<int:product_id>/", product_detail, name="tenant-product-detail"),
     path("cms/sites/<int:site_id>/forms/", forms_list, name="tenant-forms"),
     path("cms/sites/<int:site_id>/forms/<int:form_id>/", form_detail, name="tenant-form-detail"),
+    path("cms/sites/<int:site_id>/forms/<int:form_id>/submissions/", form_submissions, name="tenant-form-submissions"),
     path("cms/sites/<int:site_id>/contracts/", contracts, name="tenant-contracts"),
     path("cms/sites/<int:site_id>/contracts/<int:contract_id>/", contract_detail, name="tenant-contract-detail"),
     path("cms/sites/<int:site_id>/works/import/", import_works, name="tenant-works-import"),

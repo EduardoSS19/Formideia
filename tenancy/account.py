@@ -3,6 +3,7 @@ from hashlib import sha256
 from urllib.parse import urlsplit
 
 from config.client_ip import client_ip
+from config.platform_hosts import is_platform_root_host
 from django.conf import settings
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
@@ -56,6 +57,11 @@ class StudioPasswordResetView(auth_views.PasswordResetView):
         if parsed.scheme not in ("https", "http") or not parsed.netloc or parsed.username or parsed.password or parsed.path not in ("", "/") or parsed.query or parsed.fragment:
             return self._done()
         if parsed.scheme != "https" and not settings.DEBUG:
+            return self._done()
+        # The platform root serves Studio only when explicitly enabled. Do not
+        # email a link to a host that would answer 404.
+        if (is_platform_root_host(parsed.hostname, settings.PLATFORM_ROOT_DOMAIN)
+                and not getattr(settings, "PLATFORM_PUBLIC_HOST_ENABLED", False)):
             return self._done()
         form.save(
             use_https=parsed.scheme == "https",

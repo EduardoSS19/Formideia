@@ -3,6 +3,7 @@ from pathlib import Path
 
 import dj_database_url
 from config.client_ip import parse_trusted_proxy_ips
+from config.platform_hosts import include_platform_hosts
 from config.r2_settings import tenant_r2_storage, published_r2_config, public_media_host
 from django.core.exceptions import ImproperlyConfigured
 
@@ -40,6 +41,9 @@ for extra_host in (
 ):
     if extra_host and extra_host not in ALLOWED_HOSTS:
         ALLOWED_HOSTS.append(extra_host)
+# Tenant subdomains resolve only when PLATFORM_ROOT_DOMAIN is configured;
+# the wildcard keeps unknown labels fail-closed in TenantPublicRoutingMiddleware.
+ALLOWED_HOSTS = include_platform_hosts(ALLOWED_HOSTS, PLATFORM_ROOT_DOMAIN)
 
 # Origens confiáveis para o login do /admin (CSRF), derivadas do ALLOWED_HOSTS.
 # Também aceita extras pela variável CSRF_TRUSTED_ORIGINS (separadas por vírgula).
@@ -230,6 +234,14 @@ DEFAULT_FROM_EMAIL = os.environ.get(
     EMAIL_HOST_USER or ("webmaster@localhost" if DEBUG else ""),
 )
 EMAIL_TIMEOUT = 15
+
+# Respostas de formulários são sempre guardadas na caixa de entrada do painel.
+# O encaminhamento por e-mail para destinatários verificados exige ativação explícita.
+STUDIO_FORMS_EMAIL_ENABLED = os.environ.get("STUDIO_FORMS_EMAIL_ENABLED", "false").lower() == "true"
+STUDIO_FORMS_SUBMISSION_LIMIT = int(os.environ.get("STUDIO_FORMS_SUBMISSION_LIMIT", "8"))
+STUDIO_FORMS_SITE_LIMIT = int(os.environ.get("STUDIO_FORMS_SITE_LIMIT", "60"))
+# O envio de propostas para clientes e uma integracao sensivel: desativado por padrao.
+STUDIO_PROPOSALS_EMAIL_ENABLED = os.environ.get("STUDIO_PROPOSALS_EMAIL_ENABLED", "false").lower() == "true"
 YOUTUBE_API_KEY = os.environ.get("YOUTUBE_API_KEY", "")
 
 if EMAIL_USE_TLS and EMAIL_USE_SSL:

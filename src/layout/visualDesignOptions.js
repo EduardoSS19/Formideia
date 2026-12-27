@@ -92,7 +92,7 @@ export const TYPE_FIELDS={
  footer:[{name:'layout',title:'Formato do rodapé',options:ADAPTIVE_VARIANTS.footer}],
  'rich-text':[{name:'layout',title:'Formato do texto',options:ADAPTIVE_VARIANTS['rich-text']}],
  'featured-work':[{name:'layout',title:'Formato do destaque',options:ADAPTIVE_VARIANTS['featured-work']}],
- image:[{name:'layout',title:'Apresentação da imagem',options:ADAPTIVE_VARIANTS.image},{name:'ratio',title:'Formato da imagem',options:[['landscape','Horizontal'],['portrait','Vertical'],['square','Quadrado']]}],
+ image:[{name:'layout',title:'Apresentação da imagem',options:ADAPTIVE_VARIANTS.image},{name:'ratio',title:'Formato da imagem',options:[['landscape','Horizontal'],['portrait','Vertical'],['square','Quadrado']]},{name:'artwork_fit',title:'Enquadramento da imagem',options:[['','Do modelo'],['cover','Preencher o espaço'],['contain','Mostrar a imagem inteira']]}],
  'tattoo-flash':[{name:'gallery_mode',title:'Experiência desta coleção',options:[['','Herdar do site'],...GALLERY_VIEW_OPTIONS.map(([value,label])=>[value,label])]},{name:'gallery_columns',title:'Colunas desta coleção',options:[['','Herdar do site'],['2','Duas'],['3','Três'],['4','Quatro']]}],
  custom:[{name:'layout',title:'Design da coleção',options:[['','Padrão'],['cards','Cartões'],['list','Lista']]}],
 }

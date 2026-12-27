@@ -24,6 +24,8 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods, require_GET
 from django.views.decorators.clickjacking import xframe_options_deny
 
+from config.platform_hosts import is_platform_root_host
+
 from .models import ArtistAccount, ArtistInvitation, ArtistMembership
 
 SESSION_KEY = "studio_invite_digest"
@@ -37,6 +39,12 @@ def invite_origin():
             or not parsed.hostname or parsed.username or parsed.password
             or parsed.path or parsed.query or parsed.fragment):
         raise CommandError("Configure uma origem segura para os convites.")
+    if (is_platform_root_host(parsed.hostname, settings.PLATFORM_ROOT_DOMAIN)
+            and not getattr(settings, "PLATFORM_PUBLIC_HOST_ENABLED", False)):
+        raise CommandError(
+            "O domínio da plataforma está desativado. Ative PLATFORM_PUBLIC_HOST_ENABLED "
+            "ou use a origem atual do Studio em STUDIO_PASSWORD_RESET_ORIGIN."
+        )
     return origin
 
 

@@ -210,7 +210,9 @@ test('prévia contextual usa Floating UI, respeita a largura reduzida e fecha ao
   const horizontalGap=Math.max(0,anchoredGeometry.option.left-anchoredGeometry.preview.right,anchoredGeometry.preview.left-anchoredGeometry.option.right)
   expect(Math.min(verticalGap,horizontalGap)).toBeLessThanOrEqual(24)
 
-  await expect.poll(() => temporaryFrame.evaluate(frame => frame.contentDocument?.querySelector('.site-shell')?.getAttribute('data-layout-hero-align'))).toBe('left')
+  // A moldura comparativa carrega outra instância do app; no servidor de
+  // desenvolvimento ela pode demorar mais que os 5s padrão para montar o site.
+  await expect.poll(() => temporaryFrame.evaluate(frame => frame.contentDocument?.querySelector('.site-shell')?.getAttribute('data-layout-hero-align')), {timeout:20000}).toBe('left')
 
   // O hover deve aplicar quatro colunas no viewport desktop real, não numa página mobile ampliada.
   const fourColumnsOption = compositionGroup.locator('.cms-layout-option').filter({ hasText: '4 colunas' })
@@ -319,7 +321,7 @@ test('prévia contextual usa Floating UI, respeita a largura reduzida e fecha ao
   await expect.poll(() => floatingFrame.evaluate(frame => frame.getBoundingClientRect().width)).toBeGreaterThan(beforeResize + 50)
 })
 
-test('prévia contextual permanece acessível e dentro da tela em celular', async ({ page }) => {
+test('prévia contextual permanece acessível e dentro da tela em celular', async ({ page, hasTouch }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await mockDashboard(page)
   await page.route('**/api/cms/layout/', route => route.fulfill({
@@ -341,6 +343,7 @@ test('prévia contextual permanece acessível e dentro da tela em celular', asyn
   await revealOption(option)
   await option.scrollIntoViewIfNeeded()
   await revealOption(option.locator('input'))
+  await page.keyboard.press('Tab')
   await option.locator('input').focus()
 
   const preview = page.locator('.cms-layout-hover-preview')
@@ -355,8 +358,10 @@ test('prévia contextual permanece acessível e dentro da tela em celular', asyn
   await preview.getByRole('button', { name: 'Fechar prévia temporária' }).click()
   await expect(preview).toBeHidden()
   await revealOption(option.locator('input'))
-  await option.locator('input').check()
+  if(hasTouch)await option.tap()
+  else await option.locator('input').check()
   await expect(option.locator('input')).toBeChecked()
+  await expect(preview).toBeHidden()
 })
 
 test('CMS permite oferecer uma ou duas experiências de galeria e salva a segunda escolha', async ({ page }) => {
@@ -900,6 +905,44 @@ test('edição visual sincroniza design e estrutura, preservando modo visitante'
  expect(saved.page_schema.pages[0].sections.find(section=>section.id==='obras').settings.align).toBe('right')
 })
 
+test('tamanho da seção tem controles acessíveis, restaura e persiste no rascunho', async ({page})=>{
+ let saved=null
+ await mockDashboard(page)
+ await page.route('**/api/cms/layout/',route=>{
+  if(route.request().method()==='PATCH')saved=route.request().postDataJSON()
+  return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:saved||{page_schema:{version:1,engine:'modular',pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'imagem',type:'image',settings:{title:'Estudo',image_url:'/media/a.jpg',ratio:'landscape'}},{id:'contato',type:'contact',settings:{title:'Contato'}}]}]}},permissions:{canChange:true}})})
+ })
+ await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Pessoa',bio:''},layout:{}})}))
+ await page.goto('/painel',{waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+ const frame=page.locator('.cms-layout-inline-preview').frameLocator('iframe')
+ await expect(frame.locator('.site-shell')).toBeVisible({timeout:30000})
+ await frame.locator('#imagem').click({position:{x:12,y:12}})
+ const panel=frame.getByRole('complementary',{name:'Design da seção'})
+ const size=panel.locator('details.visual-section-size')
+ await size.locator('summary').click()
+ await size.getByRole('group',{name:'Largura da seção'}).getByRole('button',{name:'75%'}).click()
+ await expect(frame.locator('#imagem')).toHaveAttribute('data-designer-width','75')
+ await size.getByRole('group',{name:'Altura mínima da seção'}).getByRole('button',{name:'400 px'}).click()
+ await expect(frame.locator('#imagem')).toHaveAttribute('data-designer-height','400')
+ await expect(size.locator('summary')).toContainText('Largura 75% · Altura mínima 400 px')
+ await size.getByRole('button',{name:'Restaurar tamanho original'}).click()
+ await expect.poll(()=>frame.locator('#imagem').getAttribute('data-designer-width')).toBeNull()
+ await expect.poll(()=>frame.locator('#imagem').getAttribute('data-designer-height')).toBeNull()
+ await size.getByRole('group',{name:'Largura da seção'}).getByRole('button',{name:'50%'}).click()
+ await size.getByRole('group',{name:'Altura mínima da seção'}).getByRole('button',{name:'560 px'}).click()
+ await page.getByRole('button',{name:'Salvar design',exact:true}).click()
+ await expect.poll(()=>saved?.page_schema?.pages?.[0]?.sections?.find(section=>section.id==='imagem')?.settings?.width_percent).toBe('50')
+ expect(saved.page_schema.pages[0].sections.find(section=>section.id==='imagem').settings.min_height).toBe('560')
+ await page.reload({waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+ await expect(frame.locator('.site-shell')).toBeVisible({timeout:30000})
+ await frame.locator('#imagem').click({position:{x:12,y:12}})
+ await expect(frame.locator('#imagem')).toHaveAttribute('data-designer-width','50')
+ await expect(frame.locator('#imagem')).toHaveAttribute('data-designer-height','560')
+ await expect(frame.getByRole('complementary',{name:'Design da seção'}).locator('details.visual-section-size summary')).toContainText('Largura 50% · Altura mínima 560 px')
+})
+
 test('modo foco mantém o mesmo iframe e o rascunho com menus laterais independentes', async ({page})=>{
  await mockDashboard(page)
  await page.route('**/api/cms/layout/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:{presentation_mode:'lista',hero_alignment:'center'},permissions:{canChange:true}})}))
@@ -1095,6 +1138,37 @@ test('modelos independentes reorganizam a estrutura e preservam conteúdo sem co
  await page.getByRole('button',{name:'Voltar sem escolher'}).click()
  await expect(frame.locator('[data-site-engine=modular]')).toHaveCount(0)
  expect(saved).toBeNull()
+})
+
+test('modelo de baterista permite comparar exemplo, salvar receita e manter conteúdo real isolado',async({page})=>{
+  const formUrl='/f/11111111-1111-4111-8111-111111111111/'
+  const original={version:1,pages:[{id:'inicio',slug:'inicio',title:'Início',published:true,sections:[{id:'apresentacao',type:'hero',settings:{}},{id:'obras',type:'gallery',settings:{}},{id:'contato',type:'contact',settings:{cta_url:formUrl}}]}]}
+  let saved=null
+  await mockDashboard(page)
+  await page.route('**/api/cms/layout/',route=>{
+    if(route.request().method()==='PATCH')saved=route.request().postDataJSON()
+    return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:saved||{page_schema:original,custom_sections:[]},permissions:{canChange:true}})})
+  })
+  await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:{nome:'Meu nome real',bio:'Minha trajetória real'},layout:{page_schema:original}})}))
+  await page.goto('/painel',{waitUntil:'domcontentloaded'})
+  await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+  await page.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:'Modelos'}).click()
+  await page.locator('.cms-layout-preset-card').filter({hasText:'Pulso / baterista em cena'}).getByRole('button',{name:/Visualizar modelo/}).click()
+  const frame=page.frameLocator('iframe[title^="Prévia completa do portfólio"]')
+  await expect(frame.locator('[data-site-engine="modular"]')).toHaveAttribute('data-site-recipe','drummer-live')
+  await expect(frame.locator('.modular-hero h1')).toHaveText('Meu nome real')
+  await expect(frame.locator('.adaptive-contact .adaptive-button')).toContainText('Enviar mensagem pelo formulário')
+  await expect(frame.locator('.adaptive-contact .form-contato')).toHaveCount(0)
+  await openPreviewOptions(page)
+  await page.locator('.cms-layout-inline-preview').getByRole('button',{name:'Conteúdo de exemplo',exact:true}).click()
+  await expect(frame.locator('.modular-hero h1')).toHaveText('Baterista de exemplo')
+  expect(saved).toBeNull()
+  if(test.info().project.name==='webkit-iphone')await page.getByRole('button',{name:'Recolher controles da prévia'}).click()
+  await page.locator('.cms-layout-inline-preview').getByRole('button',{name:'Confirmar este layout'}).click()
+  await page.getByRole('button',{name:'Salvar design'}).click()
+  await expect.poll(()=>saved?.page_schema?.recipe).toBe('drummer-live')
+  expect(JSON.stringify(saved)).not.toMatch(/Baterista de exemplo|\/music-demo\/|contato@example.test/)
+  await expect(frame.locator('.modular-hero h1')).toHaveText('Meu nome real')
 })
 
 test('as 21 experiências públicas têm receitas independentes, conteúdo coerente e cabem em três resoluções',async({page},testInfo)=>{
@@ -1442,6 +1516,7 @@ test('edição visual de imagem atualiza fonte, descrição e legenda no rascunh
  const library=page.getByRole('dialog',{name:'Biblioteca de imagens'})
  await expect(library).toBeVisible()
  await library.getByRole('button',{name:'Imagem da biblioteca',exact:true}).click()
+ await library.getByRole('button',{name:'Usar esta imagem'}).click()
  await expect(library).toHaveCount(0)
  await expect(frame.locator('#foto img')).toHaveAttribute('src','/static/library.jpg')
  expect(saved).toBeNull()
@@ -1712,6 +1787,65 @@ test('primeiro acesso permite múltiplas áreas e objetivos e adiciona somente s
  await page.getByRole('button',{name:'Salvar design',exact:true}).click()
  await expect.poll(()=>saved?.page_schema?.pages[0]?.sections.map(section=>section.type)).toEqual(['menu','resources','gallery'])
  expect(saved.page_schema.recipe).toBeUndefined()
+})
+
+test('página criada na criação guiada persiste e mantém o modelo escolhido',async({page})=>{
+ await mockDashboard(page)
+ let saved=null
+ await page.route('**/api/cms/layout/',route=>{if(route.request().method()==='PATCH')saved=route.request().postDataJSON();return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:saved||{},permissions:{canChange:true}})})})
+ await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:null,layout:{}})}))
+ await page.setViewportSize({width:1440,height:900})
+ await page.goto('/painel',{waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+ await page.getByRole('button',{name:'Explorar todos os modelos sem responder'}).click()
+ await page.locator('.cms-layout-preset-card').filter({hasText:'Ateliê / obra em série'}).getByRole('button',{name:'Visualizar modelo no meu site'}).click()
+ await page.getByRole('button',{name:'Confirmar este layout'}).click()
+ const editor=page.getByRole('dialog',{name:'Editor em foco'})
+ await editor.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:/Páginas e seções/}).click()
+ await editor.getByRole('button',{name:'Adicionar página'}).click()
+ await editor.locator('details.cms-pages-page-settings > summary').click()
+ await editor.getByLabel('Nome no menu').fill('Sobre')
+ await editor.getByRole('button',{name:'Salvar design',exact:true}).click()
+ await expect.poll(()=>saved?.page_schema?.pages?.length).toBe(2)
+ expect(saved.page_schema.recipe).toBe('visual-artist')
+ expect(saved.page_schema.pages[1].title).toBe('Sobre')
+ await page.reload({waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+ const reloaded=page.getByRole('dialog',{name:'Editor em foco'})
+ await reloaded.getByRole('navigation',{name:'Seções de aparência'}).getByRole('button',{name:/Páginas e seções/}).click()
+ await expect(reloaded.locator('.cms-pages-tree-page-button').filter({hasText:'Sobre'})).toBeVisible()
+ await expect(page.frameLocator('iframe[title^="Prévia completa do portfólio"]').locator('[data-site-engine=modular]')).toHaveAttribute('data-site-recipe','visual-artist')
+})
+
+test('criação guiada cabe em telas estreitas e conclui sem rolagem horizontal',async({page})=>{
+ await mockDashboard(page)
+ await page.route('**/api/cms/layout/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({settings:{},permissions:{canChange:true}})}))
+ await page.route('**/api/portfolio/',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({categorias:[],referencias:[],frames:[],redes:[],sobre:null,layout:{}})}))
+ await page.setViewportSize({width:390,height:844})
+ await page.goto('/painel',{waitUntil:'domcontentloaded'})
+ await page.locator('.cms-nav').getByRole('button',{name:/Design do site/}).click()
+ const welcome=page.getByRole('dialog',{name:'Como você quer criar seu site?'})
+ await expect(welcome).toBeVisible()
+ const dialog=page.locator('.cms-start-dialog')
+ const fits=async()=>dialog.evaluate(element=>element.scrollWidth<=element.clientWidth+1&&element.getBoundingClientRect().x>=0&&element.getBoundingClientRect().right<=window.innerWidth)
+ await expect.poll(fits).toBe(true)
+ await welcome.getByRole('button',{name:/Criar do zero/}).click()
+ await page.getByRole('button',{name:'Artes e criação',exact:true}).click()
+ await page.getByRole('button',{name:'Continuar',exact:true}).click()
+ await page.getByRole('button',{name:'Apresentar meu trabalho',exact:true}).click()
+ await page.getByRole('button',{name:'Sugerir seções',exact:true}).click()
+ const suggestions=page.locator('.cms-starter-sections')
+ await expect(suggestions.getByRole('checkbox').first()).toBeVisible()
+ await expect.poll(()=>suggestions.evaluate(element=>element.scrollWidth<=element.clientWidth+1)).toBe(true)
+ await page.getByRole('button',{name:'Organizar seções',exact:true}).click()
+ const order=page.getByRole('list',{name:'Ordem inicial das seções'})
+ await expect(order).toBeVisible()
+ await expect.poll(()=>order.evaluate(element=>element.scrollWidth<=element.clientWidth+1)).toBe(true)
+ await expect.poll(fits).toBe(true)
+ await page.getByRole('button',{name:'Criar meu site',exact:true}).click()
+ await expect(page.locator('.cms-start-dialog')).toBeHidden()
+ await expect(page.locator('.cms-focus-feedback')).toContainText('Seções escolhidas adicionadas ao rascunho')
+ await expect(page.getByRole('button',{name:'Salvar design',exact:true})).toBeEnabled()
 })
 
 test('selecionar todas as áreas e objetivos mostra todos os trinta modelos',async({page})=>{
@@ -2303,6 +2437,29 @@ test('CMS acessível: seleção e ações rápidas distinguem limites e Escape f
  expect(writes()).toBe(0)
 })
 
+test('rótulo da seção selecionada não fica sob a barra de ferramentas ao rolar',async({page})=>{
+ const {frame}=await mockCanvasInteractionEditor(page)
+ await frame.getByLabel('Selecionar seção').selectOption('intro')
+ const outline=frame.locator('.visual-editor-outline.is-selected[data-section-id="intro"]')
+ const label=outline.locator('.visual-outline-label')
+ await expect(label).toBeVisible()
+ const geometry=()=>frame.locator('.visual-editor-ui').evaluate(root=>{
+  const box=element=>{const r=element.getBoundingClientRect();return{left:r.left,top:r.top,right:r.right,bottom:r.bottom}}
+  const text=root.querySelector('.visual-editor-outline.is-selected .visual-outline-label')
+  return {label:box(text),labelVisible:getComputedStyle(text).visibility!=='hidden',outline:box(root.querySelector('.visual-editor-outline.is-selected')),toolbar:box(root.querySelector('.visual-editor-toolbar'))}
+ })
+ await frame.locator('#intro').evaluate(element=>{document.body.style.minHeight='2400px';window.scrollBy(0,element.getBoundingClientRect().top+60)})
+ await expect.poll(async()=>(await geometry()).outline.top).toBe(8)
+ const scrolled=await geometry()
+ expect(scrolled.labelVisible).toBe(true)
+ if(scrolled.toolbar.left<scrolled.outline.right)expect(scrolled.label.top).toBeGreaterThanOrEqual(scrolled.toolbar.bottom-1)
+ expect(Math.max(0,Math.min(scrolled.label.right,scrolled.toolbar.right)-Math.max(scrolled.label.left,scrolled.toolbar.left))*Math.max(0,Math.min(scrolled.label.bottom,scrolled.toolbar.bottom)-Math.max(scrolled.label.top,scrolled.toolbar.top))).toBe(0)
+ await frame.locator('#intro').evaluate(()=>window.scrollTo(0,0))
+ await expect.poll(async()=>Math.round((await geometry()).outline.top)).toBeGreaterThan(scrolled.toolbar.bottom)
+ await expect.poll(async()=>{const current=await geometry();return Math.round(current.label.top-current.outline.top)}).toBeLessThanOrEqual(6)
+ await expect(label).toBeVisible()
+})
+
 test('editor visual seleciona o texto interno sem exigir o menu genérico',async({page})=>{
  const {frame,writes}=await mockCanvasInteractionEditor(page)
  await frame.getByLabel('Selecionar seção').selectOption('intro')
@@ -2533,6 +2690,7 @@ test('biblioteca insere a mesma imagem de exemplo mostrada na prévia e recupera
  const picker=page.getByRole('dialog',{name:'Biblioteca de imagens'})
  await expect(picker).toBeVisible()
  await picker.getByRole('button',{name:'Imagem de teste',exact:true}).click()
+ await picker.getByRole('button',{name:'Usar esta imagem'}).click()
  await expect(picker).toHaveCount(0)
  await expect(frame.locator('figure.composer-image img')).toHaveAttribute('src','/static/catalog-replacement.svg')
  await expect.poll(()=>frame.locator('figure.composer-image img').evaluate(el=>el.complete&&el.naturalWidth===120)).toBe(true)

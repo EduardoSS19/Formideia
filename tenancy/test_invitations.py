@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.core.management.base import CommandError
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -116,3 +117,60 @@ class InvitationTests(TestCase):
         self.client.force_login(self.other)
         self.assertEqual(self.client.post(self.action,{"operation":"new","name":"Unauthorized","slug":"forbidden","email":"bad@example.test"}).status_code,403)
         self.assertFalse(ArtistAccount.objects.filter(slug="forbidden").exists())
+
+    def test_invite_origin_accepts_enabled_platform_root_and_rejects_disabled(self):
+        from tenancy.invitations import invite_origin
+        for origin in ("https://formideia.com.br", "https://www.formideia.com.br"):
+            with self.subTest(origin=origin):
+                with override_settings(
+                    PLATFORM_ROOT_DOMAIN="formideia.com.br",
+                    PLATFORM_PUBLIC_HOST_ENABLED=True,
+                    STUDIO_PASSWORD_RESET_ORIGIN=origin,
+                ):
+                    self.assertEqual(invite_origin(), origin)
+                with override_settings(
+                    PLATFORM_ROOT_DOMAIN="formideia.com.br",
+                    PLATFORM_PUBLIC_HOST_ENABLED=False,
+                    STUDIO_PASSWORD_RESET_ORIGIN=origin,
+                ):
+                    with self.assertRaises(CommandError) as raised:
+                        invite_origin()
+                    self.assertIn("PLATFORM_PUBLIC_HOST_ENABLED", str(raised.exception))
+        with override_settings(
+            PLATFORM_ROOT_DOMAIN="formideia.com.br",
+            PLATFORM_PUBLIC_HOST_ENABLED=True,
+            STUDIO_PASSWORD_RESET_ORIGIN="https://www.lulibecker.com.br",
+        ):
+            self.assertEqual(invite_origin(), "https://www.lulibecker.com.br")
+
+    def test_invitation_uses_enabled_platform_root_and_skips_disabled(self):
+        from django.core import mail
+        mail.outbox.clear()
+        self.client.force_login(self.admin)
+        with override_settings(
+            PLATFORM_ROOT_DOMAIN="formideia.com.br",
+            PLATFORM_PUBLIC_HOST_ENABLED=False,
+            STUDIO_PASSWORD_RESET_ORIGIN="https://formideia.com.br",
+        ):
+            response = self.client.post(
+                self.action,
+                {"operation": "invite", "account_id": self.account.pk,
+                 "email": "disabled-link@example.test", "role": "editor"},
+            )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertFalse(ArtistInvitation.objects.filter(email="disabled-link@example.test").exists())
+        with override_settings(
+            PLATFORM_ROOT_DOMAIN="formideia.com.br",
+            PLATFORM_PUBLIC_HOST_ENABLED=True,
+            STUDIO_PASSWORD_RESET_ORIGIN="https://formideia.com.br",
+        ):
+            response = self.client.post(
+                self.action,
+                {"operation": "invite", "account_id": self.account.pk,
+                 "email": "platform-link@example.test", "role": "editor"},
+            )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("https://formideia.com.br/conta/convite/", mail.outbox[0].body)
+        self.assertTrue(ArtistInvitation.objects.filter(email="platform-link@example.test").exists())

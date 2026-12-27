@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{% if form %}{{ form.title }}{% else %}Formulário indisponível{% endif %}</title>
+<style>
+:root{color-scheme:light;--ink:#23261f;--muted:#62685c;--line:#d8d4c7;--paper:#f6f3ea;--surface:#fffdf7;--accent:#5f7047;--accent-ink:#f8f6ec;--error:#9c4436;--error-soft:#f9ece8}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 12% 0,#e9e4d3,transparent 38%),radial-gradient(circle at 92% 8%,#e3e9d8,transparent 34%),var(--paper);color:var(--ink);font:16px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--accent)}
+.page{width:min(760px,100%);margin:0 auto;padding:clamp(18px,5vw,56px) clamp(16px,4vw,32px) 48px}
+.brand{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:clamp(22px,5vw,42px);color:var(--muted);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.brand strong{color:var(--ink);font-size:14px;letter-spacing:.02em;text-transform:none;overflow-wrap:anywhere}
+.brand-mark{display:grid;place-items:center;width:38px;height:38px;flex:none;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--accent);font:600 20px/1 Georgia,serif;text-transform:none}
+.card{padding:clamp(20px,4vw,40px);border:1px solid var(--line);border-radius:20px;background:var(--surface);box-shadow:0 18px 60px rgba(40,44,32,.08)}
+.eyebrow{margin:0 0 10px;color:var(--accent);font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
+h1{margin:0;font:600 clamp(30px,6vw,46px)/1.05 Georgia,"Times New Roman",serif;letter-spacing:-.035em;overflow-wrap:anywhere}
+.intro{margin:14px 0 0;max-width:62ch;color:var(--muted);white-space:pre-line;overflow-wrap:anywhere}
+.note{display:flex;align-items:center;gap:8px;margin:18px 0 0;padding:10px 12px;border:1px solid #dbe2cd;border-radius:10px;background:#f1f5e8;color:#4d5b3b;font-size:12px;line-height:1.5}
+.form{margin-top:clamp(22px,4vw,34px)}
+.field{display:grid;gap:7px;padding:16px 0;border-top:1px solid var(--line)}
+.field:first-child{border-top:0;padding-top:0}
+.label{display:flex;align-items:baseline;gap:7px;color:#2c3026;font-size:14px;font-weight:650;line-height:1.45;overflow-wrap:anywhere}
+.label .index{color:#8b927d;font-size:10px;font-weight:700;letter-spacing:.08em}
+.label .required{color:var(--error);font-style:normal}
+input[type=text],input[type=email],textarea,select{width:100%;min-width:0;padding:12px 13px;border:1px solid #c9c5b6;border-radius:10px;background:#fffefa;color:var(--ink);font:15px/1.5 inherit;outline:none;transition:border-color .15s ease,box-shadow .15s ease}
+textarea{min-height:120px;resize:vertical}
+input:focus,textarea:focus,select:focus{border-color:#7d8f5e;box-shadow:0 0 0 3px rgba(125,143,94,.18)}
+input[aria-invalid=true],textarea[aria-invalid=true],select[aria-invalid=true]{border-color:#bb6a58;background:#fffaf8}
+.check{display:flex;align-items:flex-start;gap:10px;padding:3px 0;font-size:14px;line-height:1.55;cursor:pointer}
+.check input{width:19px;height:19px;flex:none;margin:1px 0 0;accent-color:var(--accent)}
+.check .index{color:#8b927d;font-size:10px;font-weight:700;letter-spacing:.08em}
+.error{margin:0;color:var(--error);font-size:12px;line-height:1.5}
+.alert{margin:0 0 18px;padding:12px 14px;border:1px solid #e3b8ae;border-radius:10px;background:var(--error-soft);color:#78362b;font-size:13px;line-height:1.55}
+.alert.success{border-color:#bfd0a4;background:#edf3e1;color:#3e4c2d}
+.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:22px;padding-top:20px;border-top:1px solid var(--line)}
+button{min-height:46px;padding:12px 18px;border:1px solid var(--accent);border-radius:10px;background:var(--accent);color:var(--accent-ink);font:650 14px/1 inherit;cursor:pointer;transition:background .15s ease,transform .15s ease}
+button:hover{background:#4f5f3a;transform:translateY(-1px)}
+.actions small{color:var(--muted);font-size:11px;line-height:1.5}
+.privacy{max-width:62ch;margin:14px 0 0;color:#7a8073;font-size:11px;line-height:1.6}
+.honeypot{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important}
+.footer{margin-top:22px;text-align:center;color:#8d9287;font-size:11px;line-height:1.6}
+.empty{display:grid;justify-items:center;gap:12px;text-align:center;padding:16px 0}
+.empty .brand-mark{width:54px;height:54px;font-size:24px}
+.empty p{margin:0;max-width:44ch;color:var(--muted)}
+@media (max-width:520px){.card{border-radius:16px}.actions{align-items:stretch;flex-direction:column}button{width:100%}.actions small{text-align:center}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="brand">
+    <span>Formulário do site</span>
+    <strong>{% if form %}{{ site_name }}{% else %}Studio{% endif %}</strong>
+  </header>
+  <article class="card">
+  {% if not form %}
+    <div class="empty">
+      <span class="brand-mark" aria-hidden="true">S</span>
+      <p class="eyebrow">INDISPONÍVEL</p>
+      <h1>Este formulário não está disponível.</h1>
+      <p>O link pode ter expirado ou o formulário foi despublicado pelo responsável pelo site.</p>
+    </div>
+  {% else %}
+    <p class="eyebrow">FORMULÁRIO</p>
+    <h1>{{ form.title }}</h1>
+    {% if form.introduction %}<p class="intro">{{ form.introduction }}</p>{% endif %}
+    <p class="note"><span aria-hidden="true">●</span><span>As respostas chegam ao painel do site{% if form.recipients %}, com aviso aos destinatários verificados{% endif %}.</span></p>
+
+    {% if sent %}
+      <div class="alert success" role="status">
+        <strong>Resposta enviada.</strong> Obrigado por responder. Você já pode fechar esta página.
+      </div>
+    {% elif message %}
+      <div class="alert" role="alert">{{ message }}</div>
+    {% endif %}
+
+    {% if not sent %}
+    <form class="form" method="post" action="{% url 'public-form' form.public_id %}" novalidate>
+      {% csrf_token %}
+      <div class="honeypot" aria-hidden="true">
+        <label for="id_website">Site</label>
+        <input id="id_website" type="text" name="website" tabindex="-1" autocomplete="off">
+      </div>
+      {% for field in rows %}
+      <div class="field">
+        {% if field.kind == 'checkbox' %}
+        <label class="check" for="id_{{ field.key }}">
+          <input id="id_{{ field.key }}" type="checkbox" name="{{ field.key }}" value="on"{% if field.checked %} checked{% endif %}{% if field.required %} required{% endif %}{% if field.error %} aria-invalid="true" aria-describedby="err_{{ field.key }}"{% endif %}>
+          <span><span class="index" aria-hidden="true">{{ forloop.counter|stringformat:"02d" }}</span> {{ field.label }}{% if field.required %}<em class="required" aria-hidden="true">&nbsp;*</em>{% endif %}</span>
+        </label>
+        {% else %}
+        <label class="label" for="id_{{ field.key }}">
+          <span class="index" aria-hidden="true">{{ forloop.counter|stringformat:"02d" }}</span>
+          <span>{{ field.label }}{% if field.required %}<em class="required" aria-hidden="true">&nbsp;*</em>{% endif %}</span>
+        </label>
+        {% if field.kind == 'textarea' %}
+          <textarea id="id_{{ field.key }}" name="{{ field.key }}" rows="4" maxlength="5000"{% if field.required %} required{% endif %}{% if field.error %} aria-invalid="true" aria-describedby="err_{{ field.key }}"{% endif %}>{{ field.value }}</textarea>
+        {% elif field.kind == 'select' %}
+          <select id="id_{{ field.key }}" name="{{ field.key }}"{% if field.required %} required{% endif %}{% if field.error %} aria-invalid="true" aria-describedby="err_{{ field.key }}"{% endif %}>
+            <option value="">Selecione uma opção</option>
+            {% for option in field.options %}<option value="{{ option }}"{% if field.value == option %} selected{% endif %}>{{ option }}</option>{% endfor %}
+          </select>
+        {% else %}
+          <input id="id_{{ field.key }}" type="{{ field.kind }}" name="{{ field.key }}"{% if field.kind == 'email' %} autocomplete="email" inputmode="email" maxlength="254"{% else %} maxlength="160" autocomplete="off"{% endif %} value="{{ field.value }}"{% if field.required %} required{% endif %}{% if field.error %} aria-invalid="true" aria-describedby="err_{{ field.key }}"{% endif %}>
+        {% endif %}
+        {% endif %}
+        {% if field.error %}<p class="error" id="err_{{ field.key }}">{{ field.error }}</p>{% endif %}
+      </div>
+      {% endfor %}
+      <div class="actions">
+        <button type="submit">Enviar resposta</button>
+        <small>Campos com * são obrigatórios.</small>
+      </div>
+      <p class="privacy">Seus dados são usados apenas para responder a esta solicitação. Não envie informações sensíveis, como senhas ou documentos pessoais.</p>
+    </form>
+    {% endif %}
+  {% endif %}
+  </article>
+  <p class="footer">Formulário protegido · respostas armazenadas no painel do site</p>
+</main>
+</body>
+</html>

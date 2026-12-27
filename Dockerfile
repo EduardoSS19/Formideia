@@ -6,7 +6,7 @@ RUN npm ci
 COPY index.html vite.config.js ./
 COPY src ./src
 COPY public ./public
-RUN npm run build && test -s dist/catalog-example.svg
+RUN npm run build && test -s dist/catalog-example.svg && test -s dist/music-demo/scene-01.jpg
 
 # The browser exists only in this build stage. Production serves small JPEGs.
 FROM mcr.microsoft.com/playwright:v1.56.1-noble AS model-preview-build

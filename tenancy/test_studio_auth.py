@@ -86,3 +86,35 @@ class StudioAuthenticationTests(TestCase):
             self.assertRedirects(self.client.post(reverse("studio-reset"), {"email": "unknown@example.com"}), reverse("studio-reset-done"))
             self.assertEqual(len(mail.outbox), 1)
         cache.clear()
+
+    def test_recovery_uses_enabled_platform_root_and_skips_disabled(self):
+        from django.core import mail
+        from django.core.cache import cache
+        from django.test import override_settings
+        cache.clear()
+        mail.outbox.clear()
+        with override_settings(
+            EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+            DEFAULT_FROM_EMAIL="studio@example.com",
+            PLATFORM_ROOT_DOMAIN="formideia.com.br",
+            PLATFORM_PUBLIC_HOST_ENABLED=False,
+            STUDIO_PASSWORD_RESET_ORIGIN="https://formideia.com.br",
+        ):
+            for email in (self.manager.email, "unknown@example.com"):
+                response = self.client.post(reverse("studio-reset"), {"email": email})
+                self.assertRedirects(response, reverse("studio-reset-done"))
+            self.assertEqual(len(mail.outbox), 0)
+        cache.clear()
+        with override_settings(
+            EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+            DEFAULT_FROM_EMAIL="studio@example.com",
+            PLATFORM_ROOT_DOMAIN="formideia.com.br",
+            PLATFORM_PUBLIC_HOST_ENABLED=True,
+            STUDIO_PASSWORD_RESET_ORIGIN="https://formideia.com.br",
+        ):
+            for email in (self.manager.email, "unknown@example.com"):
+                response = self.client.post(reverse("studio-reset"), {"email": email})
+                self.assertRedirects(response, reverse("studio-reset-done"))
+            self.assertEqual(len(mail.outbox), 1)
+            self.assertIn("https://formideia.com.br/conta/redefinir/", mail.outbox[0].body)
+        cache.clear()

@@ -70,6 +70,8 @@ Variáveis principais no serviço web do Railway:
 
 O Django deriva as origens CSRF HTTPS dos hosts configurados. Depois de apontar o DNS e publicar, teste a página inicial, o login em `/admin/` e o formulário de contato.
 
+Domínios atuais: com `PLATFORM_PUBLIC_HOST_ENABLED=true`, `formideia.com.br`/`www.formideia.com.br` servem a vitrine pública e o Studio (login, painel, gestão, conta, convites e recuperação de senha), aceitando `STUDIO_PASSWORD_RESET_ORIGIN` na raiz; `www.lulibecker.com.br` mantém o portfólio legado isolado. Enquanto a flag estiver `false`, a raiz responde 404 e o painel permanece nos hosts legados. Consulte [docs/platform-domain-migration.md](docs/platform-domain-migration.md) e [docs/first-subdomain.md](docs/first-subdomain.md).
+
 ## Métricas de acesso (Google Tag Manager + Google Analytics 4)
 
 O painel administrativo consulta a Google Analytics Data API no backend Django. As métricas agregadas dos últimos 28 dias são armazenadas em cache por cinco minutos. A credencial da conta de serviço fica exclusivamente no Railway; o navegador não recebe a chave privada.

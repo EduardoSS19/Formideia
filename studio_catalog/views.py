@@ -1,13 +1,16 @@
 import json
 
 from django import forms
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.http import JsonResponse
+from django.http.request import split_domain_port
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_http_methods, require_GET
 
 from .models import StudioTemplate
+from config.platform_hosts import is_platform_root_host
 from portfolio.tenant_content import legacy_profile
 
 
@@ -132,6 +135,11 @@ def manage_template_detail(request, template_id):
 @never_cache
 def published_partners(request):
     """List only the currently published portfolio; tenant routing is not live yet."""
+    host, _ = split_domain_port(request.get_host())
+    if is_platform_root_host(host, settings.PLATFORM_ROOT_DOMAIN):
+        response = JsonResponse({"results": []})
+        response["Cache-Control"] = "no-store"
+        return response
     profile = legacy_profile()
     if not profile or not profile.show_in_partners:
         return JsonResponse({"results": []})

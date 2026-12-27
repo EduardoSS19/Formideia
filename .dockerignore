@@ -10,6 +10,9 @@ dist
 staticfiles
 media
 *.sqlite3
-# Only the versioned catalog illustration is required by the frontend build.
+# Only the versioned catalog illustration and authorized music preview are
+# required by the frontend build.
 public/*
 !public/catalog-example.svg
+!public/music-demo
+!public/music-demo/**
